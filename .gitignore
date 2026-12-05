@@ -1,0 +1,45 @@
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.iml
+
+# Secrets
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.properties
+
+# Java / Gradle / Maven
+build/
+out/
+target/
+.gradle/
+*.class
+
+# Node / React
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+yarn-error.log*
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+review-analysis/classified.json
+
+# Claude Code worktrees / agent scratch
+.claude/worktrees/
+
+# Personal per-part agent instructions (each person keeps their own; root AGENTS.md/CLAUDE.md are shared)
+**/AGENTS.md
+**/CLAUDE.md
+!/AGENTS.md
+!/CLAUDE.md
+
+# Local tool settings (event hook config etc.)
+.claude/settings.local.json
+.codex/
