@@ -81,7 +81,7 @@ flowchart LR
 | 폴더 | 내용 |
 |---|---|
 | [`docs/planning/`](docs/planning/) | 기획 문서. [아이디어·설계 결정](docs/planning/00-design.md), [조사 근거](docs/planning/research/2026-12-05-problem-research.md). 요구사항·기능·ERD·API 명세 예정 |
-| [`review-analysis/`](review-analysis/) | 실제 구글 플레이 공개 리뷰 데이터와 수집·분류 스크립트 |
+| [`review-analysis/`](review-analysis/) | 실제 구글 플레이 공개 리뷰의 수집·분류 스크립트와 라벨 (리뷰 원문은 저장소에 없음) |
 | `backend/`, `rag/`, `frontend/` | 각 서버 (구현 예정) |
 | [`CONVENTION.md`](CONVENTION.md) | 이슈, 브랜치, 커밋, PR, 코드 규칙 |
 | [`AGENTS.md`](AGENTS.md) | 이 저장소에서 일하는 AI 코딩 에이전트 공통 지침 |
@@ -100,14 +100,14 @@ flowchart LR
 
 | 데이터 | 종류 | 설명 |
 |---|---|---|
-| 앱 리뷰 | **실제** | ENSAPIA 앱 7개의 구글 플레이 공개 리뷰 3,229건 (`review-analysis/reviews_gp.csv`). 작성자 정보는 수집하지 않았습니다. 데모에는 최근 1년치를 씁니다 |
-| 분류 정답 | 실제 리뷰 + 사람 라벨 | 별점 1~2점 리뷰 150건을 직접 분류 (`sample150_labeled.csv`, 기준 `labels.py`). 분류 정확도 측정에 씁니다 |
+| 앱 리뷰 | **실제** | ENSAPIA 앱 5종(한국·일본 마켓을 나눠 7개 조합)의 구글 플레이 공개 리뷰 3,229건. 작성자 정보는 수집하지 않았습니다. 데모에는 최근 1년치를 씁니다. **원문은 저장소에 올리지 않고** 로컬과 배포 서버에만 둡니다 |
+| 분류 정답 | 리뷰 ID + 사람 라벨 | 별점 1~2점 리뷰 150건을 직접 분류한 결과 (`sample150_labels.csv`, 기준 `labels.py`). 본문 없이 리뷰 ID와 라벨만 공개합니다. 분류 정확도 측정에 씁니다 |
 | 문의, 사내 메시지, 업데이트 내역, 업무 매뉴얼, 규정 | 가상 | 모든 레코드에 `"synthetic": true`, 화면에 "데모용 가상 데이터" 표시 |
 
 - 실제 리뷰에는 가상 계정 기록을 연결하지 않습니다.
 - ENSAPIA 로고와 브랜드 이미지는 쓰지 않습니다.
 
-리뷰를 다시 수집하려면:
+리뷰 원문을 직접 수집하려면 (기존 파일을 덮어씁니다. 수집 시점에 따라 최신 리뷰가 달라 집계 숫자는 조금 다를 수 있습니다):
 
 ```bash
 cd review-analysis && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python collect_gp.py

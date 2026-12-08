@@ -30,6 +30,13 @@ yarn-error.log*
 __pycache__/
 *.pyc
 review-analysis/classified.json
+classified.json
+
+# Real review text stays out of the public repo (personal identifiers inside, redistribution unclear).
+# Keep it locally / on the deploy server only. Labels without text: review-analysis/sample150_labels.csv
+review-analysis/reviews_*.csv
+review-analysis/sample150.json
+review-analysis/sample150_labeled.csv
 
 # Claude Code worktrees / agent scratch
 .claude/worktrees/
