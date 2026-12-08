@@ -1,4 +1,6 @@
-import csv, re, collections, sys
+import csv, re, collections, sys, json
+from pathlib import Path
+HERE = Path(__file__).resolve().parent  # 실행 위치와 관계없이 이 폴더에 결과를 쓴다
 CATS = {
  "결제·아이템 미지급/환불": r"課金|購入|反映され|届か|もらえな|受け取れ|返金|支払|決済|ポイントが(消|減|入)|결제|환불|미지급|지급(이|되지|안)|안\s?들어|구매|충전|캐시|코인이 (사라|없어)",
  "가챠·확률·가격": r"ガチャ|確率|高すぎ|高い|値段|価格|渋|天井|가챠|뽑기|확률|비싸|가격|과금",
@@ -15,7 +17,10 @@ rows=[r for r in rows if r["date"]>=since]
 for r in rows:
     r["cats"]=[c for c,p in CATS.items() if re.search(p,r["body"])]
 def table(rs,label):
-    n=len(rs); cnt=collections.Counter(c for r in rs for c in r["cats"])
+    n=len(rs)
+    if n==0:
+        print(f"\n## {label}: n=0 (건너뜀)"); return
+    cnt=collections.Counter(c for r in rs for c in r["cats"])
     none=sum(1 for r in rs if not r["cats"])
     print(f"\n## {label}: n={n}")
     for c in CATS: print(f"  {c:<22} {cnt[c]:>4} ({cnt[c]/n*100:4.1f}%)")
@@ -26,4 +31,4 @@ table(low,"별점 1~2점")
 by=collections.defaultdict(list)
 for r in low: by[r["app"]].append(r)
 for a,rs in by.items(): table(rs,f"[{a}] 별점 1~2점")
-import json; json.dump(rows,open("classified.json","w"),ensure_ascii=False)
+json.dump(rows,open(HERE/"classified.json","w"),ensure_ascii=False)

@@ -30,13 +30,13 @@
 
 브랜치명 규칙 (`#`은 셸에서 주석으로 해석될 수 있어 브랜치명에는 쓰지 않습니다):
 ```
-feat/이슈번호-기능명
-fix/이슈번호-버그명
+<타입>/<이슈번호>-<작업명>
 
 feat/12-inbox-list-api
-feat/15-policy-search
 fix/34-concurrent-run-409
+docs/8-update-centric-design
 ```
+- `<타입>`은 커밋 타입과 같습니다(feat, fix, docs, data, refactor, test, chore 등).
 
 ## 커밋 컨벤션
 
@@ -74,8 +74,8 @@ data: 사내 업무 매뉴얼 가상 문서 추가 (#20)
 - 승인 없이 본인이 머지할 수 있습니다(해커톤 기간, 2인 팀). 다른 사람 폴더를 건드렸거나 `docs/planning/04-api.md`를 바꿨다면 머지 전에 상대에게 알립니다.
 - 머지 방식: Squash and Merge
 - 머지 후 작업 브랜치는 삭제합니다.
-- 모든 PR은 `develop` 브랜치를 대상으로 생성합니다.
-- `main` 브랜치로의 PR은 배포 시점에만 생성합니다.
+- 작업 PR: 작업 브랜치 → `develop`.
+- 배포 PR: `develop` → `main`, 배포 시점에만 만듭니다.
 
 ## 코드 컨벤션
 
