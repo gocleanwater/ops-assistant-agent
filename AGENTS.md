@@ -64,5 +64,5 @@ React (frontend/) ──HTTP/SSE──> Spring (backend/) ──HTTP──> Pyth
 - **언어:** UI 문구와 문서는 한국어, 코드 식별자는 영어. 유저 답변 초안은 원문 언어(일본어/한국어)로, 운영자 확인용 한국어 번역을 함께 둔다.
 - **모델:** Claude는 `claude-opus-5-5`. 모델 이름·한도 값은 코드에 흩어 두지 말고 설정 파일 한 곳에 둔다.
 - **테스트:** 단위 테스트는 실제 외부 API(Claude, 임베딩)를 호출하지 않는다. 가짜 구현을 쓴다. 실제 호출 테스트는 키가 있을 때만 도는 별도 태그로 둔다.
-- **Git:** 이슈, 브랜치, 커밋, PR, 코드 스타일은 `CONVENTION.md`를 따른다. 요약: 이슈 먼저 → `develop`에서 `feat/이슈번호-기능명` 분기 → 커밋 `타입: 작업 내용 (#이슈번호)` → `develop` 대상 PR, 팀원 1명 승인 후 Squash and Merge. `main` 직접 push 금지.
+- **Git:** 이슈, 브랜치, 커밋, PR, 코드 스타일은 `CONVENTION.md`를 따른다. 요약: 이슈 먼저 → `develop`에서 `feat/이슈번호-기능명` 분기 → 커밋 `타입: 작업 내용 (#이슈번호)` → `develop` 대상 PR, 승인 없이 본인이 Squash and Merge(다른 폴더나 `04-api.md`를 바꿨으면 상대에게 먼저 알림). `main` 직접 push 금지.
 - **커밋 작성자:** 커밋은 그 작업을 한 사람(정수 또는 건희)의 git 계정으로만 남긴다. AI 도구(Claude, Codex 등)를 작성자나 `Co-Authored-By`로 넣지 않고, PR 설명에도 AI 생성 문구를 붙이지 않는다.
