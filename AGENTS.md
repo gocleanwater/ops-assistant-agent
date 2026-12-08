@@ -18,7 +18,7 @@ ENSAPIA × 가천대 해커톤(개발 트랙, 과제 02) 출품작. 마감 2026-
 | 3 | ERD (데이터 모델) | `docs/planning/03-erd.md` |
 | 4 | API 명세서 (React↔Spring, Spring↔RAG) | `docs/planning/04-api.md` |
 
-참고 문서: 설계 `docs/superpowers/specs/2026-12-05-ops-assistant-agent-design.md`, 조사 근거 `docs/research/2026-12-05-problem-research.md`, 리뷰 데이터 `review-analysis/`. 기획 문서와 설계 문서가 다르면 기획 문서가 우선한다.
+참고 문서: 아이디어·설계 결정 `docs/planning/00-design.md`, 조사 근거 `docs/planning/research/2026-12-05-problem-research.md`, 리뷰 데이터 `review-analysis/`. 기획 문서와 설계 문서가 다르면 기획 문서가 우선한다.
 
 ## 구조
 

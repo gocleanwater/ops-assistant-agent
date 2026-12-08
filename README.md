@@ -12,7 +12,7 @@
 |---|---|
 | `backend/` | Java Spring 서버: 에이전트 실행, 조회 도구, 규정 검색(RAG), API (예정) |
 | `frontend/` | React 화면: 목록, 처리 과정 실시간 표시, 승인 화면 (예정) |
-| `docs/superpowers/specs/` | 설계 문서 |
+| `docs/planning/` | 기획 문서: 설계(`00-design.md`), 조사 근거(`research/`), 이후 요구사항·기능·ERD·API 명세 |
 | `review-analysis/` | 문제 정의 근거: 구글 플레이 공개 리뷰 수집·분류 스크립트와 결과 |
 
 ## 문제 정의 근거 데이터 (`review-analysis/`)
