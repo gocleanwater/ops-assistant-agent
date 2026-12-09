@@ -109,9 +109,9 @@ flowchart LR
 
 - [x] 아이디어·설계 결정 ([00-design.md](docs/planning/00-design.md))
 - [x] 요구사항 명세서 ([01-requirements.md](docs/planning/01-requirements.md))
-- [ ] 기능명세서
-- [ ] ERD
-- [ ] API 명세서
+- [x] [기능명세서](docs/planning/02-functional-spec.md)
+- [x] [ERD](docs/planning/03-erd.md)
+- [x] [API 명세서](docs/planning/04-api.md)
 - [ ] 구현 (뼈대 배포 → 업데이트 영향·이슈 묶기·매뉴얼 대조·초안·준비 카드 → 해결 확인과 답변·번역)
 - [ ] 시연 영상, 소개 PDF
 
