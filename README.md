@@ -100,7 +100,7 @@ flowchart LR
 
 | 폴더 | 내용 |
 |---|---|
-| [`docs/planning/`](docs/planning/) | 기획 문서. [아이디어·설계 결정](docs/planning/00-design.md), [조사 근거](docs/planning/research/2026-12-05-problem-research.md). 요구사항·기능·ERD·API 명세 예정 |
+| [`docs/planning/`](docs/planning/) | 기획 문서. [아이디어·설계 결정](docs/planning/00-design.md), [요구사항 명세서](docs/planning/01-requirements.md), [조사 근거](docs/planning/research/2026-12-05-problem-research.md). 기능·ERD·API 명세 예정 |
 | [`review-analysis/`](review-analysis/) | 실제 구글 플레이 공개 리뷰의 수집·분류 스크립트와 라벨 (리뷰 원문은 저장소에 없음) |
 | `backend/`, `rag/`, `frontend/` | 각 서버 (구현 예정) |
 | [`CONVENTION.md`](CONVENTION.md) | 이슈, 브랜치, 커밋, PR, 코드 규칙 |
@@ -109,7 +109,7 @@ flowchart LR
 ## 진행 상황
 
 - [x] 아이디어·설계 결정 ([00-design.md](docs/planning/00-design.md))
-- [ ] 요구사항 명세서
+- [x] 요구사항 명세서 ([01-requirements.md](docs/planning/01-requirements.md))
 - [ ] 기능명세서
 - [ ] ERD
 - [ ] API 명세서
