@@ -294,7 +294,7 @@
 ```json
 { "prepCardId": "PRC-livly-3.3.0-r1", "runId": "RUN-prc-001", "alreadyRegistered": false }
 ```
-프론트는 `runId`로 과정을 재생한 뒤 카드를 불러온다. 예정 업데이트가 아니면 409 `INVALID_REQUEST`.
+프론트는 `runId`로 과정을 재생한 뒤 카드를 불러온다. 예정 업데이트가 아니면 400 `INVALID_REQUEST`.
 
 #### `GET /updates/{updateId}/prep-card`
 등록 전이면 200 `{ "registered": false }`. 등록 뒤:
