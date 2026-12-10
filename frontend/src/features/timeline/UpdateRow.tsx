@@ -18,11 +18,14 @@ export function UpdateRow({
   update,
   selectedIssueId,
   onRegisterReleaseNote,
+  locked = false,
 }: {
   packageId: string
   update: TimelineUpdate
   selectedIssueId?: string
   onRegisterReleaseNote?: (updateId: string) => void
+  /** 재생 중이면 잠근다 */
+  locked?: boolean
 }) {
   const planned = update.status === 'PLANNED'
   return (
@@ -54,7 +57,7 @@ export function UpdateRow({
           ) : (
             <Button
               variant="primary"
-              disabled={!onRegisterReleaseNote}
+              disabled={!onRegisterReleaseNote || locked}
               title={onRegisterReleaseNote ? undefined : NOT_CONNECTED_TITLE}
               onClick={() => onRegisterReleaseNote?.(update.id)}
             >

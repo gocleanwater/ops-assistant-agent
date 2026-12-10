@@ -151,6 +151,35 @@ export function invalidateAfterIssuesChanged(
   )
 }
 
+/**
+ * 어느 이슈가 바뀌었는지 모를 때(재생이 종료 이벤트 없이 끊겼지만 반영됨, 04-api 1.6):
+ * 이 앱의 건수·목록과 모든 이슈, 초안, 준비 카드를 다시 불러오게 한다
+ */
+export function invalidateAfterUnknownIssuesChanged(
+  queryClient: QueryClient,
+  packageId: string,
+): Promise<unknown> {
+  return invalidateKeys(queryClient, [
+    queryKeys.timeline(packageId),
+    ['holds', packageId],
+    ['ungrouped', packageId],
+    queryKeys.issueOptions(packageId),
+    queryKeys.issues,
+    queryKeys.allIssuePosts,
+    queryKeys.drafts,
+    queryKeys.prepCards,
+  ])
+}
+
+/** 릴리스 노트 등록 재생이 반영된 뒤: 타임라인(준비 카드 링크)과 그 카드를 다시 불러오게 한다 */
+export function invalidateAfterPrepCardRegistered(
+  queryClient: QueryClient,
+  packageId: string,
+  updateId: string,
+): Promise<unknown> {
+  return invalidateKeys(queryClient, [queryKeys.timeline(packageId), queryKeys.prepCard(updateId)])
+}
+
 /** 방문자 초기화 뒤: 캐시 전부를 다시 불러오게 한다 */
 export function invalidateAll(queryClient: QueryClient): Promise<unknown> {
   return queryClient.invalidateQueries()

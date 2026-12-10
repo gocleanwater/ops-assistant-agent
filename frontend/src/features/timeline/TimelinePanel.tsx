@@ -19,9 +19,12 @@ const countsText = (counts: ChannelCounts) => `리뷰 ${counts.review} · 문의
 function PendingPostRow({
   post,
   onPlay,
+  locked,
 }: {
   post: PendingPost
   onPlay?: (postId: string) => void
+  /** 재생 중이면 잠근다 */
+  locked: boolean
 }) {
   return (
     <li className="space-y-1 rounded-md border border-gray-200 bg-white p-2 text-sm">
@@ -31,7 +34,7 @@ function PendingPostRow({
       </div>
       <p className="break-words text-gray-800">{post.preview}</p>
       <Button
-        disabled={!onPlay}
+        disabled={!onPlay || locked}
         title={onPlay ? undefined : NOT_CONNECTED_TITLE}
         onClick={() => onPlay?.(post.id)}
       >
@@ -48,6 +51,7 @@ export function TimelinePanel({
   onPlayPendingPost,
   onRegisterReleaseNote,
   processSlot,
+  replayBusy = false,
 }: {
   packageId: string
   selectedIssueId?: string
@@ -55,6 +59,8 @@ export function TimelinePanel({
   onRegisterReleaseNote?: (updateId: string) => void
   /** 처리 과정 영역에 들어갈 내용. 없으면 안내 문구 */
   processSlot?: ReactNode
+  /** 재생 중(시작·진행)이면 모든 넣기·다시 보기·릴리스 노트 등록 버튼을 잠근다 */
+  replayBusy?: boolean
 }) {
   const timeline = useTimeline(packageId)
 
@@ -86,7 +92,7 @@ export function TimelinePanel({
           <h2 className="text-sm font-semibold text-gray-900">새 글 넣기</h2>
           <ul className="space-y-2">
             {data.pendingPosts.map((post) => (
-              <PendingPostRow key={post.id} post={post} onPlay={onPlayPendingPost} />
+              <PendingPostRow key={post.id} post={post} onPlay={onPlayPendingPost} locked={replayBusy} />
             ))}
           </ul>
         </section>
@@ -99,6 +105,7 @@ export function TimelinePanel({
               update={update}
               selectedIssueId={selectedIssueId}
               onRegisterReleaseNote={onRegisterReleaseNote}
+              locked={replayBusy}
             />
           ))}
         </section>

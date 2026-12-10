@@ -31,8 +31,11 @@ export function SiteBanner() {
   )
 }
 
-/** 위쪽 띠 (02-functional-spec 5.1) */
-export function TopBar({ packageId }: { packageId: string }) {
+/**
+ * 위쪽 띠 (02-functional-spec 5.1).
+ * onReset: 되돌리기에 성공한 직후 부른다. 화면 상태(처리 과정 영역 등)를 처음 방문 상태로 비우는 데 쓴다(4.6).
+ */
+export function TopBar({ packageId, onReset }: { packageId: string; onReset?: () => void }) {
   const navigate = useNavigate()
   const meta = useMeta()
   const reset = useResetVisitor()
@@ -53,6 +56,7 @@ export function TopBar({ packageId }: { packageId: string }) {
       // 오류는 reset.error로 창 안에 보이고, 다시 누르면 다시 시도한다
       return
     }
+    onReset?.()
     setConfirmOpen(false)
     navigate(appPath(packageId))
   }

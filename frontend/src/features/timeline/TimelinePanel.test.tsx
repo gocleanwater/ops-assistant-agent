@@ -67,7 +67,7 @@ describe('타임라인 그 밖', () => {
     const planned = rows[0]
     expect(within(planned as HTMLElement).getByText('· 예정')).toBeInTheDocument()
     expect(within(planned as HTMLElement).getByText('데모용 가상 데이터')).toBeInTheDocument()
-    expect(within(planned as HTMLElement).getByRole('button', { name: '릴리스 노트 등록' })).toBeDisabled()
+    expect(within(planned as HTMLElement).getByRole('button', { name: '릴리스 노트 등록' })).toBeEnabled()
   })
 
   it('보류 건수와 긴급 높음 건수 문구, 링크', async () => {
@@ -78,14 +78,15 @@ describe('타임라인 그 밖', () => {
     expect(ungrouped).toHaveAttribute('href', `/apps/${PACKAGE_ID}/ungrouped`)
   })
 
-  it('새 글 넣기 목록과 비활성 버튼, 처리 과정 영역', async () => {
+  it('새 글 넣기 목록과 넣기 버튼, 처리 과정 영역', async () => {
     open()
     const section = await screen.findByRole('region', { name: '새 글 넣기' })
     const buttons = within(section).getAllByRole('button')
     expect(buttons.length).toBeGreaterThan(0)
     for (const button of buttons) {
-      expect(button).toBeDisabled()
-      expect(button).toHaveAttribute('title', '다음 단계에서 연결')
+      expect(button).toBeEnabled()
+      expect(button).toHaveTextContent('넣기')
+      expect(button).not.toHaveAttribute('title')
     }
     const process = screen.getByRole('region', { name: '처리 과정' })
     expect(process).toHaveTextContent('새 글을 넣으면 처리 과정이 여기에 쌓입니다.')
