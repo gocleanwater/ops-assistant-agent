@@ -1,0 +1,96 @@
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { isMockMode } from '@/api'
+import { useMeta, useResetVisitor } from '@/api/hooks'
+import { Button } from '@/components/Button'
+import { ErrorNotice } from '@/components/Feedback'
+import { Modal } from '@/components/Modal'
+import { MOCK_MODE_NOTE } from '@/lib/labels'
+import { appPath } from './paths'
+import { useServerWakeNotice } from './useServerWakeNotice'
+
+export const APP_TITLE = '업데이트 운영 에이전트'
+export const WAKE_NOTICE = '서버를 깨우는 중입니다(최대 1분)'
+export const RESET_LABEL = '처음으로 되돌리기'
+const RESET_CONFIRM_TEXT =
+  '이 방문자의 재생 반영, 옮긴 기록, 만든 이슈, 릴리스 노트 등록, 승인 기록, 해결 확인이 모두 지워지고 처음 화면으로 돌아갑니다. 계속할까요?'
+
+/** 위쪽 띠 (02-functional-spec 5.1) */
+export function TopBar({ packageId }: { packageId: string }) {
+  const navigate = useNavigate()
+  const meta = useMeta()
+  const reset = useResetVisitor()
+  const slow = useServerWakeNotice()
+  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  const closeConfirm = () => {
+    setConfirmOpen(false)
+    reset.reset()
+  }
+
+  const runReset = () => {
+    reset.mutate(undefined, {
+      onSuccess: () => {
+        setConfirmOpen(false)
+        navigate(appPath(packageId))
+      },
+    })
+  }
+
+  return (
+    <header className="border-b border-gray-200 bg-white">
+      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
+        <h1 className="text-base font-bold text-gray-900">{APP_TITLE}</h1>
+        {meta.data && (
+          <>
+            <label className="flex min-w-0 items-center gap-1 text-sm text-gray-700">
+              <span className="sr-only">앱 선택</span>
+              <select
+                aria-label="앱 선택"
+                value={packageId}
+                onChange={(e) => navigate(appPath(e.target.value))}
+                className="min-h-10 max-w-full rounded-md border border-gray-300 bg-white px-2"
+              >
+                {meta.data.apps.map((app) => (
+                  <option key={app.packageId} value={app.packageId}>
+                    {app.nameKo}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="text-sm text-gray-700">데모 기준일 {meta.data.demoDate}</span>
+          </>
+        )}
+        <Button onClick={() => setConfirmOpen(true)}>{RESET_LABEL}</Button>
+        {isMockMode && <span className="text-xs text-amber-800">{MOCK_MODE_NOTE}</span>}
+        {slow && (
+          <span role="status" className="text-sm font-medium text-indigo-700">
+            {WAKE_NOTICE}
+          </span>
+        )}
+      </div>
+      {meta.data && (
+        <p className="border-t border-amber-200 bg-amber-50 px-3 py-1.5 text-xs break-words text-amber-900">
+          {meta.data.banner}
+        </p>
+      )}
+      {meta.isError && (
+        <div className="px-3 pb-2">
+          <ErrorNotice error={meta.error} onRetry={() => void meta.refetch()} />
+        </div>
+      )}
+      <Modal title={RESET_LABEL} open={confirmOpen} onClose={closeConfirm}>
+        <div className="space-y-3">
+          <p className="text-sm text-gray-800">{RESET_CONFIRM_TEXT}</p>
+          {reset.isError && <ErrorNotice error={reset.error} />}
+          <div className="flex justify-end gap-2">
+            <Button onClick={closeConfirm}>취소</Button>
+            <Button variant="danger" disabled={reset.isPending} onClick={runReset}>
+              되돌리기
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </header>
+  )
+}
