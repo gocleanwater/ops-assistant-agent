@@ -17,7 +17,8 @@ public final class CountsVersion {
 	private static final String NONE = "-";
 
 	private static final Comparator<VersionCount> VERSION_ASC_UNKNOWN_LAST = Comparator.comparing(
-			VersionCount::version, Comparator.nullsLast(VersionOrder::compare));
+			VersionCount::version, Comparator.nullsLast(VersionOrder::compare))
+			.thenComparing(VersionCount::version, Comparator.nullsLast(Comparator.naturalOrder()));
 
 	private CountsVersion() {
 	}

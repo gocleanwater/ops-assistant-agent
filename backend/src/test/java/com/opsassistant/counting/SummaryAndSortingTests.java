@@ -74,6 +74,16 @@ class SummaryAndSortingTests {
 	}
 
 	@Test
+	void affectedVersions_distinctStringsStayDistinctRows() {
+		PostFact a = review("a", Market.JP, d(11, 1), "3.1");
+		PostFact b = review("b", Market.JP, d(11, 2), "3.1");
+		PostFact c = review("c", Market.KR, d(11, 3), "3.1.0");
+		List<VersionCount> expected = List.of(new VersionCount("3.1.0", 1), new VersionCount("3.1", 2));
+		assertThat(AffectedVersionsCalculator.of(List.of(a, b, c))).containsExactlyElementsOf(expected);
+		assertThat(AffectedVersionsCalculator.of(List.of(c, a, b))).containsExactlyElementsOf(expected);
+	}
+
+	@Test
 	void affectedVersions_noUnknownLineWhenZero() {
 		assertThat(AffectedVersionsCalculator.of(List.of(review("a", Market.JP, d(11, 1), "3.1.0"))))
 				.containsExactly(new VersionCount("3.1.0", 1));
