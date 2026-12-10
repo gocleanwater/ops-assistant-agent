@@ -60,3 +60,5 @@ ops:
   seed-dir: ${SEED_DIR:../data/seed}
   private-dir: ${PRIVATE_DIR:../data/private}
   seed-plan-file: ${SEED_PLAN_FILE:../docs/planning/seed-plan.csv}
+  # 대표 글 측정(measure 명령, NFR-08)에 쓸 글 ID 목록. 고를 글은 정수가 정한다. 비어 있으면 measure는 멈춘다.
+  measure-post-ids: []

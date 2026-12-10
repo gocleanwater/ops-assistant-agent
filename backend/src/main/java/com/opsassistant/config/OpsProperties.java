@@ -48,7 +48,8 @@ public record OpsProperties(
 		@NotBlank String ragBaseUrl,
 		@NotBlank String seedDir,
 		@NotBlank String privateDir,
-		@NotBlank String seedPlanFile) {
+		@NotBlank String seedPlanFile,
+		@NotNull List<String> measurePostIds) {
 
 	public enum AdapterMode {
 		FORBIDDEN, FAKE, REAL

@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
  * {@link BudgetExceededException}을 던지고 "예산 상한 도달"을 기록한다. 상한이 없으면 멈추지 않는다.
  * 비용은 성공한 호출의 usage만 센다. 실패한 시도(시간 초과, JSON 아님)가 쓴 토큰은 알 수 없어 빠진다.
  */
-public class BudgetGuard implements LlmPort {
+public class BudgetGuard implements LlmPort, UsageSource {
 
 	private static final Logger log = LoggerFactory.getLogger(BudgetGuard.class);
 	private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
@@ -29,6 +29,19 @@ public class BudgetGuard implements LlmPort {
 
 		public int totalCalls() {
 			return callsByType.values().stream().mapToInt(Integer::intValue).sum();
+		}
+
+		/** earlier 이후에 더해진 몫(한 명령·한 글의 사용량). limitReached는 지금 값을 그대로 둔다. */
+		public Usage minus(Usage earlier) {
+			Map<CallType, Integer> diff = new EnumMap<>(CallType.class);
+			callsByType.forEach((type, n) -> {
+				int d = n - earlier.callsByType().getOrDefault(type, 0);
+				if (d > 0) {
+					diff.put(type, d);
+				}
+			});
+			return new Usage(Collections.unmodifiableMap(diff), inputTokens - earlier.inputTokens(),
+					outputTokens - earlier.outputTokens(), costUsd.subtract(earlier.costUsd()), limitReached);
 		}
 	}
 
@@ -78,6 +91,7 @@ public class BudgetGuard implements LlmPort {
 		return reply;
 	}
 
+	@Override
 	public synchronized Usage usage() {
 		return new Usage(Collections.unmodifiableMap(new EnumMap<>(calls)), inputTokens, outputTokens, cost(),
 				limitReached);
