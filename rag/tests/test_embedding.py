@@ -3,7 +3,16 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from app.config import FAKE_EMBEDDING_DIM, FAKE_EMBEDDING_MODEL, Settings
+from app.config import (
+    FAKE_EMBEDDING_DIM,
+    FAKE_EMBEDDING_MODEL,
+    OPENAI_MAX_RETRIES,
+    OPENAI_QUERY_MAX_RETRIES,
+    OPENAI_QUERY_TIMEOUT_SECONDS,
+    OPENAI_TIMEOUT_SECONDS,
+    SPRING_RAG_TIMEOUT_SECONDS,
+    Settings,
+)
 from app.embedding import (
     EmbeddingError,
     FakeEmbedder,
@@ -93,11 +102,48 @@ def test_openai_빈_목록은_호출_없음():
 
 
 def test_create_embedder_분기():
-    assert isinstance(create_embedder(Settings(embedding_provider="fake")), FakeEmbedder)
+    assert isinstance(create_embedder(Settings(_env_file=None, embedding_provider="fake")), FakeEmbedder)
     with pytest.raises(EmbeddingError, match="OPENAI_API_KEY"):
-        create_embedder(Settings(embedding_provider="openai", openai_api_key=None))
+        create_embedder(Settings(_env_file=None, embedding_provider="openai", openai_api_key=None))
     with pytest.raises(EmbeddingError):
-        create_embedder(Settings(embedding_provider="nope"))
-    e = create_embedder(Settings(embedding_provider="openai", openai_api_key="test-key"))
+        create_embedder(Settings(_env_file=None, embedding_provider="nope"))
+    e = create_embedder(Settings(_env_file=None, embedding_provider="openai", openai_api_key="test-key"))
     assert isinstance(e, OpenAIEmbedder)
     assert e.model_name == "text-embedding-3-large@1024"
+
+
+def _capture_openai(monkeypatch):
+    """openai.OpenAI 를 가짜로 바꿔 생성 인자만 모은다. 실제 호출은 없다."""
+    import openai
+
+    captured = {}
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
+    return captured
+
+
+def test_create_embedder_질의용은_짧은_제한(monkeypatch):
+    settings = Settings(_env_file=None, embedding_provider="openai", openai_api_key="test-key")
+    captured = _capture_openai(monkeypatch)
+    query = create_embedder(settings, for_query=True)
+    assert captured["timeout"] == OPENAI_QUERY_TIMEOUT_SECONDS == 4.0
+    assert captured["max_retries"] == OPENAI_QUERY_MAX_RETRIES == 1
+    captured.clear()
+    bulk = create_embedder(settings)
+    assert captured["timeout"] == OPENAI_TIMEOUT_SECONDS == 60.0
+    assert captured["max_retries"] == OPENAI_MAX_RETRIES == 3
+    assert query.model_name == bulk.model_name
+
+
+def test_create_embedder_fake는_for_query와_무관():
+    settings = Settings(_env_file=None, embedding_provider="fake")
+    assert isinstance(create_embedder(settings, for_query=True), FakeEmbedder)
+
+
+def test_질의_임베딩_최악_시간이_Spring_제한보다_짧다():
+    worst = OPENAI_QUERY_TIMEOUT_SECONDS * (OPENAI_QUERY_MAX_RETRIES + 1) + 1.0  # 여유 1초
+    assert worst < SPRING_RAG_TIMEOUT_SECONDS

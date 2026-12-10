@@ -1,9 +1,11 @@
+import csv
+import json
 import logging
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import FAKE_EMBEDDING_MODEL, Settings
+from app.config import FAKE_EMBEDDING_MODEL, INDEX_FILE, Settings
 from app.embedding import EmbeddingError, FakeEmbedder
 from app.index_store import build_index
 from app.main import create_app
@@ -18,7 +20,7 @@ BUILT_AT = "2026-12-10T02:00:00Z"
 
 
 def make_settings(index_dir, token=TOKEN):
-    return Settings(rag_internal_token=token, rag_index_dir=index_dir, embedding_provider="fake")
+    return Settings(_env_file=None, rag_internal_token=token, rag_index_dir=index_dir, embedding_provider="fake")
 
 
 def save_index(index_dir, post_docs, clause_docs, embedder=None, model_name=None):
@@ -92,13 +94,24 @@ def test_same_text_ranks_first(client, sample_post_docs):
         assert results[0]["post_id"] == doc.post_id
 
 
-def test_unindexed_posts_never_returned(client, sample_post_docs, fixtures_dir):
-    indexed = {d.post_id for d in sample_post_docs}
+def test_unindexed_posts_never_returned(client, fixtures_dir):
+    with (fixtures_dir / "post-ids.csv").open(encoding="utf-8-sig", newline="") as f:
+        allowed = {row["post_id"] for row in csv.DictReader(f)}
+    with (fixtures_dir / "reviews.csv").open(encoding="utf-8-sig", newline="") as f:
+        unlisted_review = next(r["body"] for r in csv.DictReader(f) if r["id"] == "fake-gp-009")
+    with (fixtures_dir / "inquiries.jsonl").open(encoding="utf-8") as f:
+        pending_inquiry = next(
+            d["body"] for d in map(json.loads, filter(str.strip, f)) if d["id"] == "Q-006"
+        )
+    # 색인에 없는 글의 본문을 그대로 질의로 넣어도, 자기 자신이 나오지 않고 점수도 1.0 에 못 미친다
     for pkg in (LIVLY, "jp.cocone.sweetdays"):
-        results = post_search(client, package_id=pkg, top_k=50).json()["results"]
-        assert {r["post_id"] for r in results} <= indexed
-        assert "Q-006" not in {r["post_id"] for r in results}
-        assert "fake-gp-009" not in {r["post_id"] for r in results}
+        for text in (unlisted_review, pending_inquiry):
+            results = post_search(client, text=text, package_id=pkg, top_k=50).json()["results"]
+            ids = {r["post_id"] for r in results}
+            assert ids <= allowed
+            assert "Q-006" not in ids
+            if results:
+                assert results[0]["score"] < 1.0
 
 
 # ---------- search/manual ----------
@@ -185,6 +198,13 @@ def test_posts_missing_field_400(client, missing):
     assert missing in resp.json()["detail"]
 
 
+def test_broken_json_detail_is_fixed_sentence(client):
+    for path in (POSTS, MANUAL):
+        resp = client.post(path, content=b'{"text": ', headers={**H, "Content-Type": "application/json"})
+        assert resp.status_code == 400
+        assert resp.json() == {"detail": "본문: JSON 형식이 올바르지 않습니다"}
+
+
 @pytest.mark.parametrize("raw", [b"not json", b"", b"[1, 2]"])
 def test_not_json_400(client, raw):
     for path in (POSTS, MANUAL):
@@ -240,6 +260,28 @@ def test_check_order(empty_client):
     assert resp.status_code == 503
 
 
+def test_trailing_slash_is_404_without_redirect(client):
+    for path in (HEALTH + "/", POSTS + "/", MANUAL + "/"):
+        resp = client.get(path, follow_redirects=False)
+        assert resp.status_code == 404
+        resp = client.post(path, json={}, headers=H, follow_redirects=False)
+        assert resp.status_code == 404
+
+
+def test_exclude_post_ids_null_is_accepted(client):
+    resp = post_search(client, exclude_post_ids=None)
+    assert resp.status_code == 200
+    assert resp.json() == post_search(client).json()
+    assert post_search(client, exclude_post_ids=[1]).status_code == 400
+
+
+def test_empty_index_returns_empty_results_not_500(index_dir):
+    save_index(index_dir, [], [], embedder=FakeEmbedder())
+    c = TestClient(create_app(make_settings(index_dir), FakeEmbedder()), raise_server_exceptions=False)
+    assert post_search(c).json() == {"results": []}
+    assert c.post(MANUAL, json={"query": "a", "top_k": 3}, headers=H).json() == {"results": []}
+
+
 def test_index_built_after_start(empty_client, index_dir, sample_post_docs, sample_clause_docs):
     assert post_search(empty_client).status_code == 503
     save_index(index_dir, sample_post_docs, sample_clause_docs)
@@ -251,6 +293,62 @@ def test_index_rebuilt_is_reloaded(client, index_dir, sample_post_docs, sample_c
     assert client.get(HEALTH, headers=H).json()["post_count"] == len(sample_post_docs)
     save_index(index_dir, sample_post_docs[:3], sample_clause_docs)
     assert client.get(HEALTH, headers=H).json()["post_count"] == 3
+
+
+def test_reindex_while_running_is_picked_up_without_stray_files(
+    client, index_dir, sample_post_docs, sample_clause_docs
+):
+    assert client.get(HEALTH, headers=H).json()["post_count"] == len(sample_post_docs)
+    save_index(index_dir, sample_post_docs[:2], sample_clause_docs)
+    assert client.get(HEALTH, headers=H).json()["post_count"] == 2
+    assert [p.name for p in index_dir.iterdir()] == [INDEX_FILE]
+
+
+def test_read_failure_is_retried_next_request_and_warned_once(
+    index_dir, sample_post_docs, sample_clause_docs, monkeypatch, caplog
+):
+    from app.index_store import VectorIndex
+
+    save_index(index_dir, sample_post_docs, sample_clause_docs)
+    real_load = VectorIndex.load.__func__
+    failures = []
+
+    def flaky(cls, directory):
+        if len(failures) < 2:
+            failures.append(1)
+            raise PermissionError("사용 중")
+        return real_load(cls, directory)
+
+    monkeypatch.setattr(VectorIndex, "load", classmethod(flaky))
+    c = TestClient(create_app(make_settings(index_dir), FakeEmbedder()))
+    with caplog.at_level(logging.WARNING, logger="rag"):
+        assert post_search(c).status_code == 503
+        assert post_search(c).status_code == 503
+        assert post_search(c).status_code == 200  # 같은 파일 상태에서 다시 시도해 읽는다
+    assert len([r for r in caplog.records if "읽지 못했습니다" in r.getMessage()]) == 1
+
+
+def test_transient_permission_error_keeps_old_index(
+    client, index_dir, sample_post_docs, sample_clause_docs, monkeypatch
+):
+    from app.index_store import VectorIndex
+
+    assert client.get(HEALTH, headers=H).json()["post_count"] == len(sample_post_docs)
+    save_index(index_dir, sample_post_docs[:3], sample_clause_docs)
+    real_load = VectorIndex.load.__func__
+    calls = []
+
+    def locked_once(cls, directory):
+        if not calls:
+            calls.append(1)
+            raise PermissionError("사용 중")
+        return real_load(cls, directory)
+
+    monkeypatch.setattr(VectorIndex, "load", classmethod(locked_once))
+    resp = client.get(HEALTH, headers=H)
+    assert resp.status_code == 200  # 잠금 중에는 옛 색인으로 답한다
+    assert resp.json()["post_count"] == len(sample_post_docs)
+    assert client.get(HEALTH, headers=H).json()["post_count"] == 3  # 다음 요청에서 새 색인
 
 
 def test_embedding_model_mismatch_503(index_dir, sample_post_docs, sample_clause_docs, caplog):
@@ -265,7 +363,7 @@ def test_embedding_model_mismatch_503(index_dir, sample_post_docs, sample_clause
 
 def test_broken_index_503(index_dir, sample_post_docs, sample_clause_docs):
     save_index(index_dir, sample_post_docs, sample_clause_docs)
-    (index_dir / "vectors.npz").write_bytes(b"garbage")
+    (index_dir / INDEX_FILE).write_bytes(b"garbage")
     c = TestClient(create_app(make_settings(index_dir), FakeEmbedder()))
     assert post_search(c).status_code == 503
 

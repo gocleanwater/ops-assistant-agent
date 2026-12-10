@@ -37,6 +37,14 @@ def test_exclude_default_and_package_required():
         PostSearchRequest(text="a", top_k=3)
 
 
+def test_exclude_null_is_empty_and_items_must_be_strings():
+    assert post(exclude_post_ids=None).exclude_post_ids == []
+    assert post(exclude_post_ids=["Q-001"]).exclude_post_ids == ["Q-001"]
+    for bad in ([1], ["a", None], "Q-001", {"a": 1}):
+        with pytest.raises(ValidationError):
+            post(exclude_post_ids=bad)
+
+
 def test_manual_request():
     assert ManualSearchRequest(query="q", top_k=6)
     for kw in ({"query": " ", "top_k": 6}, {"query": "q", "top_k": 0}, {"query": "q"}):
