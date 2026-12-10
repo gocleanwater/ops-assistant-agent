@@ -1,7 +1,7 @@
 """요청·응답 스키마 (docs/planning/04-api.md 2부)."""
 from typing import Annotated
 
-from pydantic import BaseModel, Field, StrictInt, field_validator
+from pydantic import BaseModel, Field, StrictInt, StrictStr, field_validator
 
 from app.config import TEXT_MAX_CHARS, TOP_K_MAX, TOP_K_MIN
 
@@ -18,9 +18,15 @@ class PostSearchRequest(BaseModel):
     text: str = Field(min_length=1, max_length=TEXT_MAX_CHARS)
     package_id: str = Field(min_length=1)
     top_k: TopK
-    exclude_post_ids: list[str] = Field(default_factory=list)
+    exclude_post_ids: list[StrictStr] = Field(default_factory=list)
 
     _check_text = field_validator("text")(_reject_blank)
+
+    @field_validator("exclude_post_ids", mode="before")
+    @classmethod
+    def _null_to_empty(cls, value):
+        # 계약상 없어도 되는 값이고, Spring 의 Jackson 은 기본으로 null 을 보낸다
+        return [] if value is None else value
 
 
 class PostSearchHit(BaseModel):

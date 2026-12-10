@@ -12,8 +12,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import (
     API_PREFIX,
-    INDEX_META_FILE,
-    INDEX_VECTORS_FILE,
+    INDEX_FILE,
     TOKEN_HEADER,
     Settings,
     get_settings,
@@ -48,22 +47,28 @@ def _error(status_code: int, detail: str) -> JSONResponse:
 
 
 class IndexHolder:
-    """색인 폴더의 파일 수정 시각이 바뀌면 다시 읽는다. 서버를 다시 띄우지 않아도 된다."""
+    """색인 파일(index.npz)의 수정 시각과 크기가 바뀌면 다시 읽는다. 서버를 다시 띄우지 않아도 된다."""
 
     def __init__(self, index_dir: Path, embedder: Embedder) -> None:
+        self._index_path = Path(index_dir) / INDEX_FILE
         self._index_dir = Path(index_dir)
         self._embedder = embedder
         self._lock = threading.Lock()
-        self._stamp: tuple[int, int] | None = None
+        self._stamp: tuple[int, int] | None = None  # 성공적으로 "읽은" 파일 상태
         self._index: VectorIndex | None = None
+        self._warned_stamp: tuple[int, int] | None = None  # 경고를 이미 남긴 파일 상태
 
     def _current_stamp(self) -> tuple[int, int] | None:
         try:
-            meta = (self._index_dir / INDEX_META_FILE).stat().st_mtime_ns
-            vectors = (self._index_dir / INDEX_VECTORS_FILE).stat().st_mtime_ns
+            stat = self._index_path.stat()
         except OSError:
             return None
-        return (meta, vectors)
+        return (stat.st_mtime_ns, stat.st_size)
+
+    def _warn_once(self, stamp: tuple[int, int], message: str, *args) -> None:
+        if self._warned_stamp != stamp:
+            self._warned_stamp = stamp
+            logger.warning(message, *args)
 
     def get(self) -> VectorIndex | None:
         with self._lock:
@@ -73,20 +78,29 @@ class IndexHolder:
                 return None
             if stamp == self._stamp:
                 return self._index
+            try:
+                index = VectorIndex.load(self._index_dir)
+            except PermissionError as exc:
+                # Windows 에서 재색인 중 파일이 잠깐 잠긴 경우. 옛 색인이 있으면 계속 쓰고, 다음 요청에서 다시 읽는다
+                self._warn_once(stamp, "색인을 읽지 못했습니다 (%s)", type(exc).__name__)
+                if self._index is not None:
+                    return self._index
+                self._stamp = None
+                return None
+            except Exception as exc:  # 읽기 실패는 "읽음"으로 기억하지 않아 다음 요청에서 다시 시도한다
+                self._stamp, self._index = None, None
+                self._warn_once(stamp, "색인을 읽지 못했습니다 (%s)", type(exc).__name__)
+                return None
             self._stamp = stamp
-            self._index = self._load()
+            self._index = self._check_model(index, stamp)
             return self._index
 
-    def _load(self) -> VectorIndex | None:
-        try:
-            index = VectorIndex.load(self._index_dir)
-        except Exception as exc:  # 깨진 색인이면 서버가 죽지 않고 503 으로 둔다
-            logger.warning("색인을 읽지 못했습니다 (%s)", type(exc).__name__)
-            return None
+    def _check_model(self, index: VectorIndex | None, stamp: tuple[int, int]) -> VectorIndex | None:
         if index is None:
             return None
         if index.embedding_model != self._embedder.model_name:
-            logger.warning(
+            self._warn_once(
+                stamp,
                 "색인의 임베딩 모델(%s)이 현재 모델(%s)과 달라 색인을 쓰지 않습니다",
                 index.embedding_model,
                 self._embedder.model_name,
@@ -101,6 +115,8 @@ def _validation_detail(exc: RequestValidationError) -> str:
     if not errors:
         return "요청 형식이 올바르지 않습니다"
     first = errors[0]
+    if first.get("type") == "json_invalid":  # 글자 위치 같은 파서 메시지는 쓰지 않는다
+        return "본문: JSON 형식이 올바르지 않습니다"
     fields = [str(part) for part in first.get("loc", ()) if part != "body"]
     field = ".".join(fields) if fields else "본문"
     reason = str(first.get("msg", "값이 올바르지 않습니다"))
@@ -113,11 +129,18 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
     if not token:
         raise RuntimeError("RAG_INTERNAL_TOKEN 이 설정되지 않아 서버를 시작할 수 없습니다")
     token_bytes = token.encode("utf-8")
-    embedder = embedder or create_embedder(settings)
+    embedder = embedder or create_embedder(settings, for_query=True)
     holder = IndexHolder(settings.rag_index_dir, embedder)
 
     # 공개 URL 로 배포되는 내부 서버라 문서 화면을 끈다
-    app = FastAPI(title="ops-assistant RAG", docs_url=None, redoc_url=None, openapi_url=None)
+    # redirect_slashes 를 꺼서 `/health/` 같은 경로가 토큰 검사 없이 307 을 주지 않게 한다
+    app = FastAPI(
+        title="ops-assistant RAG",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        redirect_slashes=False,
+    )
 
     # 인증은 미들웨어에서 본문 검증보다 먼저 한다. 순서: 401 -> 400 -> 503
     @app.middleware("http")
