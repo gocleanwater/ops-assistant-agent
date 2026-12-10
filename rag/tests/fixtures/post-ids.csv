@@ -1,0 +1,14 @@
+post_id,channel,source_ref,package_id,lang
+R-00001,REVIEW,fake-gp-001,jp.cocone.livly,ko
+R-00002,REVIEW,fake-gp-002,jp.cocone.livly,ja
+R-00003,REVIEW,fake-gp-003,jp.cocone.livly,ko
+R-00004,REVIEW,fake-gp-004,jp.cocone.livly,ja
+R-00005,REVIEW,fake-gp-005,jp.cocone.sweetdays,ko
+R-00006,REVIEW,fake-gp-006,jp.cocone.sweetdays,ja
+R-00007,REVIEW,fake-gp-007,jp.cocone.sweetdays,ko
+R-00008,REVIEW,fake-gp-008,jp.cocone.sweetdays,ja
+Q-001,INQUIRY,Q-001,jp.cocone.livly,ko
+Q-002,INQUIRY,Q-002,jp.cocone.livly,ja
+Q-003,INQUIRY,Q-003,jp.cocone.sweetdays,ko
+Q-004,INQUIRY,Q-004,jp.cocone.sweetdays,ja
+Q-005,INQUIRY,Q-005,jp.cocone.livly,ko
