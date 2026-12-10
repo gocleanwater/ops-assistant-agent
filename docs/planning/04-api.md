@@ -15,7 +15,7 @@
 | 날짜 | `YYYY-MM-DD`. 시각은 ISO 8601(`2026-12-10T09:30:00Z`) |
 | 방문자 | 모든 요청에 `X-Visitor-Id` 헤더. 브라우저가 처음 만든 UUID를 `localStorage`에 두고 계속 쓴다. 헤더가 없거나 UUID 형식이 아니면 400 `VISITOR_ID_REQUIRED`. SSE는 헤더를 못 보내므로 쿼리 `?visitorId=`로 받는다 |
 | 값이 없는 필드 | `null`로 내려 준다. 필드를 빼지 않는다 |
-| 목록 | 페이지가 있는 목록은 `{ "items": [], "page": 0, "size": 20, "total": 0 }` |
+| 목록 | 페이지가 있는 목록은 `{ "items": [], "page": 0, "size": 20, "total": 0 }`. `page`는 0부터, `size`는 1~20(생략하면 20). 20을 넘으면 20으로 줄여 응답하고 응답의 `size`에 실제 값을 적는다. 음수이거나 숫자가 아니면 400 `INVALID_REQUEST`. 글이 담기는 모든 목록(`issues/{id}/posts`, `holds`, `ungrouped`, `answer-drafts`)에 적용한다 |
 | 가상 데이터 | 가상 데이터인 객체에는 `"synthetic": true`. 화면은 이 값으로 배지를 붙인다 |
 | 리뷰 본문 | `excerpt`(앞 200자)만 준다. 전체 본문과 구글 플레이 리뷰 ID는 어떤 응답에도 없다 |
 
@@ -28,7 +28,7 @@
 | HTTP | `code` | 언제 |
 |---|---|---|
 | 400 | `VISITOR_ID_REQUIRED` | 방문자 헤더 없음 |
-| 400 | `INVALID_REQUEST` | 필수 값 없음, 형식 오류 |
+| 400 | `INVALID_REQUEST` | 필수 값 없음, 형식 오류, 허용하지 않는 쿼리 값(`at`, `missingInfoKey`, `page`, `size`) |
 | 400 | `LOCKED_FIELD` | 고칠 수 없는 칸을 고치려 함 |
 | 400 | `REJECT_REASON_REQUIRED` | 반려인데 사유가 없음, `OTHER`인데 글이 없음 |
 | 404 | `NOT_FOUND` | 없는 ID, 또는 그 방문자에게 보이지 않는 이슈·글(그 이슈의 초안, 이동 대상, 해결 확인 포함) |
@@ -36,7 +36,7 @@
 | 409 | `ALREADY_DECIDED` | 이미 승인된 초안·항목을 다시 결정하려 함 |
 | 409 | `NOT_REGISTERED` | 릴리스 노트 등록이 기록되기 전에 준비 카드 항목을 결정하거나 모두 승인하려 함 |
 | 409 | `NOT_RESOLVED` | 해결 확인 전이거나 취소된 이슈의 답변 초안을 결정하려 함 |
-| 409 | `INVALID_MOVE` | 다른 앱의 이슈로 옮기려 함, 같은 이슈로 옮기려 함 |
+| 409 | `INVALID_MOVE` | 다른 앱의 이슈로 옮기려 함, 같은 이슈로 옮기려 함, 보류 글이 아닌 글을 "그 외로 닫기" 하려 함 |
 | 500 | `INTERNAL_ERROR` | 그 밖의 서버 오류 |
 
 ### 0.3 공통 객체
@@ -67,6 +67,7 @@
 }
 ```
 - `baseUpdate`가 `null`이면 "기준 업데이트 없음"이고 `counts`는 빈 배열이다.
+- `counts`에는 그 앱의 마켓(`app_market`)마다 한 줄씩 넣는다(관련 리뷰가 0건인 마켓 포함). 순서는 JP, KR. `Count`가 실리는 다른 칸(타임라인의 `issues[].counts`, 티켓의 `beforeAfter`, 준비 카드의 `counts`·`currentCounts`)도 같다.
 - `stale: true`면 방문자가 글을 옮겨 `relatedChangeItem`과 `reason`이 "정정 전 기준 · 다시 계산하지 않음"이다. `counts`는 언제나 현재 값이다.
 - `baseDateEstimated: true`면 기준일 옆에 "추정 출시일(첫 리뷰 기준)"을 붙인다. 티켓과 준비 카드의 `baseUpdate`도 같다(FR-02).
 
@@ -89,7 +90,8 @@
 ```
 - `result`: `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` / `UNPROCESSED`. `result`, `holdReason`, `issueId`는 모두 그 방문자 기준 현재 상태다. 이슈로 옮기면(기존·새 이슈) `ATTACHED`·`holdReason: null`, "그 외로 닫기"면 `NOT_GROUPED`·`issueId: null`. `reason`은 시드 처리 때의 원래 이유이고(시드 처리 결과가 `ATTACHED`·`NEW_ISSUE`면 비어 있지 않다. 묶기 판단까지 가지 않은 글은 `null`), 화면은 옮긴 글의 소속 이유 자리에 "운영자가 옮김"을 보여 준다.
 - `holdReason`: `result`가 `HOLD`일 때 `SYMPTOM_UNKNOWN` 증상 불명 / `STAGE_UNKNOWN` 발생 단계 불명 / `APP_UNKNOWN` 앱 불명 / `INVALID_OUTPUT` 출력 검증 실패 / `PROCESS_FAILED` 처리 실패 중 하나이고, 그 밖은 null이다. 화면은 보류함에서 이 한국어 이름을 보여 준다(FR-18). `APP_UNKNOWN`은 3순위 직접 입력(CUSTOM)에서만 생기고 1순위에서는 나오지 않는다.
-- `urgency`: `HIGH` 긴급 높음 / `NORMAL` 보통 / `LOW` 낮음. 시드 처리 때 정한 글의 긴급도이고 방문자가 글을 옮겨도 바뀌지 않는다. 처리에 실패했거나 `UNPROCESSED`인 글은 null이고 화면은 "긴급도 없음"으로 보여 준다. `urgencyReason`은 이유 한 문장이고 null일 수 있다(FR-48).
+- `typeLabel`(글): `BUG` 버그 / `ACCOUNT` 계정·정지 / `REPORT` 신고 관련 / `OTHER` 그 외. 1단계 값이 저장되지 않은 글(`PROCESS_FAILED`, 유형이 목록 밖이었던 `INVALID_OUTPUT`, `UNPROCESSED`)은 null이고 화면은 "유형 없음". `symptomKo`는 버그 증상이 "있음"일 때만, `stage`는 3단계까지 간 글에만 있고 그 밖은 null. 버그 증상이 없어 묶지 않은 `NOT_GROUPED` 글은 `symptomKo`·`stage`·`reason`이 null이다. 방문자가 "그 외로 닫기" 한 보류 글은 시드 처리 때의 `symptomKo`·`stage`·`reason`을 그대로 두고 `moved: true`다. 두 경우 모두 `issueId`는 null이다.
+- `urgency`: `HIGH` 긴급 높음 / `NORMAL` 보통 / `LOW` 낮음. 시드 처리 때 정한 글의 긴급도이고 방문자가 글을 옮겨도 바뀌지 않는다. 표시와 정렬에만 쓴다. null인 글: `PROCESS_FAILED` 보류 글, 긴급도 값이 목록 밖이었던 글, `UNPROCESSED` 글. 그 밖에는 값이 있다. 긴급도 값이 목록 밖이거나 비어도 글은 보류되지 않고 나머지 결과는 그대로다. null이면 화면은 "긴급도 없음"으로 보여 준다. `urgencyReason`은 글의 언어와 관계없이 한국어 한 문장이고 null일 수 있다(FR-48).
 - INQUIRY는 `market`, `rating`, `appVersion`이 `null`이다.
 - `moved`(boolean)는 방문자가 옮긴 글이면 true, 아니면 false.
 - `excerptKo`(2순위): 일본어 글이고 번역이 있으면 발췌의 한국어 기계 번역, 아니면 null. 화면은 원문 아래에 "기계 번역" 표시와 함께 보인다.
@@ -156,8 +158,9 @@
 - `prepCardStatus`: 예정 업데이트에서 등록 뒤에만 `IN_PROGRESS` / `READY` / `REJECTED`.
 - `issues[].counts`는 그 업데이트를 기준으로 센 값이다. `unboundIssues`는 기준 업데이트가 없는 이슈이고 `counts`가 빈 배열이다.
 - `pendingPosts[].preview`는 본문 앞 40자다.
-- `ungroupedHighCounts`: 그 방문자에게 `NOT_GROUPED`로 보이는 글 중 `urgency`가 `HIGH`인 글의 채널별 건수다. 화면은 "긴급 높음(묶이지 않음): 리뷰 n · 문의 n"으로 보여 준다(FR-48).
-- `issues[].urgency`: 그 방문자에게 보이는 묶인 글의 `urgency` 중 가장 높은 값. 값이 있는 글이 없으면 null. `issues`와 `unboundIssues`의 순서는 `urgency` 높은 순(null은 맨 뒤) → 글 수 많은 순 → 이슈 ID 순이다.
+- `ungroupedHighCounts`: 그 방문자에게 `NOT_GROUPED`로 보이는 글 중 `urgency = HIGH`인 글의 채널별 건수다. 버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글이 모두 들어간다. `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다. `review + inquiry`는 `GET /apps/{id}/ungrouped`의 `total`과 같다. 화면은 "긴급 높음(묶이지 않음): 리뷰 n · 문의 n"으로 보여 준다(FR-48). 줄일 첫 후보다(요구사항 1.2).
+- `issues[].urgency`: 그 방문자에게 보이는 묶인 글의 `urgency` 중 가장 높은 값. 글이 0건이거나 값이 있는 글이 없으면 null이고 화면은 "긴급도 없음".
+- `issues`와 `unboundIssues`의 순서: 긴급도 순위(`HIGH` > `NORMAL` > `LOW` > null) → 그 방문자에게 보이는 글 수 많은 순 → 이슈 ID 순. 글 수는 `channelCounts.review + channelCounts.inquiry`. 긴급도는 순위 숫자로 바꿔 비교한다(글자순 정렬 아님). 프론트는 받은 순서대로 그리고 다시 정렬하지 않는다. `updates`의 순서는 위와 같이 기준일 순 그대로다.
 
 ### 1.3 이슈
 
@@ -188,9 +191,9 @@
 }
 ```
 - `origin`: `FIXED` / `PENDING_REPLAY` / `VISITOR`. `VISITOR`면 `summary: null`, `impact.relatedChangeItem: null`, `actions: []`, `drafts: []`이고 화면은 "해석 없음(정정으로 만든 이슈)", "초안 없음(방문자가 만든 이슈)"을 보여 준다.
-- `summaryStale`, `manualStale`, `impact.stale`이 `true`면 그 칸에 "정정 전 기준 · 다시 계산하지 않음"을 붙인다.
+- `summaryStale`, `manualStale`, `impact.stale`이 `true`면 그 칸에 "정정 전 기준 · 다시 계산하지 않음"을 붙인다. 이슈의 현재 소속 글 집합이 (고정 소속 + 그 방문자의 재생 반영) 집합과 다르면 true다. 옮긴 기록이 있어도 집합이 같으면 false다.
 - `typeLabel`은 1순위에서 항상 `BUG`.
-- `urgency`: 그 방문자에게 보이는 묶인 글의 `urgency` 중 가장 높은 값(`HIGH` > `NORMAL` > `LOW`). Spring이 요청 때마다 세고, 글이 없거나 값이 있는 글이 없으면 null이다. `countsVersion`에는 들어가지 않는다(FR-48).
+- `urgency`: 그 방문자에게 보이는 묶인 글의 `urgency` 중 가장 높은 값(`HIGH` > `NORMAL` > `LOW`). Spring이 요청 때마다 세고, 글이 없거나 값이 있는 글이 없으면 null이고 화면은 "긴급도 없음"이다. `countsVersion`에는 들어가지 않는다(FR-48).
 - `missingInfo[].required`가 n, `missing`이 m이다.
 - `actions[]`의 `owner`·`due`·`done`이 null이면 화면은 그 칸에 "확인된 정보 없음"을 보여 준다(FR-29).
 - `preparedBy`(2순위): 준비 카드에서 대비한 문제면 `{ "prepCardItemId": "…", "watchItem": "…" }`. 1순위에서는 항상 null.
@@ -201,17 +204,26 @@
 ```json
 { "items": [ Post ], "page": 0, "size": 20, "total": 12 }
 ```
-정렬은 날짜 늦은 순이다.
+정렬은 날짜 늦은 순, 같으면 글 ID 오름차순이다.
 
 #### `GET /issues/{issueId}/snapshot?at=basis`
 준비 카드의 근거로 인용된 이슈를 **고정 데이터 기준**으로 본다(방문자의 재생·정정을 적용하지 않음). 응답 형식은 `GET /issues/{issueId}`와 같고 `drafts`는 빈 배열이다. `at`은 `basis`만 받는다.
+`urgency`, `summary`, `impact`, `channelCounts`, `affectedVersions`, `missingInfo`는 고정 데이터의 초기 소속으로 센 값이고 `summaryStale`·`manualStale`·`impact.stale`은 false다. `status`는 방문자의 현재 값이다. `countsVersion`은 null이다. `at=basis` 글 목록의 `Post`는 `result`·`holdReason`·`issueId`가 고정 데이터 값이고 `moved`는 항상 false다.
 글 목록은 `GET /issues/{id}/posts?at=basis`로 부른다.
 
 #### `GET /apps/{packageId}/holds?page=0&size=20`
-보류함. 응답은 `Post` 목록이고 `result: "HOLD"`, `holdReason`이 있다. 정렬은 `urgency` 높은 순(null은 맨 뒤), 같으면 날짜 늦은 순이다.
+보류함. 응답은 `Post` 목록이고 `result: "HOLD"`, `holdReason`이 있다. 정렬은 긴급도 순위(`HIGH` > `NORMAL` > `LOW` > null) → 날짜 늦은 순 → 글 ID 오름차순이다.
 
-#### `GET /apps/{packageId}/ungrouped?page=0&size=20&urgency=HIGH`
-묶이지 않은 글 목록(FR-48). 그 방문자에게 `result: "NOT_GROUPED"`로 보이는 글의 `Post` 목록이다(버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 "그 외로 닫기" 한 글). `UNPROCESSED` 글은 들어가지 않는다. `size`는 20까지. `urgency`를 주면 그 값인 글만 주고, 생략하면 전부 준다. 정렬은 보류함과 같다. 이 목록의 글은 옮길 수 없다(`POST /posts/{id}/move`는 404). 리뷰 본문 규칙은 0.1과 같다.
+#### `GET /apps/{packageId}/ungrouped?page=0&size=20`
+긴급 높음인 묶이지 않은 글 목록(FR-48). 화면 이름은 "긴급 높음(묶이지 않음)"이고 줄일 첫 후보다(요구사항 1.2). 그 방문자에게 `result: "NOT_GROUPED"`로 보이는 글 중 `urgency = HIGH`인 글의 `Post` 목록이다(버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글). 항상 `HIGH`인 글만 주고 긴급도를 고르는 쿼리는 없다. 실제 리뷰의 공개 범위를 넓히지 않기 위해서다(NFR-04, D-19). `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다.
+```json
+{ "items": [ Post ], "page": 0, "size": 20, "total": 2 }
+```
+- `total`은 타임라인의 `ungroupedHighCounts.review + inquiry`와 같다.
+- 없는 `packageId`는 404 `NOT_FOUND`, 처리하지 않는 앱은 200에 빈 목록.
+- 방문자가 닫은 글은 `moved: true`.
+- 정렬은 보류함과 같다.
+- 보기 전용이다. 이 목록의 글은 옮길 수 없고(`POST /posts/{id}/move`는 404), 닫은 글은 `POST /visitor/reset`("처음으로 되돌리기")으로만 보류함에 돌아온다. 리뷰 본문 규칙은 0.1과 같다.
 
 #### `GET /apps/{packageId}/issues`
 "옮기기"에서 고를 이슈 목록. 그 방문자에게 보이는 같은 앱의 이슈.
@@ -362,7 +374,7 @@
 ```
 - `basisType`: `PAST_ISSUE` 지난 이슈 / `MANUAL` 매뉴얼상 점검 / `NONE` 근거 없음: 일반 점검.
 - `observed`: `PAST_ISSUE`가 아니면 `null`(화면은 "지난 이슈 기록 없음"). `baseUpdate`는 근거 기준 시각의 기준 업데이트다. `counts`·`channelCounts`는 근거 기준 시각의 값이다. `currentCounts`·`currentChannelCounts`는 `baseUpdate`를 고정한 채 방문자의 현재 소속으로 다시 센 값이다. 다르면 "근거 기준 10/28 · 정정 뒤 현재 9/28"을 보여 준다. `evidenceLabel`은 "실제 리뷰 n건" 또는 "가상 글만".
-- `linkedChange`: `PAST_ISSUE`가 아니면 `null`. `MANUAL`이면 `clauses`가 연결한 변경 자리에 들어간다.
+- `linkedChange`: `PAST_ISSUE`가 아니면 `null`. `PAST_ISSUE`여도 근거 이슈에 관련 가능성 항목이 없으면 null이고 화면은 "연결한 변경 없음". `MANUAL`이면 `clauses`가 연결한 변경 자리에 들어간다.
 - `approval`: `{ action, edited, decidedAt, recordLabels: ["준비됨", "요청 기록됨"], body, rejectReasonCode, rejectReasonText }`.
 
 #### `POST /prep-card-items/{itemId}/decision`
@@ -389,19 +401,21 @@
 | 이벤트 | `data` |
 |---|---|
 | `run.started` | `{ "runId": "…", "kind": "POST", "replay": true, "label": "저장된 실행 재생(고정 데이터 기준)", "steps": ["TYPE","CANDIDATES","GROUPING","ISSUE_UPDATE","IMPACT"] }` |
-| `step.completed` | `{ "seq": 1, "step": "TYPE", "label": "유형 판단", "status": "DONE", "summary": "버그 증상 있음: …" }` |
+| `step.completed` | `{ "seq": 1, "step": "TYPE", "label": "유형 판단", "status": "DONE", "summary": "버그 증상 있음: … · 긴급 높음" }` |
 | `run.completed` | `{ "runId": "…", "applied": true, "affectedIssueIds": ["ISS-001"], "post": Post }` |
 | `run.failed` | `{ "runId": "…", "message": "재생이 끊겼습니다. 다시 눌러 주세요." }` |
 
 - 서버는 이벤트를 보내거나 방문자 상태를 바꾸기 전에 대상을 검사한다. `kind = POST`인 실행은 연결된 글이 `seed_role = PENDING`일 때만, `kind = PREP_CARD`인 실행은 예정 업데이트의 준비 카드일 때만 보낸다. 초기 글의 실행이나 없는 `runId`면 SSE를 열지 않고 404 `NOT_FOUND`를 돌려준다(초기 글의 과정은 공개 재생 대상이 아니다, NFR-04·D-19).
-- `step`과 `label`: `TYPE` 유형 판단 / `CANDIDATES` 후보 검색 / `GROUPING` 묶기 판단 / `ISSUE_UPDATE` 이슈 갱신 / `IMPACT` 영향 판단. 준비 카드: `READ_NOTE` 릴리스 노트 읽기 / `FIND_ISSUES` 지난 이슈 찾기 / `PICK_BASIS` 근거 고르기 / `BUILD_CARD` 카드 만들기. `CANDIDATES` 단계의 `summary` 예: "후보 이슈 3개 (비슷한 글에서: '타이틀 복귀 오류')". 저장된 문구를 그대로 보낸다.
+- `step`과 `label`: `TYPE` 유형 판단 / `CANDIDATES` 후보 검색 / `GROUPING` 묶기 판단 / `ISSUE_UPDATE` 이슈 갱신 / `IMPACT` 영향 판단. 준비 카드: `READ_NOTE` 릴리스 노트 읽기 / `FIND_ISSUES` 지난 이슈 찾기 / `PICK_BASIS` 근거 고르기 / `BUILD_CARD` 카드 만들기. `CANDIDATES` 단계의 `summary` 예: "후보 이슈 3개 (비슷한 글에서: '타이틀 복귀 오류')". 저장된 문구를 그대로 보낸다. 긴급도는 `TYPE` 단계의 `summary` 끝에 저장된 문구로 실린다. 별도 필드는 없다.
 - `status`: `DONE` / `FAILED` / `SKIPPED`. `FAILED`인 단계의 `summary`는 "이 단계를 처리하지 못했습니다. 글은 보류함으로 보냈습니다."
 - 저장된 단계가 `FAILED`여도 재생은 이어지고 `run.completed`(`post.result: "HOLD"`)로 끝난다. `run.failed`는 서버가 재생을 끝까지 보내지 못했을 때만 보낸다.
 - 방문자 상태에 반영하는 시점은 `run.completed`를 보내기 직전이다. `applied: false`면 이미 반영된 재생이라 건수가 바뀌지 않았다는 뜻이다. 준비 카드 재생의 `run.completed`는 `{ "runId", "applied", "prepCardId" }`.
+- 프론트는 `run.completed`를 받으면 타임라인과 `affectedIssueIds`의 이슈를 다시 불러온다(이슈 순서, `holdCounts`, `ungroupedHighCounts`, `played`가 바뀔 수 있다).
 - 서버는 `run.completed` 또는 `run.failed`를 보낸 뒤 연결을 닫는다. 프론트는 자동으로 다시 연결하지 않는다.
 - 종료 이벤트 없이 연결이 끊기면(EventSource `error`) 프론트는 `close()`로 스트림을 닫고 타임라인을 다시 불러온다. 그 글의 `played`(준비 카드 재생이면 그 업데이트의 `releaseNoteRegistered`)가 true면 반영된 것으로 보고 결과(이슈 목록 또는 `GET …/prep-card`)를 불러와 보여 준다. false면 "재생이 끊겼습니다. 다시 눌러 주세요."를 보여 준다. 다시 눌러도 중복 반영되지 않는다(`alreadyApplied`/`alreadyRegistered`).
 
 ### 1.7 해결 확인과 답변 (2순위)
+예선 범위 밖(D-33). 결정할 답변 초안이 0건인 이슈는 해결 확인 뒤 `RESOLVED`에 머문다(승인 없이 "답변 완료"가 되지 않게, NFR-06).
 
 #### `PUT /issues/{issueId}/resolution`
 `{ "memo": "3.2.0에서 수정" }` (`memo`는 없어도 됨, 200자까지). 응답 200: `{ "issueStatus": "RESOLVED", "resolution": { "memo": "…", "resolvedAt": "…" }, "answerDraftCount": 11 }`.
@@ -427,7 +441,9 @@
 | FR-30, FR-32~35 | `GET /drafts/{id}`, `POST /drafts/{id}/decision` |
 | FR-37 | `X-Visitor-Id`, `POST /visitor/reset` |
 | FR-38~41 | 1.7 |
-| NFR-04 | `Post.excerpt`, 목록 `size` 20까지, 전체 내려받기 없음 |
+| FR-42 | `Post.excerptKo` |
+| NFR-02 | `synthetic` 필드, `GET /meta`의 `banner` |
+| NFR-04 | `Post.excerpt`, 리뷰가 실리는 목록은 `issues/{id}/posts`·`holds`·`ungrouped`·`answer-drafts`뿐이고 `size` 20까지, 전체 내려받기 없음 |
 
 ## 2부. Spring ↔ RAG 서버
 
@@ -449,6 +465,7 @@ RAG 서버는 색인을 스스로 만든다. 입력 파일은 기능명세서 6.
 - 재생 대기 글(`seed_role = PENDING`)은 글 색인에 **넣지 않는다.** 자기 자신이 후보로 나오지 않게 하기 위해서다(`post-ids.csv`에 없으므로 자동으로 빠진다).
 - 색인에는 글의 패키지 ID를 함께 둔다. 검색을 앱으로 거를 때 쓴다.
 - 임베딩 모델은 한국어 글로 일본어 글을, 일본어 글로 한국어 글을 찾을 수 있는 다국어 모델이어야 한다. 모델 선택은 RAG 담당이 한다.
+- 시드 처리는 로컬 PostgreSQL과 로컬에서 띄운 RAG로 돌린다(D-34, 기능명세서 1장). 배포 RAG는 같은 `post-ids.csv`와 원문으로 색인하고 `/health` 건수(2.4)로 확인한다. 비공개 파일(`data/private/reviews.csv`, `post-ids.csv`)은 저장소 밖 경로로 RAG 담당에게 넘긴다.
 
 ### 2.2 `POST /rag/v1/search/posts`
 비슷한 글 찾기(기능명세서 3.1의 2단계, 3.6).
@@ -462,7 +479,7 @@ RAG 서버는 색인을 스스로 만든다. 입력 파일은 기능명세서 6.
   "exclude_post_ids": ["Q-021"]
 }
 ```
-- `text` 1~4000자. `top_k` 1~50. `exclude_post_ids`는 없어도 된다.
+- `text` 1~4000자. `top_k` 1~50. `exclude_post_ids`는 없어도 된다. Spring은 초기 글을 검색할 때 `exclude_post_ids`에 그 글의 ID를 넣는다.
 - `package_id`로 거른 결과만 준다. 언어로는 거르지 않는다.
 
 응답 200:
@@ -520,4 +537,7 @@ Spring은 재시도 뒤에도 실패하면, 글 처리(기능명세서 3.1) 중�
 - 공개 재생은 재생 대기 글과 예정 업데이트의 준비 카드만 대상으로 하고, 그 밖의 `postId`·`runId`는 404로 막는다.
 - 종료 이벤트 없이 끊긴 재생은 타임라인의 `played`·`releaseNoteRegistered`로 반영 여부를 판단한다.
 - `ANSWER` 초안의 조회·결정·일괄 승인은 방문자의 현재 소속과 (이슈, 글)이 같은 초안만 허용한다.
-- 긴급도는 글에는 저장된 값을, 이슈에는 Spring이 센 최댓값을 내려 준다. 묶이지 않은 글은 `GET /apps/{id}/ungrouped`로 따로 본다.
+- 긴급도는 글에는 저장된 값을, 이슈에는 Spring이 센 최댓값을 내려 준다. 값이 목록 밖이거나 비면 글을 보류하지 않고 null("긴급도 없음")로 내려 준다. 긴급도 순위는 `HIGH` > `NORMAL` > `LOW` > null이고 정렬은 Spring이 정해 내려 주며 프론트는 다시 정렬하지 않는다.
+- 묶이지 않은 글은 `GET /apps/{id}/ungrouped`로 따로 보고, 긴급 높음인 글만 준다(긴급도 쿼리 없음). 실제 리뷰의 공개 범위를 넓히지 않기 위해서다.
+- 글 목록의 `size`가 20을 넘으면 오류 대신 20으로 줄여 응답한다.
+- 시드 처리는 로컬 DB·로컬 RAG로 하고, 배포 RAG는 같은 입력으로 따로 색인한다(D-34).
