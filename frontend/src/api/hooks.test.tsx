@@ -1,10 +1,12 @@
-import { QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, type ApiClient } from './client'
 import {
+  useApproveAllPrepCard,
   useDecideDraft,
+  useDecidePrepCardItem,
   useDraft,
   useHolds,
   useIssue,
@@ -50,11 +52,12 @@ describe('API 훅', () => {
   let fake: ReturnType<typeof makeApi>
   let restore: () => void
   let wrapper: ({ children }: { children: ReactNode }) => ReactNode
+  let queryClient: QueryClient
 
   beforeEach(() => {
     fake = makeApi()
     restore = setApiForTest(fake as unknown as ApiClient)
-    const queryClient = createQueryClient()
+    queryClient = createQueryClient()
     wrapper = ({ children }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     )
@@ -117,6 +120,111 @@ describe('API 훅', () => {
       ).rejects.toBe(error)
     })
     await waitFor(() => expect(fake.getDraft).toHaveBeenCalledTimes(2))
+  })
+
+  describe('실패 뒤 다시 불러오기', () => {
+    /** invalidateQueries가 받은 queryKey 목록 */
+    function invalidatedKeys(spy: { mock: { calls: unknown[][] } }): unknown[] {
+      return spy.mock.calls.map((call) => (call[0] as { queryKey?: unknown } | undefined)?.queryKey)
+    }
+
+    const MOVE_STALE_KEYS = [
+      ['timeline', PACKAGE_ID],
+      ['holds', PACKAGE_ID],
+      ['ungrouped', PACKAGE_ID],
+      ['issue-options', PACKAGE_ID],
+      ['issue'],
+      ['issue-posts'],
+    ]
+
+    it.each([
+      [404, 'NOT_FOUND'],
+      [409, 'INVALID_MOVE'],
+    ] as const)('useMovePost %i 뒤 목록·건수와 모든 이슈를 무효화하고 오류를 던진다', async (status, code) => {
+      const error = new ApiError(status, code, '옮기지 못했습니다.')
+      fake.movePost.mockRejectedValue(error)
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useMovePost(PACKAGE_ID), { wrapper })
+      await act(async () => {
+        await expect(
+          result.current.mutateAsync({ postId: 'p1', request: { target: 'OTHER' } }),
+        ).rejects.toBe(error)
+      })
+      const keys = invalidatedKeys(spy)
+      for (const key of MOVE_STALE_KEYS) expect(keys).toContainEqual(key)
+    })
+
+    it('useMovePost 그 밖의 실패(500)는 무효화하지 않는다', async () => {
+      fake.movePost.mockRejectedValue(new ApiError(500, 'INTERNAL_ERROR', '오류'))
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useMovePost(PACKAGE_ID), { wrapper })
+      await act(async () => {
+        await expect(
+          result.current.mutateAsync({ postId: 'p1', request: { target: 'OTHER' } }),
+        ).rejects.toBeInstanceOf(ApiError)
+      })
+      expect(spy).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      [409, 'ALREADY_DECIDED'],
+      [404, 'NOT_FOUND'],
+    ] as const)('useDecideDraft %i %s 뒤 초안·이슈·글 목록·타임라인을 무효화한다', async (status, code) => {
+      const error = new ApiError(status, code, '실패')
+      fake.decideDraft.mockRejectedValue(error)
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useDecideDraft(PACKAGE_ID), { wrapper })
+      await act(async () => {
+        await expect(
+          result.current.mutateAsync({
+            draftId: 'd1',
+            issueId: 'i1',
+            request: { action: 'APPROVE', countsVersion: 'v1' },
+          }),
+        ).rejects.toBe(error)
+      })
+      const keys = invalidatedKeys(spy)
+      expect(keys).toContainEqual(['drafts', 'd1'])
+      expect(keys).toContainEqual(['issue', 'i1'])
+      expect(keys).toContainEqual(['issue-posts', 'i1'])
+      expect(keys).toContainEqual(['timeline', PACKAGE_ID])
+    })
+
+    it.each([
+      [409, 'ALREADY_DECIDED'],
+      [409, 'NOT_REGISTERED'],
+      [404, 'NOT_FOUND'],
+    ] as const)('useDecidePrepCardItem %i %s 뒤 준비 카드와 타임라인을 무효화한다', async (status, code) => {
+      const error = new ApiError(status, code, '실패')
+      fake.decidePrepCardItem.mockRejectedValue(error)
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useDecidePrepCardItem(PACKAGE_ID, 'u1'), { wrapper })
+      await act(async () => {
+        await expect(
+          result.current.mutateAsync({ itemId: 'it1', request: { action: 'APPROVE' } }),
+        ).rejects.toBe(error)
+      })
+      const keys = invalidatedKeys(spy)
+      expect(keys).toContainEqual(['prep-cards', 'u1'])
+      expect(keys).toContainEqual(['timeline', PACKAGE_ID])
+    })
+
+    it.each([
+      [409, 'ALREADY_DECIDED'],
+      [409, 'NOT_REGISTERED'],
+      [404, 'NOT_FOUND'],
+    ] as const)('useApproveAllPrepCard %i %s 뒤 준비 카드와 타임라인을 무효화한다', async (status, code) => {
+      const error = new ApiError(status, code, '실패')
+      fake.approveAllPrepCard.mockRejectedValue(error)
+      const spy = vi.spyOn(queryClient, 'invalidateQueries')
+      const { result } = renderHook(() => useApproveAllPrepCard(PACKAGE_ID, 'u1'), { wrapper })
+      await act(async () => {
+        await expect(result.current.mutateAsync('card1')).rejects.toBe(error)
+      })
+      const keys = invalidatedKeys(spy)
+      expect(keys).toContainEqual(['prep-cards', 'u1'])
+      expect(keys).toContainEqual(['timeline', PACKAGE_ID])
+    })
   })
 
   it('useResetVisitor 성공 뒤 활성 조회를 전부 다시 부른다', async () => {

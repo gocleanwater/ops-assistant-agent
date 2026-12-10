@@ -18,8 +18,22 @@ import type {
   Timeline,
 } from './types'
 
-/** 승인 때 건수가 바뀐 경우의 오류 코드 (04-api 0.2) */
-const COUNTS_CHANGED = 'COUNTS_CHANGED'
+/** 대상이 없다 (04-api 0.2) */
+const HTTP_NOT_FOUND = 404
+/** 지금 상태와 맞지 않는다: 이미 결정됨, 등록 안 됨, 건수 바뀜 등 (04-api 0.2) */
+const HTTP_CONFLICT = 409
+
+/** 화면이 들고 있는 값이 서버와 어긋나서 난 실패인가. 이때는 다시 불러와야 한다 */
+function isStaleError(error: unknown): boolean {
+  return isApiError(error) && (error.status === HTTP_NOT_FOUND || error.status === HTTP_CONFLICT)
+}
+
+function invalidateKeys(
+  queryClient: QueryClient,
+  keys: readonly (readonly unknown[])[],
+): Promise<unknown> {
+  return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+}
 
 /* ------------------------------------------------------------------ */
 /* 조회 훅                                                              */
@@ -153,6 +167,19 @@ export function useMovePost(packageId: string) {
       api.movePost(postId, request),
     onSuccess: (response) =>
       invalidateAfterIssuesChanged(queryClient, packageId, response.affectedIssueIds),
+    onError: (error) => {
+      // 글이나 이슈가 이미 바뀌었다. 글이 어느 이슈에 있었는지 모르므로 모든 이슈를 다시 부른다.
+      // 오류는 그대로 던져진다.
+      if (!isStaleError(error)) return
+      return invalidateKeys(queryClient, [
+        queryKeys.timeline(packageId),
+        ['holds', packageId],
+        ['ungrouped', packageId],
+        queryKeys.issueOptions(packageId),
+        queryKeys.issues,
+        queryKeys.allIssuePosts,
+      ])
+    },
   })
 }
 
@@ -175,15 +202,15 @@ export function useDecideDraft(packageId: string) {
       ])
     },
     onError: (error, { draftId, issueId }) => {
-      // 건수가 바뀌었으면 화면이 안내를 띄울 수 있게 새 값을 다시 불러온다. 오류는 그대로 던져진다.
-      if (isApiError(error) && error.code === COUNTS_CHANGED) {
-        return Promise.all([
-          queryClient.invalidateQueries({ queryKey: queryKeys.draft(draftId) }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.issue(issueId) }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.issuePostsOf(issueId) }),
-          queryClient.invalidateQueries({ queryKey: queryKeys.timeline(packageId) }),
-        ])
-      }
+      // 건수가 바뀌었거나(409 COUNTS_CHANGED) 이미 결정됐거나(409 ALREADY_DECIDED) 없으면(404)
+      // 화면이 최신 상태를 보여 줄 수 있게 다시 불러온다. 오류는 그대로 던져진다.
+      if (!isStaleError(error)) return
+      return invalidateKeys(queryClient, [
+        queryKeys.draft(draftId),
+        queryKeys.issue(issueId),
+        queryKeys.issuePostsOf(issueId),
+        queryKeys.timeline(packageId),
+      ])
     },
   })
 }
@@ -199,10 +226,12 @@ export function useDecidePrepCardItem(packageId: string, updateId: string) {
       request: PrepCardItemDecisionRequest
     }) => api.decidePrepCardItem(itemId, request),
     onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.prepCard(updateId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.timeline(packageId) }),
-      ]),
+      invalidateKeys(queryClient, [queryKeys.prepCard(updateId), queryKeys.timeline(packageId)]),
+    // 이미 결정됨·등록 안 됨(409)이나 없음(404)이면 카드를 다시 불러온다. 오류는 그대로 던져진다.
+    onError: (error) =>
+      isStaleError(error)
+        ? invalidateKeys(queryClient, [queryKeys.prepCard(updateId), queryKeys.timeline(packageId)])
+        : undefined,
   })
 }
 
@@ -216,6 +245,11 @@ export function useApproveAllPrepCard(packageId: string, updateId: string) {
         queryKey: queryKeys.timeline(packageId),
       })
     },
+    // 이미 결정됨·등록 안 됨(409)이나 없음(404)이면 카드를 다시 불러온다. 오류는 그대로 던져진다.
+    onError: (error) =>
+      isStaleError(error)
+        ? invalidateKeys(queryClient, [queryKeys.prepCard(updateId), queryKeys.timeline(packageId)])
+        : undefined,
   })
 }
 
