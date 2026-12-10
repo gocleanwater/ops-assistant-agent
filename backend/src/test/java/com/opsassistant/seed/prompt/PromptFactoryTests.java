@@ -2,6 +2,7 @@ package com.opsassistant.seed.prompt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.opsassistant.adapter.fake.FakeLlmAdapter;
 import com.opsassistant.common.type.ChangeKind;
 import com.opsassistant.common.type.Channel;
 import com.opsassistant.common.type.InfoKey;
@@ -289,5 +290,52 @@ class PromptFactoryTests {
 		assertThat(first.user()).doesNotContain("앞 응답에");
 		assertThat(retry.system()).isEqualTo(first.system());
 		assertThat(retry.outputSchemaJson()).isEqualTo(first.outputSchemaJson());
+	}
+	@Test
+	void fakeAdapterRepliesHaveEveryRequiredKeyOfEachCallSchema() {
+		Map<String, LlmCall> calls = new java.util.LinkedHashMap<>();
+		calls.put("typeJudge", factory.typeJudge(post("본문")));
+		calls.putAll(otherCalls("본문", "요약"));
+		FakeLlmAdapter fake = new FakeLlmAdapter();
+		calls.forEach((name, call) -> {
+			JsonNode schema = mapper.readTree(call.outputSchemaJson());
+			JsonNode reply = fake.call(call).json();
+			assertRequiredKeys(name, schema, reply);
+		});
+	}
+
+	/** schema의 required 키가 reply에 모두 있는지 본다. 안쪽 객체와 배열 원소도 같은 방식으로 본다. */
+	private static void assertRequiredKeys(String where, JsonNode schema, JsonNode reply) {
+		if (schema.has("required")) {
+			for (JsonNode key : schema.get("required")) {
+				assertThat(reply.has(key.asString())).as(where + " 응답에 필수 키 " + key.asString()).isTrue();
+			}
+		}
+		if (schema.has("properties")) {
+			schema.get("properties").properties().forEach(e -> {
+				if (reply.has(e.getKey())) {
+					assertRequiredKeys(where + "." + e.getKey(), e.getValue(), reply.get(e.getKey()));
+				}
+			});
+		}
+		if (schema.has("items") && reply.isArray()) {
+			for (JsonNode item : reply) {
+				assertRequiredKeys(where + "[]", schema.get("items"), item);
+			}
+		}
+	}
+	/** 요구사항 명세서 FR-16의 묶기 기준 문장. */
+	static final List<String> GROUPING_CRITERIA = List.of(
+			"기준은 \"같은 앱 안에서 발생 단계와 증상이 맞으면 같은 이슈\"다.",
+			"마켓과 언어는 달라도 된다.",
+			"글의 날짜·버전·마켓은 참고 정보로 넘기지만, 날짜나 버전이 맞는다는 이유만으로 붙이지 않고, 날짜가 멀어도 발생 단계와 증상이 맞으면 붙인다.");
+
+	@Test
+	void fr16_groupingSystemPromptStatesTheCriteriaVerbatim() {
+		String system = otherCalls("본문", "요약").get("grouping").system();
+
+		for (String sentence : GROUPING_CRITERIA) {
+			assertThat(system).contains(sentence);
+		}
 	}
 }
