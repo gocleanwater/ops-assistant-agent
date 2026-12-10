@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import { makeCount, makePost } from '@/lib/testData'
@@ -72,6 +74,59 @@ describe('Modal', () => {
   it('닫혀 있으면 그리지 않는다', () => {
     render(<Modal title="조항" open={false} onClose={() => {}}>내용</Modal>)
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+  it('바깥을 누르면 닫힌다', () => {
+    const onClose = vi.fn()
+    render(<Modal title="조항" open onClose={onClose}>내용</Modal>)
+    fireEvent.click(screen.getByTestId('modal-backdrop'))
+    expect(onClose).toHaveBeenCalled()
+  })
+  it('제목은 창 안의 h2에 aria-labelledby로 이어진다', () => {
+    render(<Modal title="조항" open onClose={() => {}}>내용</Modal>)
+    const dialog = screen.getByRole('dialog', { name: '조항' })
+    const heading = within(dialog).getByRole('heading', { level: 2, name: '조항' })
+    expect(heading.id).not.toBe('')
+    expect(dialog).toHaveAttribute('aria-labelledby', heading.id)
+    expect(dialog).not.toHaveAttribute('aria-label')
+  })
+
+  function FocusHarness() {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button onClick={() => setOpen(true)}>열기</button>
+        <Modal title="조항" open={open} onClose={() => setOpen(false)}>
+          <button>첫째</button>
+          <button>마지막</button>
+        </Modal>
+      </>
+    )
+  }
+
+  it('열리면 초점이 창 안으로 가고, Tab·Shift+Tab이 창 안에서 돈다', async () => {
+    const user = userEvent.setup()
+    render(<FocusHarness />)
+    await user.click(screen.getByRole('button', { name: '열기' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+
+    const close = within(dialog).getByRole('button', { name: '닫기' })
+    const last = within(dialog).getByRole('button', { name: '마지막' })
+    last.focus()
+    await user.tab()
+    expect(document.activeElement).toBe(close)
+    await user.tab({ shift: true })
+    expect(document.activeElement).toBe(last)
+  })
+
+  it('닫히면 열기 전에 초점이 있던 요소로 돌아간다', async () => {
+    const user = userEvent.setup()
+    render(<FocusHarness />)
+    const opener = screen.getByRole('button', { name: '열기' })
+    await user.click(opener)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(opener)
   })
 })
 
