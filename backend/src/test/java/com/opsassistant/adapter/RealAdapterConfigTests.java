@@ -6,7 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.opsassistant.config.OpsProperties;
 import com.opsassistant.config.OpsProperties.AdapterMode;
 import com.opsassistant.seed.cli.SeedRunner;
-import com.opsassistant.seed.guard.BudgetGuard;
+import com.opsassistant.seed.guard.GuardedLlm;
+import com.opsassistant.seed.guard.UsageSource;
 import com.opsassistant.seed.guard.RetryingRag;
 import com.opsassistant.seed.port.LlmPort;
 import com.opsassistant.seed.port.RagSearchPort;
@@ -71,9 +72,10 @@ class RealAdapterConfigTests {
 
 		@Test
 		void realModeWrapsAdaptersWithGuards() {
-			assertThat(context.getBean(LlmPort.class)).isInstanceOf(BudgetGuard.class);
+			// 재시도가 바깥, 예산이 안쪽: 시도마다 상한을 확인하고 시도마다 사용량을 센다(NFR-08).
+			assertThat(context.getBean(LlmPort.class)).isInstanceOf(GuardedLlm.class);
 			assertThat(context.getBean(RagSearchPort.class)).isInstanceOf(RetryingRag.class);
-			BudgetGuard guard = (BudgetGuard) context.getBean(LlmPort.class);
+			UsageSource guard = (UsageSource) context.getBean(LlmPort.class);
 			assertThat(guard.usage().totalCalls()).isZero();
 			assertThat(guard.usage().limitReached()).isFalse();
 		}

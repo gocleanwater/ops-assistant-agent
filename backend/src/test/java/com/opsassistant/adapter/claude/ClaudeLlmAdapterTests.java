@@ -99,6 +99,32 @@ class ClaudeLlmAdapterTests {
 	}
 
 	@Test
+	void failureAfterResponseCarriesThatResponsesTokens() {
+		server.enqueue(200, message("이건 JSON이 아님", "end_turn"));
+		server.enqueue(200, message("[1,2]", "end_turn"));
+		server.enqueue(200, message("{\"summ", "max_tokens"));
+		ClaudeLlmAdapter a = adapter(Duration.ofSeconds(5));
+		for (int i = 0; i < 3; i++) {
+			assertThatThrownBy(() -> a.call(call()))
+					.isInstanceOfSatisfying(PortCallException.class, e -> {
+						assertThat(e.inputTokens()).isEqualTo(120);
+						assertThat(e.outputTokens()).isEqualTo(35);
+						assertThat(e.getMessage()).doesNotContain("summ").doesNotContain("이건");
+					});
+		}
+	}
+
+	@Test
+	void failureWithoutResponseHasNoTokens() {
+		server.enqueue(500, "{\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"x\"}}");
+		assertThatThrownBy(() -> adapter(Duration.ofSeconds(5)).call(call()))
+				.isInstanceOfSatisfying(PortCallException.class, e -> {
+					assertThat(e.inputTokens()).isNull();
+					assertThat(e.outputTokens()).isNull();
+				});
+	}
+
+	@Test
 	void claudeAdapterHttpErrorBecomesPortCallExceptionWithoutSdkRetry() {
 		server.enqueue(500, "{\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"secret-ish body\"}}");
 		server.enqueue(200, message("{\"summary\":\"a\"}", "end_turn"));

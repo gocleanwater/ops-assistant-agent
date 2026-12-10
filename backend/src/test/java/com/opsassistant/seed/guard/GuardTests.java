@@ -249,6 +249,109 @@ class GuardTests {
 		assertThat(guard.usage().costUsd()).isEqualByComparingTo("1200");
 	}
 
+	/** 대본대로 성공(토큰) 또는 실패(사용량 있음/없음)를 돌려주는 가짜 Claude. */
+	static class AttemptLlm implements LlmPort {
+		final Deque<Object> script = new ArrayDeque<>();
+		int calls;
+
+		AttemptLlm ok(int in, int out) {
+			script.add(new int[] {in, out});
+			return this;
+		}
+
+		AttemptLlm failWithUsage(int in, int out) {
+			script.add(new PortCallException("JSON 아님", in, out));
+			return this;
+		}
+
+		AttemptLlm failWithoutUsage() {
+			script.add(new PortCallException("시간 초과", null));
+			return this;
+		}
+
+		@Override
+		public LlmReply call(LlmCall call) {
+			calls++;
+			Object next = script.poll();
+			if (next == null) {
+				throw new AssertionError("대본에 없는 호출");
+			}
+			if (next instanceof PortCallException e) {
+				throw e;
+			}
+			int[] t = (int[]) next;
+			return new LlmReply(JsonMapper.builder().build().readTree("{\"a\":1}"), t[0], t[1], "m");
+		}
+	}
+
+	static GuardedLlm guarded(LlmPort adapter, BigDecimal limit, int retry) {
+		return new GuardedLlm(new BudgetGuard(adapter, IN, OUT, limit), retry);
+	}
+
+	@Test
+	void nfr08_failedAttemptWithUsageThenSuccessCountsBothAttempts() {
+		AttemptLlm llm = new AttemptLlm().failWithUsage(100_000, 10_000).ok(200_000, 20_000);
+		GuardedLlm port = guarded(llm, null, 1);
+
+		port.call(call(CallType.SUMMARY));
+
+		BudgetGuard.Usage usage = port.usage();
+		assertThat(usage.callsByType()).containsEntry(CallType.SUMMARY, 2);
+		assertThat(usage.inputTokens()).isEqualTo(300_000L);
+		assertThat(usage.outputTokens()).isEqualTo(30_000L);
+		// 0.3M × $4 + 0.03M × $20 = 1.2 + 0.6
+		assertThat(usage.costUsd()).isEqualByComparingTo("1.8");
+	}
+
+	@Test
+	void nfr08_bothAttemptsFailingAreStillCounted() {
+		AttemptLlm llm = new AttemptLlm().failWithUsage(100_000, 10_000).failWithUsage(50_000, 0);
+		GuardedLlm port = guarded(llm, null, 1);
+
+		assertThatThrownBy(() -> port.call(call(CallType.TICKET))).isInstanceOf(PortCallException.class);
+
+		BudgetGuard.Usage usage = port.usage();
+		assertThat(usage.callsByType()).containsEntry(CallType.TICKET, 2);
+		assertThat(usage.inputTokens()).isEqualTo(150_000L);
+		assertThat(usage.outputTokens()).isEqualTo(10_000L);
+	}
+
+	@Test
+	void nfr08_failureWithUnknownUsageCountsOnlyTheCall() {
+		AttemptLlm llm = new AttemptLlm().failWithoutUsage().ok(10, 5);
+		GuardedLlm port = guarded(llm, null, 1);
+
+		port.call(call(CallType.SUMMARY));
+
+		BudgetGuard.Usage usage = port.usage();
+		assertThat(usage.totalCalls()).isEqualTo(2);
+		assertThat(usage.inputTokens()).isEqualTo(10L);
+		assertThat(usage.outputTokens()).isEqualTo(5L);
+	}
+
+	@Test
+	void nfr08_failedAttemptTokensReachingLimitStopTheNextCall() {
+		// 실패 시도 하나가 0.2M × $4 + 0.01M × $20 = $1.0 → 상한 $1.0에 닿는다.
+		AttemptLlm llm = new AttemptLlm().failWithUsage(200_000, 10_000).ok(1, 1);
+		BudgetGuard guard = new BudgetGuard(llm, IN, OUT, new BigDecimal("1.00"));
+
+		assertThatThrownBy(() -> guard.call(call(CallType.SUMMARY))).isInstanceOf(PortCallException.class);
+		assertThatThrownBy(() -> guard.call(call(CallType.SUMMARY))).isInstanceOf(BudgetExceededException.class);
+		assertThat(llm.calls).isEqualTo(1);
+		assertThat(guard.usage().limitReached()).isTrue();
+	}
+
+	@Test
+	void nfr08_limitIsCheckedBeforeEachRetryAttempt() {
+		AttemptLlm llm = new AttemptLlm().failWithUsage(200_000, 10_000).ok(1, 1);
+		GuardedLlm port = guarded(llm, new BigDecimal("1.00"), 3);
+
+		assertThatThrownBy(() -> port.call(call(CallType.SUMMARY))).isInstanceOf(BudgetExceededException.class);
+		assertThat(llm.calls).isEqualTo(1);
+		assertThat(port.usage().totalCalls()).isEqualTo(1);
+		assertThat(port.usage().limitReached()).isTrue();
+	}
+
 	@Test
 	void budgetGuardNeedsPrices() {
 		assertThatThrownBy(() -> new BudgetGuard(new TokenLlm(), null, OUT, null))

@@ -5,6 +5,7 @@ import com.opsassistant.seed.port.CallType;
 import com.opsassistant.seed.port.LlmCall;
 import com.opsassistant.seed.port.LlmPort;
 import com.opsassistant.seed.port.LlmReply;
+import com.opsassistant.seed.port.PortCallException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Collections;
@@ -14,9 +15,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Claude 포트를 감싸 호출마다 토큰과 비용을 더한다(NFR-08). 상한(ops.budget-limit-usd)이 있고 누적 비용이 상한 이상이면 다음 호출 전에
- * {@link BudgetExceededException}을 던지고 "예산 상한 도달"을 기록한다. 상한이 없으면 멈추지 않는다.
- * 비용은 성공한 호출의 usage만 센다. 실패한 시도(시간 초과, JSON 아님)가 쓴 토큰은 알 수 없어 빠진다.
+ * Claude 어댑터를 바로 감싸 시도(어댑터 호출)마다 호출 수와 토큰·비용을 더한다(NFR-08). seed 모드에서는
+ * {@link GuardedLlm}({@code RetryingLlm(BudgetGuard(adapter))})으로 쓰여 재시도 한 번 한 번이 따로 세어진다.
+ * <ul>
+ * <li>상한(ops.budget-limit-usd)이 있고 누적 비용이 상한 이상이면 시도 전에 {@link BudgetExceededException}을 던지고 "예산 상한 도달"을
+ * 기록한다. 이 예외는 재시도하지 않는다. 상한이 없으면 멈추지 않는다.</li>
+ * <li>성공한 시도는 응답의 토큰을 더한다. 실패한 시도도 호출 1회로 센다. 응답을 받은 뒤의 실패(stop_reason이 end_turn이 아님, JSON 아님)는
+ * {@link PortCallException}에 실린 토큰을 더하고, 응답을 받지 못한 실패(시간 초과, HTTP 오류)는 토큰을 알 수 없어 호출 수만 센다.</li>
+ * </ul>
  */
 public class BudgetGuard implements LlmPort, UsageSource {
 
@@ -82,13 +88,21 @@ public class BudgetGuard implements LlmPort, UsageSource {
 						"예산 상한 도달: 누적 비용 $" + cost.toPlainString() + " / 상한 $" + limitUsd.toPlainString());
 			}
 		}
-		LlmReply reply = delegate.call(call);
-		synchronized (this) {
-			calls.merge(call.type(), 1, Integer::sum);
-			inputTokens += reply.inputTokens();
-			outputTokens += reply.outputTokens();
+		LlmReply reply;
+		try {
+			reply = delegate.call(call);
+		} catch (PortCallException e) {
+			record(call, e.inputTokens() == null ? 0 : e.inputTokens(), e.outputTokens() == null ? 0 : e.outputTokens());
+			throw e;
 		}
+		record(call, reply.inputTokens(), reply.outputTokens());
 		return reply;
+	}
+
+	private synchronized void record(LlmCall call, long in, long out) {
+		calls.merge(call.type(), 1, Integer::sum);
+		inputTokens += in;
+		outputTokens += out;
 	}
 
 	@Override

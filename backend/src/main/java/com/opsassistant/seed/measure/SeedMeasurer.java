@@ -71,14 +71,21 @@ public class SeedMeasurer {
 			return processor.compute(post);
 		});
 		long elapsedMs = (System.nanoTime() - start) / 1_000_000;
-		Integer calls = source == null ? null : source.usage().minus(before).totalCalls();
+		PostJudgment j = done.judgment();
+		String result = j.getResult() + (j.getHoldReason() == null ? "" : "(" + j.getHoldReason() + ")");
+		String urgency = j.getUrgency() == null ? null : j.getUrgency().name();
+		if (source != null) {
+			// 예산 집계(BudgetGuard)와 같은 숫자: 재시도·실패한 시도의 호출과 토큰까지 들어간다.
+			BudgetGuard.Usage used = source.usage().minus(before);
+			return new Row(post.getId(), used.totalCalls(), Math.toIntExact(used.inputTokens()),
+					Math.toIntExact(used.outputTokens()), elapsedMs, result, urgency, j.getUrgencyReason(),
+					used.costUsd());
+		}
 		BigDecimal cost = BigDecimal.valueOf(done.inputTokens()).multiply(price(ops.priceInputPerMtokUsd()))
 				.add(BigDecimal.valueOf(done.outputTokens()).multiply(price(ops.priceOutputPerMtokUsd())))
 				.divide(MILLION, 6, RoundingMode.HALF_UP);
-		PostJudgment j = done.judgment();
-		String result = j.getResult() + (j.getHoldReason() == null ? "" : "(" + j.getHoldReason() + ")");
-		return new Row(post.getId(), calls, done.inputTokens(), done.outputTokens(), elapsedMs, result,
-				j.getUrgency() == null ? null : j.getUrgency().name(), j.getUrgencyReason(), cost);
+		return new Row(post.getId(), null, done.inputTokens(), done.outputTokens(), elapsedMs, result, urgency,
+				j.getUrgencyReason(), cost);
 	}
 
 	private static BigDecimal price(BigDecimal p) {

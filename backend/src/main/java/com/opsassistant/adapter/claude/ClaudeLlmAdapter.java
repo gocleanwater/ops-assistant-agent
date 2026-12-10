@@ -29,6 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <li>구조화 출력: {@code output_config.format = {type: json_schema, schema: LlmCall.outputSchemaJson}}.
  * claude-opus-5-5는 강제 tool_choice(any/tool)를 400으로 거절하므로 도구 강제 호출 방식은 쓰지 않는다.</li>
  * <li>SDK 자체 재시도는 0. 재시도는 {@code seed.guard.RetryingLlm}이 한다.</li>
+ * <li>응답을 받은 뒤의 실패(stop_reason, JSON 아님)는 {@link PortCallException}에 그 응답의 토큰을 싣는다(예산 집계용).</li>
  * <li>키, 요청 본문, 응답 본문은 로그와 예외 메시지에 넣지 않는다. SDK 예외는 원인으로 붙이지 않는다(SDK 메시지에 응답 본문이 들어 있다).</li>
  * </ul>
  */
@@ -86,9 +87,12 @@ public class ClaudeLlmAdapter implements LlmPort, AutoCloseable {
 					"Claude 호출 실패(" + call.type() + "): " + e.getClass().getSimpleName() + " (시간 초과 또는 연결 오류)", null);
 		}
 
+		int inputTokens = Math.toIntExact(message.usage().inputTokens());
+		int outputTokens = Math.toIntExact(message.usage().outputTokens());
 		String stop = message.stopReason().map(StopReason::asString).orElse("none");
 		if (!"end_turn".equals(stop)) {
-			throw new PortCallException("Claude 응답을 쓸 수 없습니다(" + call.type() + "): stop_reason=" + stop, null);
+			throw new PortCallException("Claude 응답을 쓸 수 없습니다(" + call.type() + "): stop_reason=" + stop, inputTokens,
+					outputTokens);
 		}
 		// thinking 블록(claude-opus-5-5는 생각이 항상 켜져 있다)은 버리고 text 블록만 잇는다.
 		String text = message.content().stream()
@@ -100,13 +104,12 @@ public class ClaudeLlmAdapter implements LlmPort, AutoCloseable {
 			json = MAPPER.readTree(text);
 		} catch (JacksonException e) {
 			// 원인을 붙이지 않는다: Jackson 메시지에 응답 본문 일부가 들어 있다.
-			throw new PortCallException("Claude 응답이 JSON이 아닙니다(" + call.type() + ")", null);
+			throw new PortCallException("Claude 응답이 JSON이 아닙니다(" + call.type() + ")", inputTokens, outputTokens);
 		}
 		if (json == null || !json.isObject()) {
-			throw new PortCallException("Claude 응답이 JSON 객체가 아닙니다(" + call.type() + ")", null);
+			throw new PortCallException("Claude 응답이 JSON 객체가 아닙니다(" + call.type() + ")", inputTokens, outputTokens);
 		}
-		return new LlmReply(json, Math.toIntExact(message.usage().inputTokens()),
-				Math.toIntExact(message.usage().outputTokens()), message.model().asString());
+		return new LlmReply(json, inputTokens, outputTokens, message.model().asString());
 	}
 
 	/** LlmCall.outputSchemaJson(JSON Schema 문자열)을 SDK의 JsonOutputFormat으로 옮긴다. */

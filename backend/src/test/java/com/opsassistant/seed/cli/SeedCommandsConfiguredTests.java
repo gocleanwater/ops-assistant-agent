@@ -8,6 +8,7 @@ import com.opsassistant.post.PostJudgment;
 import com.opsassistant.post.PostJudgmentRepository;
 import com.opsassistant.seed.measure.SeedMeasurer;
 import com.opsassistant.seed.port.CallType;
+import com.opsassistant.seed.port.PortCallException;
 import com.opsassistant.seed.port.RagHealth;
 import com.opsassistant.seed.process.ProcessFixture;
 import com.opsassistant.support.EmbeddedPostgresConfig;
@@ -112,5 +113,20 @@ class SeedCommandsConfiguredTests {
 		assertThat(table).doesNotContain("측정할");
 		assertThat(output.getOut()).contains(table);
 		assertThat(output.getAll()).doesNotContain("측정할");
+	}
+	@Test
+	void measureCountsTokensOfFailedAttemptsLikeTheBudget() {
+		data.review("R-1", PKG, Market.JP, "2026-11-20", 1, "첫째 글");
+		data.review("R-2", PKG, Market.JP, "2026-11-21", 2, "둘째 글");
+		// R-2의 유형 판단은 응답을 받았지만 쓸 수 없어 실패한다(토큰 500/100). R-1은 정상(100/20).
+		ports.llm().enqueueFailure(CallType.TYPE_JUDGE, new PortCallException("JSON 아님", 500, 100));
+		ports.llm().enqueue(CallType.TYPE_JUDGE, SeedCommandsTests.notBug());
+
+		String table = measurer.measure();
+
+		String[] lines = table.split("\n");
+		// 0.0005M × $4 + 0.0001M × $20 = 0.002 + 0.002
+		assertThat(lines[2]).startsWith("| R-2 | 1 | 500 | 100 |").contains("$0.004");
+		assertThat(lines[3]).startsWith("| R-1 | 1 | 100 | 20 |");
 	}
 }

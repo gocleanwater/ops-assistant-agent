@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
 /**
- * 시드 명령 테스트의 포트. Claude 포트는 진짜 {@link BudgetGuard}가 {@link ScriptedLlm}을 감싼 것이라(seed 모드와 같은 모양)
+ * 시드 명령 테스트의 포트. Claude 포트는 진짜 {@link BudgetGuard}가 {@link ScriptedLlm}을 바로 감싼 것이라(seed 모드의 GuardedLlm에서 재시도만 뺀 모양)
  * 호출 수·토큰·예산 상한을 그대로 볼 수 있다. 테스트마다 {@link Ports#reset}으로 새 대본과 새 상한을 쓴다.
  */
 @TestConfiguration(proxyBeanMethods = false)
