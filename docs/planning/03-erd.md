@@ -148,6 +148,8 @@ erDiagram
 | `type_label` | text null | `BUG` / `ACCOUNT` / `REPORT` / `OTHER` |
 | `bug_symptom` | text null | `HAS` / `NONE` / `UNKNOWN` |
 | `symptom_ko` | text null | 증상 한 문장 |
+| `urgency` | text null | `HIGH` / `NORMAL` / `LOW`. 1단계에서 받은 글의 긴급도(FR-48). 처리에 실패한 글은 null |
+| `urgency_reason` | text null | 긴급도 이유 한 문장. 비어도 된다 |
 | `stage` | text null | 발생 단계 |
 | `result` | text | `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` |
 | `hold_reason` | text null | `SYMPTOM_UNKNOWN` / `STAGE_UNKNOWN` / `APP_UNKNOWN` / `INVALID_OUTPUT` / `PROCESS_FAILED` |
@@ -384,6 +386,8 @@ erDiagram
 | 분모 | `post`(REVIEW, 앱·마켓·기간) |
 | 분자, 판정, 기간 겹침, 기준 업데이트 | 위 소속 + `post` + `app_update` + `app_market` + 설정의 처리 범위(`processedFrom`/`processedTo`, `app.processed`) |
 | 영향 버전, 버전 미상 | 위 소속 + `post.app_version` |
+| 이슈 긴급도 | 위 소속 + `post_judgment.urgency`의 최댓값(HIGH > NORMAL > LOW). 값이 있는 글이 없으면 null. 저장하지 않는다(FR-48) |
+| 묶이지 않은 글 목록, "긴급 높음(묶이지 않음)" 건수 | 방문자에게 보이는 글 상태가 `NOT_GROUPED`인 글 + `post_judgment.urgency`. 건수는 그중 `HIGH`인 글을 채널별로 센다 |
 | 빠진 정보 n·m | 위 소속 + `post_info_check` + `manual_clause.target_channels`. n은 `target_channels`로 센 대상 글 수 |
 | 업데이트 상태 | `app_update.base_date` + 설정의 데모 기준일 |
 | 이슈 상태 | `approval_record`(TICKET) + `visitor_resolution` + `approval_record`(ANSWER). `ANSWERED` 판단에는 4장 `visitor_resolution` 아래 규칙으로 계산한 현재 회차의 상태만 쓴다 |
@@ -400,7 +404,7 @@ erDiagram
 |---|---|
 | FR-01~05 | `app`, `app_market`, `app_update`, `change_item` |
 | FR-06~11 | `release_note`, `prep_card`, `prep_card_item`, `visitor_release_note`, `approval_record` |
-| FR-14~21 | `post`, `post_judgment`, `issue`, `issue_membership`, `visitor_replay`, `visitor_post_move`, `run`, `run_step` |
+| FR-14~21, FR-48 | `post`, `post_judgment`, `issue`, `issue_membership`, `visitor_replay`, `visitor_post_move`, `run`, `run_step` |
 | FR-22~26 | `post`, `app_market`, `app_update`, `issue_impact` (건수는 저장하지 않음) |
 | FR-27~29 | `manual_clause`, `post_info_check`, `issue_impact.clause_ids`, `issue_action` |
 | FR-30, FR-32~37 | `draft`, `approval_record`, `visitor` |
