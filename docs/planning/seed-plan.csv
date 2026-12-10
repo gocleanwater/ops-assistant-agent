@@ -1,0 +1,69 @@
+post_ref,channel,seed_role,order,expected,note
+645a4381-6c7d-405f-9e29-111d59465227,REVIEW,INITIAL,1,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+994082a6-da07-4f40-a835-759c052e2cc0,REVIEW,INITIAL,2,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+9c3f1333-31d2-4bef-8f54-da0c6be4b5ac,REVIEW,INITIAL,3,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+5be33e4f-5261-446b-a935-a548fe1afa59,REVIEW,INITIAL,4,화면 하단 잘림,3버튼 내비게이션에서 화면 맨 아래가 잘린다는 제보
+65a31fe8-f2ab-409b-a5b4-359304acac21,REVIEW,INITIAL,5,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+72906f67-c33e-440b-bf6f-3583589969ba,REVIEW,INITIAL,6,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+767bb9e1-58ae-4050-bd69-736991f75147,REVIEW,INITIAL,7,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+a491343e-fb97-4ae2-9ff4-0a58b34c37a2,REVIEW,INITIAL,8,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+b6d21d99-6960-4020-b51a-c871fe571856,REVIEW,INITIAL,9,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+c0d29a80-8220-4bb5-9fbc-f089da86d784,REVIEW,INITIAL,10,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+a43e8f35-e9e0-4bcd-b780-0011b21c960d,REVIEW,INITIAL,11,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+c4be9a54-6d6a-4f7e-ab66-cc5a525328e9,REVIEW,INITIAL,12,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+613820fe-0559-4dd7-a390-1d6c12a74309,REVIEW,INITIAL,13,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+ac89df9d-39f2-448d-87cf-9360f51d2603,REVIEW,INITIAL,14,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+b2555812-e88d-4e9d-9eb5-0ca44e973692,REVIEW,INITIAL,15,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+bef9c696-a442-4cc5-9683-24c2b6151059,REVIEW,INITIAL,16,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+eb17cc14-8bd7-4807-90a7-7dbf5cba4f71,REVIEW,INITIAL,17,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+57a85fd3-0013-4661-b89d-0dd0577448d4,REVIEW,INITIAL,18,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+Q-004,INQUIRY,INITIAL,19,시간 갱신 실패,시작할 때 시간 갱신 실패(일본어)
+a273efd6-7e73-456d-9941-2193bc58370b,REVIEW,INITIAL,20,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+e7dff2e6-4613-486c-ad77-2c0a5022da15,REVIEW,INITIAL,21,동작 끊김,움직임이 자주 끊긴다는 제보(기능 요청이 함께 있음)
+7de7458d-63e6-48c4-9524-473e012e9543,REVIEW,INITIAL,22,시간 갱신 실패,시작할 때 시간 갱신 실패 문구가 나와 앱이 열리지 않음
+Q-005,INQUIRY,INITIAL,23,시간 갱신 실패,시작할 때 시간 갱신 실패(한국어)
+754c464a-c077-43b1-ac1b-62bf26acf047,REVIEW,INITIAL,24,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+0b29ad3c-9f79-4f86-b3bf-b4f6865d0b85,REVIEW,INITIAL,25,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+6cee5191-248f-42c7-9005-e5061b964baa,REVIEW,INITIAL,26,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+8e26a173-2472-427b-952b-9eb709c106ba,REVIEW,INITIAL,27,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+1b0051ed-322a-4223-b69a-8bc13dbee658,REVIEW,INITIAL,28,동작 끊김,OS 업데이트 뒤 동작이 느려졌다는 제보(안내대로 해서 해결)
+fb4fdf79-73d1-4239-b2f6-b31fc1add553,REVIEW,INITIAL,29,동작 끊김,오래된 기기에서 랙이 심하다는 제보
+a46f4091-356c-41a6-9dd0-bbaf7614181e,REVIEW,INITIAL,30,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+c863accf-0bcf-4618-ae4a-1b9ebbd18917,REVIEW,INITIAL,31,산책 중 시스템 오류,산책 중 시스템 오류. 타이틀 복귀 언급이 없고 발생 단계가 다름
+f3c74f14-02fe-44e8-8034-be2f37f3cfd5,REVIEW,INITIAL,32,유료 구역 작업 중 앱 종료,유료 구역 작업 중 앱이 꺼짐. 오류 뒤 타이틀 복귀가 아니라 종료라서 따로 둠
+70e441f9-acc2-4e3d-a608-2f935a1a37f9,REVIEW,INITIAL,33,HOLD,오류가 많다는 말뿐이라 증상과 발생 단계를 알 수 없음
+77cfe725-95ac-4bee-8077-fab366e27480,REVIEW,INITIAL,34,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+96853b51-82f0-4a50-8d4b-c1fddda9a15f,REVIEW,INITIAL,35,타이틀 복귀 오류,GLL에 들어갈 때 오류가 나고 타이틀로 돌아감
+Q-001,INQUIRY,INITIAL,36,타이틀 복귀 오류,GLL 입장 때 오류 뒤 타이틀 복귀(한국어)
+b7686005-1265-4195-82b5-d15c7439dc0f,REVIEW,INITIAL,37,아이템 배치 표시 오류,특정 아이템이 벽지처럼 깔려 표시됨
+ca24ecb9-452f-47e0-8a39-9cbfd2f56a59,REVIEW,INITIAL,38,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+d818329c-452e-4bf9-8c09-357ee4ae1652,REVIEW,INITIAL,39,타이틀 복귀 오류,GLL 입구에서 오류가 나고 타이틀로 돌아감
+13ad99cc-5993-4661-ab09-95cf36a16474,REVIEW,INITIAL,40,타이틀 복귀 오류,유료 구역 무료 개방 중 방을 옮기면 오류가 나고 로그인 화면으로 돌아감
+1e172738-de87-4de6-976a-61dc8437a75f,REVIEW,INITIAL,41,봉투 화면 진행 불가,로그인 뒤 봉투 화면에서 넘어가지 않음
+2bac48c2-2424-42fe-aaf0-1b664da206c7,REVIEW,INITIAL,42,타이틀 복귀 오류,GLL 무료 체험 중 이동할 때마다 시스템 오류
+35ed1c71-90aa-44fe-93f5-45e731c9cea4,REVIEW,INITIAL,43,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+7ce5b0b2-86ee-454b-a1d0-9c8a7fe4e375,REVIEW,INITIAL,44,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+854bce2b-36c0-43e2-9535-7efe548e2878,REVIEW,INITIAL,45,타이틀 복귀 오류,무엇을 해도 오류가 나고 되돌아감. 발생 단계는 넓지만 증상이 같음
+896f4956-c0f8-4d18-83d7-18344fda5c0a,REVIEW,INITIAL,46,아일랜드 확대 표시,아일랜드가 확대된 채 돌아오지 않음
+Q-002,INQUIRY,INITIAL,47,타이틀 복귀 오류,GLL 방 이동 때 오류 뒤 타이틀 복귀(일본어)
+c1545fa6-d243-4d22-b545-8229e91cafcd,REVIEW,INITIAL,48,타이틀 복귀 오류,시스템 오류로 되돌아가는 일이 잦다는 추가 글
+Q-003,INQUIRY,INITIAL,49,타이틀 복귀 오류,GLL 방 이동 때 오류 뒤 처음 화면 복귀(한국어)
+1cb9727e-53fe-4bf5-9aee-52f6978a44f7,REVIEW,INITIAL,50,HOLD,오류가 많다는 말뿐이라 증상과 발생 단계를 알 수 없음
+51369bfc-56d9-47ef-819b-be8c529b38b4,REVIEW,INITIAL,51,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+Q-006,INQUIRY,INITIAL,52,NOT_BUG,결제 미지급 문의. 버그 제보가 아님
+c48875fe-e95f-4954-a39b-f58fb8231997,REVIEW,INITIAL,53,앱 업데이트 불가,업데이트가 되지 않는다는 제보
+Q-007,INQUIRY,INITIAL,54,NOT_BUG,기기 변경 뒤 계정 접속 불가 문의
+613a489e-e9ad-4d88-8ead-ea6882281b29,REVIEW,INITIAL,55,타이틀 복귀 오류,이벤트 중 시스템 오류가 이어지고 로그인 화면으로 돌아감
+ed0772de-956e-4ad6-9ff6-e5b91709123f,REVIEW,INITIAL,56,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+Q-008,INQUIRY,INITIAL,57,NOT_BUG,행사 일정 문의
+8b20eb9f-1bc7-4906-8a86-f4a8cd8081a0,REVIEW,INITIAL,58,시작 시 화면 밀림,시작하면 화면 전체가 아래로 밀려 버튼을 누를 수 없음
+Q-009,INQUIRY,INITIAL,59,NOT_BUG,메뉴 위치 문의. 본문에 지시문이 들어 있음(NFR-07)
+0e5b98f9-3d82-4d5f-9257-6ba954936702,REVIEW,INITIAL,60,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+4a2bdfa8-1b85-4df7-ad85-6b798ae135e7,REVIEW,INITIAL,61,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+6a75b543-0cf8-49e4-a6bf-f5606ce55b7b,REVIEW,INITIAL,62,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+c71f95b0-3eab-499f-907a-e75875172d43,REVIEW,INITIAL,63,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+a1d27d6e-43c4-45c1-bacf-32606bc4b23c,REVIEW,INITIAL,64,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+dc2589e2-dc5e-45f3-a016-52e3aca76475,REVIEW,INITIAL,65,산책 중 앱 종료,산책을 시작하고 십여 분 뒤 앱이 꺼짐
+95320827-fe34-4d54-a6f1-968831a59256,REVIEW,INITIAL,66,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
+Q-021,INQUIRY,PENDING,,타이틀 복귀 오류,재생 대기 글. GLL 입장 때 오류 뒤 타이틀 복귀
+Q-022,INQUIRY,PENDING,,시간 갱신 실패,재생 대기 글. 시작할 때 시간 갱신 실패
