@@ -483,6 +483,23 @@ class DraftDecisionApiTests {
 	}
 
 	@Test
+	void missingOrUnsupportedContentTypeAndUnreadableBodyReturn400InvalidRequest() throws Exception {
+		String body = approveBody(version(TICKET, A), Map.of()).toString();
+		mvc.perform(post("/api/v1/drafts/" + TICKET + "/decision").header("X-Visitor-Id", A).content(body))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+		mvc.perform(post("/api/v1/drafts/" + TICKET + "/decision").header("X-Visitor-Id", A)
+				.contentType(MediaType.TEXT_PLAIN).content(body))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+		mvc.perform(post("/api/v1/drafts/" + TICKET + "/decision").header("X-Visitor-Id", A)
+				.contentType(MediaType.APPLICATION_JSON).content("{not json"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+		assertThat(recordCount(A)).isZero();
+	}
+
+	@Test
 	void publicDecisionApiMakesZeroPortCalls() throws Exception {
 		decideOk(TICKET, A, rejectBody(version(TICKET, A), "WRONG_CONTENT", null));
 		decideOk(TICKET, A, approveBody(version(TICKET, A), Map.of("title", "고친 제목")));
