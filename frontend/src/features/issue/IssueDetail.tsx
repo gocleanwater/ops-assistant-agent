@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useIssue } from '@/api/hooks'
+import { useIssue, useIssueSnapshot } from '@/api/hooks'
 import { isApiError } from '@/api/client'
 import type { IssueAction, IssueDetail as IssueDetailData, Post } from '@/api/types'
 import {
@@ -31,9 +31,11 @@ import {
   ISSUE_NOT_FOUND,
   MISSING_PARAM,
   NOT_DONE_TEXT,
+  NO_ACTIONS,
   NO_INTERPRETATION,
   NO_MISSING_INFO,
   NO_RELATED_ITEM,
+  NO_SUMMARY,
   SECTION_ACTIONS,
   SECTION_COUNTS,
   SECTION_IMPACT,
@@ -49,6 +51,8 @@ import {
 
 const NOT_FOUND_STATUS = 404
 const EMPTY_ISSUE_NOTE = '글 없음'
+/** 근거 기준 보기의 글 목록 쿼리 값 (04-api 1.3) */
+const BASIS_AT = 'basis'
 
 function period(from: string, to: string): string {
   return `${formatShortDate(from)}~${formatShortDate(to)}`
@@ -64,12 +68,21 @@ export function IssueDetail({
   packageId: _packageId,
   issueId,
   renderPostActions,
+  basis = false,
 }: {
   packageId: string
   issueId: string
   renderPostActions?: (post: Post) => ReactNode
+  /**
+   * true면 준비 카드의 근거 기준 보기다(04-api 1.3 snapshot, posts?at=basis).
+   * 고정 데이터 기준이라 글 옮기기 같은 글 단위 동작(renderPostActions)은 그리지 않는다.
+   */
+  basis?: boolean
 }) {
-  const issue = useIssue(issueId)
+  // 훅은 조건부로 부를 수 없어 둘 다 부르고, 쓰지 않는 쪽은 빈 ID로 꺼 둔다(enabled: !!issueId)
+  const current = useIssue(basis ? '' : issueId)
+  const snapshot = useIssueSnapshot(basis ? issueId : '')
+  const issue = basis ? snapshot : current
   const [searchParams, setSearchParams] = useSearchParams()
   const [clauseId, setClauseId] = useState<string | null>(null)
   const postsRef = useRef<HTMLDivElement>(null)
@@ -153,8 +166,9 @@ export function IssueDetail({
         missingInfoKey={missingKey}
         missingLabel={missingLabel}
         onClearFilter={() => filterMissing(null)}
-        renderPostActions={renderPostActions}
+        renderPostActions={basis ? undefined : renderPostActions}
         sectionRef={postsRef}
+        at={basis ? BASIS_AT : undefined}
       />
       <ClauseModal clauseId={clauseId} onClose={() => setClauseId(null)} />
     </div>
@@ -188,8 +202,11 @@ function IssueHeader({ issue }: { issue: IssueDetailData }) {
 }
 
 function SummaryBody({ issue }: { issue: IssueDetailData }) {
-  if (issue.origin === 'VISITOR' || issue.summary === null) {
+  if (issue.origin === 'VISITOR') {
     return <p className="text-sm text-gray-500">{NO_INTERPRETATION}</p>
+  }
+  if (issue.summary === null) {
+    return <p className="text-sm text-gray-500">{NO_SUMMARY}</p>
   }
   return (
     <div className="space-y-1">
@@ -286,8 +303,11 @@ function ActionsBody({
   issue: IssueDetailData
   onOpenClause: (clauseId: string) => void
 }) {
-  if (issue.origin === 'VISITOR' || issue.actions.length === 0) {
+  if (issue.origin === 'VISITOR') {
     return <p className="text-sm text-gray-500">{NO_INTERPRETATION}</p>
+  }
+  if (issue.actions.length === 0) {
+    return <p className="text-sm text-gray-500">{NO_ACTIONS}</p>
   }
   return (
     <ul className="space-y-2">

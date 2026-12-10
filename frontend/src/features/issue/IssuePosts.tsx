@@ -23,6 +23,8 @@ type IssuePostsProps = {
   onClearFilter: () => void
   renderPostActions?: (post: Post) => ReactNode
   sectionRef?: React.RefObject<HTMLDivElement | null>
+  /** 'basis'면 고정 데이터의 초기 소속으로 목록을 만든다(근거 기준 보기, 04-api 1.3) */
+  at?: 'basis'
 }
 
 /**
@@ -32,7 +34,7 @@ type IssuePostsProps = {
  * 같은 범위 안에서 쪽만 바꿀 때는 앞 쪽을 흐리게 남긴다.
  */
 export function IssuePosts(props: IssuePostsProps) {
-  const scope = `${props.issueId}|${props.missingInfoKey ?? ''}`
+  const scope = `${props.issueId}|${props.missingInfoKey ?? ''}|${props.at ?? ''}`
   return <ScopedIssuePosts key={scope} {...props} />
 }
 
@@ -43,6 +45,7 @@ function ScopedIssuePosts({
   onClearFilter,
   renderPostActions,
   sectionRef,
+  at,
 }: IssuePostsProps) {
   const [page, setPage] = useState(0)
 
@@ -50,6 +53,7 @@ function ScopedIssuePosts({
     page,
     size: POST_PAGE_SIZE,
     ...(missingInfoKey ? { missingInfoKey } : {}),
+    ...(at ? { at } : {}),
   })
   const localRef = useRef<HTMLDivElement>(null)
   const ref = sectionRef ?? localRef

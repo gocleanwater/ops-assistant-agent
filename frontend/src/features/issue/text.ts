@@ -2,6 +2,9 @@
 
 export const ISSUE_NOT_FOUND = '이 이슈를 찾을 수 없습니다.'
 export const NO_INTERPRETATION = '해석 없음(정정으로 만든 이슈)'
+/** 고정 이슈에서 값이 빈 구역의 중립 문구(문서에 정한 문구 없음) */
+export const NO_SUMMARY = '요약 없음'
+export const NO_ACTIONS = '다음 할 일 없음'
 export const NO_RELATED_ITEM = '관련 가능성 항목 없음'
 export const NO_MISSING_INFO = '빠진 정보 없음'
 export const EVIDENCE_INSUFFICIENT = '근거 부족'

@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ApiClient } from '@/api/client'
+import type { IssueDetail as IssueDetailData } from '@/api/types'
 import { PACKAGE_ID } from '@/api/mock/fixtures'
 import { renderApp } from '@/test/renderApp'
 
@@ -14,8 +16,11 @@ afterEach(() => {
   restore = undefined
 })
 
-function open(issueId = 'ISS-001') {
-  const result = renderApp(`/apps/${PACKAGE_ID}/issues/${issueId}`)
+function open(
+  issueId = 'ISS-001',
+  override?: (api: ApiClient) => ApiClient,
+) {
+  const result = renderApp(`/apps/${PACKAGE_ID}/issues/${issueId}`, override)
   restore = result.restore
   return result
 }
@@ -99,5 +104,85 @@ describe('이슈 상세 그 밖', () => {
     open('ISS-999')
     const view = await detail()
     expect(await view.findByText('이 이슈를 찾을 수 없습니다.')).toBeInTheDocument()
+  })
+})
+
+/** getIssue 응답만 바꿔 끼운다(나머지는 가짜 서버 그대로) */
+function withIssue(patch: (issue: IssueDetailData) => IssueDetailData) {
+  return (api: ApiClient): ApiClient => ({
+    ...api,
+    getIssue: async (id, ...rest) => patch(await api.getIssue(id, ...rest)),
+  })
+}
+
+async function section(view: ReturnType<typeof within>, name: string) {
+  return within((await view.findByRole('heading', { name })).closest('section') as HTMLElement)
+}
+
+const STALE = '정정 전 기준 · 다시 계산하지 않음'
+const NO_INTERPRETATION = '해석 없음(정정으로 만든 이슈)'
+
+describe('이슈 상세 정정 표시', () => {
+  it('stale인 이슈는 요약·업데이트 영향·빠진 정보·다음 할 일 칸마다 표시가 붙고 건수 칸에는 붙지 않는다', async () => {
+    open(
+      'ISS-001',
+      withIssue((i) => ({ ...i, summaryStale: true, manualStale: true, impact: { ...i.impact, stale: true } })),
+    )
+    const view = await detail()
+    for (const name of ['요약', '업데이트 영향', '빠진 정보', '다음 할 일']) {
+      expect(await (await section(view, name)).findByText(STALE)).toBeInTheDocument()
+    }
+    expect((await section(view, '건수')).queryByText(STALE)).not.toBeInTheDocument()
+  })
+
+  it('stale이 아니면 표시가 없다', async () => {
+    open()
+    const view = await detail()
+    await view.findByRole('heading', { name: '요약' })
+    expect(view.queryByText(STALE)).not.toBeInTheDocument()
+  })
+})
+
+describe('이슈 상세 해석 없음 문구', () => {
+  it('방문자가 만든 이슈는 요약·업데이트 영향·다음 할 일 칸에 해석 없음이 나온다', async () => {
+    open(
+      'ISS-001',
+      withIssue((i) => ({
+        ...i,
+        origin: 'VISITOR',
+        summary: null,
+        actions: [],
+        impact: { ...i.impact, relatedChangeItem: null },
+      })),
+    )
+    const view = await detail()
+    for (const name of ['요약', '업데이트 영향', '다음 할 일']) {
+      expect(await (await section(view, name)).findByText(NO_INTERPRETATION)).toBeInTheDocument()
+    }
+  })
+
+  it('고정 이슈는 요약이 null이고 다음 할 일이 0건이어도 해석 없음을 붙이지 않고 중립 문구를 쓴다', async () => {
+    open(
+      'ISS-001',
+      withIssue((i) => ({ ...i, origin: 'FIXED', summary: null, actions: [] })),
+    )
+    const view = await detail()
+    expect(await (await section(view, '요약')).findByText('요약 없음')).toBeInTheDocument()
+    expect(await (await section(view, '다음 할 일')).findByText('다음 할 일 없음')).toBeInTheDocument()
+    expect(view.queryByText(NO_INTERPRETATION)).not.toBeInTheDocument()
+  })
+})
+
+describe('이슈 상세 글의 소속 이유', () => {
+  it('운영자가 옮긴 글은 소속 이유 자리에 "운영자가 옮김"이 보인다', async () => {
+    open('ISS-001', (api) => ({
+      ...api,
+      getIssuePosts: async (id, query) => {
+        const page = await api.getIssuePosts(id, query)
+        return { ...page, items: page.items.map((p, n) => (n === 0 ? { ...p, moved: true } : p)) }
+      },
+    }))
+    const view = await detail()
+    expect(await view.findByText('운영자가 옮김')).toBeInTheDocument()
   })
 })
