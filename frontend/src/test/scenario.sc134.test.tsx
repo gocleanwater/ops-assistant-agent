@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ApiClient } from '@/api/client'
 import { CLAUSES, DRAFTS, PACKAGE_ID, type FixtureTicketDraft } from '@/api/mock/fixtures'
-import type { PostPage, Timeline } from '@/api/types'
+import type { IssuePostsQuery, PostPage, Timeline } from '@/api/types'
 import { createMemoryStorage, renderApp, type RenderAppOptions } from './renderApp'
 
 /* 화면 이름 */
@@ -222,6 +222,75 @@ describe('시연 SC-1 → SC-3 → SC-4 (처음부터 순서대로)', () => {
     expect(within(cardAgain).getByText(STATUS_TICKET_APPROVED)).toBeInTheDocument()
     // 승인 뒤에는 다시 결정할 버튼이 없다
     expect(within(ticketAgain).queryByRole('button', { name: /승인|반려/ })).toBeNull()
+  })
+})
+
+describe('SC-3 ③ 빠진 정보 숫자를 누르면 그 글 목록이 그 건수로 열린다', () => {
+  it('숫자·그려진 글 줄·total·주소·요청 인자가 맞고, 필터를 풀면 전체 목록으로 돌아온다', async () => {
+    const user = userEvent.setup()
+    const calls: (IssuePostsQuery | undefined)[] = []
+    let lastPage: PostPage | undefined
+    let search = ''
+    open(
+      `/apps/${PACKAGE_ID}/issues/${ISSUE_ID}`,
+      (api) => ({
+        ...api,
+        getIssuePosts: async (issueId, query) => {
+          calls.push(query)
+          const data = await api.getIssuePosts(issueId, query)
+          lastPage = data
+          return data
+        },
+      }),
+      { onLocation: (_path, s) => (search = s) },
+    )
+
+    /** 목록 구역에 그려진 글 줄 수: 서버가 준 발췌문이 그려진 횟수의 합 */
+    const renderedRows = (section: HTMLElement, items: PostPage['items']) => {
+      let count = 0
+      for (const excerpt of new Set(items.map((p) => p.excerpt))) {
+        count += within(section).queryAllByText(excerpt, { exact: false }).length
+      }
+      return count
+    }
+
+    // 처음: 전체 목록(필터 없음)
+    const all = await sectionOf(BOUND_ALL)
+    expect(search).toBe('')
+    expect(calls.at(-1)?.missingInfoKey).toBeUndefined()
+    const allPage = lastPage!
+    expect(allPage.total).toBe(14)
+    expect(renderedRows(all, allPage.items)).toBe(allPage.items.length)
+    expect(within(all).getByText(`1–${allPage.items.length} / 전체 ${allPage.total}건`)).toBeInTheDocument()
+
+    // 숫자 버튼 12(가짜 데이터 값)를 누른다
+    const missing = await sectionOf('빠진 정보')
+    const row = within(missing).getByText(/기기 정보이\(가\) 필요한 제보/).closest('li') as HTMLElement
+    const button = within(row).getByRole('button', { name: MISSING_BUTTON })
+    expect(button).toHaveTextContent(/^12건$/)
+    await user.click(button)
+
+    // (b) 주소와 요청 인자
+    await waitFor(() => expect(search).toBe('?missing=DEVICE'))
+    await waitFor(() => expect(calls.at(-1)).toMatchObject({ missingInfoKey: 'DEVICE' }))
+
+    // (a) 버튼 숫자 = total 표시 = 화면에 그려진 글 줄 수(첫 쪽)
+    const filtered = await sectionOf(BOUND_MISSING)
+    const page = lastPage!
+    expect(page.total).toBe(12)
+    expect(page.items.length).toBe(12)
+    expect(renderedRows(filtered, page.items)).toBe(12)
+    expect(within(filtered).getByText('1–12 / 전체 12건')).toBeInTheDocument()
+    expect(within(filtered).getByText("'기기 정보' 미확인 글만 보는 중")).toBeInTheDocument()
+
+    // (c) 필터를 풀면 전체 목록으로 돌아온다
+    await user.click(within(filtered).getByRole('button', { name: '전체 보기' }))
+    const back = await sectionOf(BOUND_ALL)
+    expect(search).toBe('')
+    expect(calls.at(-1)?.missingInfoKey).toBeUndefined()
+    expect(lastPage!.total).toBe(14)
+    expect(renderedRows(back, lastPage!.items)).toBe(lastPage!.items.length)
+    expect(within(back).queryByText("'기기 정보' 미확인 글만 보는 중")).toBeNull()
   })
 })
 
