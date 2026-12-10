@@ -46,6 +46,10 @@ def main(argv: list[str] | None = None) -> int:
     except (SourceError, EmbeddingError) as exc:
         logger.error("색인을 만들지 못했습니다: %s", exc)
         return 1
+    except (OSError, ValueError) as exc:
+        # traceback 없이 종류와 메시지만 남긴다
+        logger.error("색인을 만들지 못했습니다: %s: %s", type(exc).__name__, exc)
+        return 1
 
     logger.info(
         "색인 완료: 글 %d건, 조항 %d건, 임베딩 모델 %s, 색인 폴더 %s, %.1f초",
