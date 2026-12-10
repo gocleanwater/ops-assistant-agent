@@ -1,0 +1,373 @@
+package com.opsassistant.devdata;
+
+import com.opsassistant.app.App;
+import com.opsassistant.app.AppMarket;
+import com.opsassistant.app.AppMarketRepository;
+import com.opsassistant.app.AppRepository;
+import com.opsassistant.common.type.ActionKind;
+import com.opsassistant.common.type.BugSymptom;
+import com.opsassistant.common.type.ChangeKind;
+import com.opsassistant.common.type.Channel;
+import com.opsassistant.common.type.ClauseKind;
+import com.opsassistant.common.type.DraftKind;
+import com.opsassistant.common.type.HoldReason;
+import com.opsassistant.common.type.InfoKey;
+import com.opsassistant.common.type.InfoStatus;
+import com.opsassistant.common.type.IssueOrigin;
+import com.opsassistant.common.type.Market;
+import com.opsassistant.common.type.PostResult;
+import com.opsassistant.common.type.SeedRole;
+import com.opsassistant.common.type.TypeLabel;
+import com.opsassistant.common.type.UpdateKind;
+import com.opsassistant.common.type.Urgency;
+import com.opsassistant.draft.Draft;
+import com.opsassistant.draft.DraftRepository;
+import com.opsassistant.issue.Issue;
+import com.opsassistant.issue.IssueAction;
+import com.opsassistant.issue.IssueActionRepository;
+import com.opsassistant.issue.IssueImpact;
+import com.opsassistant.issue.IssueImpactRepository;
+import com.opsassistant.issue.IssueMembership;
+import com.opsassistant.issue.IssueMembershipRepository;
+import com.opsassistant.issue.IssueRepository;
+import com.opsassistant.manual.ManualClause;
+import com.opsassistant.manual.ManualClauseRepository;
+import com.opsassistant.post.Post;
+import com.opsassistant.post.PostInfoCheck;
+import com.opsassistant.post.PostInfoCheckRepository;
+import com.opsassistant.post.PostJudgment;
+import com.opsassistant.post.PostJudgmentRepository;
+import com.opsassistant.post.PostRepository;
+import com.opsassistant.snapshot.FixedSnapshotProvider;
+import com.opsassistant.update.AppUpdate;
+import com.opsassistant.update.AppUpdateRepository;
+import com.opsassistant.update.ChangeItem;
+import com.opsassistant.update.ChangeItemRepository;
+import com.opsassistant.update.ReleaseNote;
+import com.opsassistant.update.ReleaseNoteRepository;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 개발·테스트용 고정 데이터. 본문은 전부 지어낸 짧은 문장이고 실제 리뷰 문장이 아니다.
+ * 리뷰의 source_ref는 모두 "dev-"로 시작한다. 시연 장면(SC-1)의 숫자: 리블리 3.1.0 기준 JP 0/23 → 10/28.
+ */
+@Component
+public class DevFixture {
+
+	// ----- 앱 -----
+	public static final String LIVLY = "jp.cocone.livly";
+	public static final String POKECOLO = "jp.cocone.pokecolo";
+
+	// ----- 업데이트 -----
+	public static final String UPD_3_0_0 = "UPD-livly-3.0.0";
+	public static final String UPD_3_1_0 = "UPD-livly-3.1.0";
+	public static final String UPD_3_1_1 = "UPD-livly-3.1.1";
+	public static final String UPD_3_2_0 = "UPD-livly-3.2.0";
+	public static final String UPD_3_3_0 = "UPD-livly-3.3.0";
+	public static final String UPD_2_99_0 = "UPD-livly-2.99.0";
+	public static final String RELEASE_NOTE_3_3_0 = "REL-livly-3.3.0-r1";
+
+	// ----- 이슈 -----
+	public static final String ISS_001 = "ISS-001";
+	public static final String ISS_002 = "ISS-002";
+	public static final String ISS_003 = "ISS-003";
+	public static final String ISS_004 = "ISS-004";
+
+	// ----- 글 -----
+	/** ISS-001에 묶인 후 기간 JP 리뷰 중 하나(옮기기 테스트용). */
+	public static final String MOVABLE_REVIEW = "R-0103";
+	public static final String Q_021 = "Q-021";
+	public static final String Q_022 = "Q-022";
+	/** 40자를 넘는 한국어 문장(미리보기 자르기 확인용). */
+	public static final String Q_021_BODY = "게임을 시작하고 GLL 구역에 들어가면 화면이 멈춘 뒤 타이틀 화면으로 계속 돌아가 버려서 도저히 플레이를 이어 갈 수가 없습니다";
+
+	// ----- 초안 -----
+	public static final String DRAFT_ISS_001_TICKET = "DRF-ISS-001-TICKET";
+	public static final String DRAFT_ISS_001_QUESTION = "DRF-ISS-001-QUESTION";
+
+	private static final Instant CREATED_AT = Instant.parse("2026-11-30T00:00:00Z");
+	private static final LocalDate RANGE_END = LocalDate.parse("2026-12-03");
+	private static final List<Channel> REQUIRED_INFO_CHANNELS = List.of(Channel.REVIEW, Channel.INQUIRY);
+
+	private final AppRepository apps;
+	private final AppMarketRepository markets;
+	private final AppUpdateRepository updates;
+	private final ReleaseNoteRepository releaseNotes;
+	private final ChangeItemRepository changeItems;
+	private final IssueRepository issues;
+	private final PostRepository posts;
+	private final PostJudgmentRepository judgments;
+	private final IssueMembershipRepository memberships;
+	private final ManualClauseRepository clauses;
+	private final PostInfoCheckRepository infoChecks;
+	private final IssueImpactRepository impacts;
+	private final IssueActionRepository actions;
+	private final DraftRepository drafts;
+	private final FixedSnapshotProvider snapshots;
+	private final JsonMapper json;
+
+	public DevFixture(AppRepository apps, AppMarketRepository markets, AppUpdateRepository updates,
+			ReleaseNoteRepository releaseNotes, ChangeItemRepository changeItems, IssueRepository issues,
+			PostRepository posts, PostJudgmentRepository judgments, IssueMembershipRepository memberships,
+			ManualClauseRepository clauses, PostInfoCheckRepository infoChecks, IssueImpactRepository impacts,
+			IssueActionRepository actions, DraftRepository drafts, FixedSnapshotProvider snapshots, JsonMapper json) {
+		this.apps = apps;
+		this.markets = markets;
+		this.updates = updates;
+		this.releaseNotes = releaseNotes;
+		this.changeItems = changeItems;
+		this.issues = issues;
+		this.posts = posts;
+		this.judgments = judgments;
+		this.memberships = memberships;
+		this.clauses = clauses;
+		this.infoChecks = infoChecks;
+		this.impacts = impacts;
+		this.actions = actions;
+		this.drafts = drafts;
+		this.snapshots = snapshots;
+		this.json = json;
+	}
+
+	/** 표가 비어 있다고 보고 고정 데이터를 넣는다. */
+	@Transactional
+	public void load() {
+		loadAppsAndMarkets();
+		loadUpdates();
+		loadIssues();
+		loadClauses();
+		loadPostsAndJudgments();
+		loadIssueDetails();
+		snapshots.invalidateAll();
+	}
+
+	// ---------------------------------------------------------------- 앱, 업데이트
+
+	private void loadAppsAndMarkets() {
+		apps.saveAllAndFlush(List.of(new App(LIVLY, "리블리 아일랜드", "リヴリーアイランド", true),
+				new App(POKECOLO, "포케코로", "ポケコロ", false)));
+		markets.saveAllAndFlush(List.of(
+				new AppMarket(LIVLY, Market.JP, 500, true, date("2026-03-30"), date("2026-03-30"), RANGE_END),
+				new AppMarket(LIVLY, Market.KR, 229, false, date("2025-12-04"), date("2025-12-04"), RANGE_END),
+				new AppMarket(POKECOLO, Market.JP, 500, true, date("2026-03-30"), date("2026-03-30"), RANGE_END),
+				new AppMarket(POKECOLO, Market.KR, 150, false, date("2025-12-04"), date("2025-12-04"), RANGE_END)));
+	}
+
+	private void loadUpdates() {
+		updates.saveAllAndFlush(List.of(
+				version(UPD_3_0_0, "3.0.0", "2026-11-04", true, false),
+				version(UPD_3_1_0, "3.1.0", "2026-11-17", true, false),
+				version(UPD_3_1_1, "3.1.1", "2026-11-23", true, false),
+				version(UPD_3_2_0, "3.2.0", "2026-11-26", true, false),
+				new AppUpdate(UPD_3_3_0, LIVLY, UpdateKind.VERSION, "3.3.0 (예정)", date("2026-12-10"), false, null,
+						true, true),
+				new AppUpdate(UPD_2_99_0, LIVLY, UpdateKind.VERSION, "2.99.0", null, false, null, false, false)));
+		releaseNotes.saveAllAndFlush(List.of(
+				new ReleaseNote(RELEASE_NOTE_3_3_0, UPD_3_3_0, 1, "dev-hash-3.3.0-r1", false, true)));
+		changeItems.saveAllAndFlush(List.of(
+				new ChangeItem("CHG-livly-3.1.0-01", UPD_3_1_0, null, ChangeKind.EVENT, "GLL 무료 체험 이벤트 시작",
+						"개발용 지어낸 설명: 일정 기간 GLL 구역을 무료로 체험한다.", true),
+				new ChangeItem("CHG-livly-3.1.0-02", UPD_3_1_0, null, ChangeKind.BUGFIX, "친구 목록 표시 오류 수정",
+						"개발용 지어낸 설명: 친구 목록이 비어 보이던 문제를 고쳤다.", true),
+				new ChangeItem("CHG-livly-3.3.0-01", UPD_3_3_0, RELEASE_NOTE_3_3_0, ChangeKind.EVENT,
+						"유료 구역 신규 이벤트", "개발용 지어낸 설명: 유료 구역에서 새 이벤트를 연다.", true),
+				new ChangeItem("CHG-livly-3.3.0-02", UPD_3_3_0, RELEASE_NOTE_3_3_0, ChangeKind.FEATURE,
+						"상점 화면 디자인 변경", "개발용 지어낸 설명: 상점 화면의 배치와 색을 바꾼다.", true)));
+	}
+
+	private static AppUpdate version(String id, String label, String baseDate, boolean estimated, boolean synthetic) {
+		return new AppUpdate(id, LIVLY, UpdateKind.VERSION, label, date(baseDate), estimated, date(baseDate), false,
+				synthetic);
+	}
+
+	// ---------------------------------------------------------------- 이슈, 매뉴얼
+
+	private void loadIssues() {
+		issues.saveAllAndFlush(List.of(
+				new Issue(ISS_001, LIVLY, "타이틀 복귀 오류", "개발용 요약: 특정 구역에 들어가면 타이틀로 돌아간다.",
+						IssueOrigin.FIXED, null, CREATED_AT),
+				new Issue(ISS_002, LIVLY, "시간 갱신 실패", "개발용 요약: 시간이 갱신되지 않는다.", IssueOrigin.FIXED, null,
+						CREATED_AT),
+				new Issue(ISS_003, LIVLY, "결제 후 아이템 미지급", "개발용 요약: 결제했는데 아이템이 오지 않는다.",
+						IssueOrigin.FIXED, null, CREATED_AT),
+				new Issue(ISS_004, LIVLY, "상점 화면 멈춤", "개발용 요약: 상점을 열면 화면이 멈춘다.",
+						IssueOrigin.PENDING_REPLAY, null, CREATED_AT)));
+	}
+
+	private void loadClauses() {
+		clauses.saveAllAndFlush(List.of(
+				requiredInfo("M-01", "기기 정보", InfoKey.DEVICE),
+				requiredInfo("M-02", "OS 버전", InfoKey.OS_VERSION),
+				requiredInfo("M-03", "앱 버전", InfoKey.APP_VERSION),
+				requiredInfo("M-04", "재현 절차", InfoKey.REPRO_STEPS),
+				new ManualClause("bug-report#M-05", "M-05", ClauseKind.ORDER, "확인 순서",
+						"개발용 지어낸 조항: 기기, OS, 앱 버전, 재현 절차 순서로 확인한다.", null,
+						List.of(Channel.REVIEW.name(), Channel.INQUIRY.name()), true)));
+	}
+
+	private static ManualClause requiredInfo(String number, String title, InfoKey key) {
+		return new ManualClause("bug-report#" + number, number, ClauseKind.REQUIRED_INFO, title,
+				"개발용 지어낸 조항: " + title + "을(를) 확인한다.", key,
+				REQUIRED_INFO_CHANNELS.stream().map(Channel::name).toList(), true);
+	}
+
+	// ---------------------------------------------------------------- 글과 판정
+
+	private void loadPostsAndJudgments() {
+		List<Post> postRows = new ArrayList<>();
+		List<PostJudgment> judgmentRows = new ArrayList<>();
+		List<IssueMembership> membershipRows = new ArrayList<>();
+		int[] seedOrder = {0};
+
+		// 전 기간(11-03~11-16): JP 23건, KR 4건. 판정 없음.
+		for (int i = 1; i <= 23; i++) {
+			postRows.add(review(String.format("R-%04d", i), Market.JP, "2026-11-" + String.format("%02d", 3 + (i - 1) % 14),
+					"3.0.0", SeedRole.NONE, null));
+		}
+		for (int i = 24; i <= 27; i++) {
+			postRows.add(review(String.format("R-%04d", i), Market.KR, "2026-11-" + String.format("%02d", 3 + (i - 24) * 3),
+					"3.0.0", SeedRole.NONE, null));
+		}
+		// 후 기간 KR 3건(R-0028~R-0030). 판정 없음.
+		for (int i = 28; i <= 30; i++) {
+			postRows.add(review(String.format("R-%04d", i), Market.KR, "2026-11-" + String.format("%02d", 18 + (i - 28) * 4),
+					"3.1.0", SeedRole.NONE, null));
+		}
+
+		// ISS-001: 후 기간 JP 리뷰 10건. 1건(R-0110)은 버전 미상, R-0101은 긴급 높음.
+		for (int i = 1; i <= 10; i++) {
+			String id = String.format("R-%04d", 100 + i);
+			String date = "2026-11-" + (18 + (i - 1) / 2);
+			postRows.add(review(id, Market.JP, date, i == 10 ? null : "3.1.0", SeedRole.INITIAL, ++seedOrder[0]));
+			Urgency urgency = i == 1 ? Urgency.HIGH : Urgency.NORMAL;
+			judgmentRows.add(grouped(id, i == 1 ? PostResult.NEW_ISSUE : PostResult.ATTACHED, ISS_001, urgency));
+			membershipRows.add(new IssueMembership(id, ISS_001));
+		}
+		// ISS-001 초기 문의 2건(한국어, 일본어).
+		postRows.add(inquiry("Q-001", "ko", "2026-11-19", "개발용 지어낸 문의: 특정 구역에 들어가면 타이틀로 돌아갑니다.",
+				SeedRole.INITIAL, ++seedOrder[0]));
+		judgmentRows.add(grouped("Q-001", PostResult.ATTACHED, ISS_001, Urgency.NORMAL));
+		membershipRows.add(new IssueMembership("Q-001", ISS_001));
+		postRows.add(inquiry("Q-002", "ja", "2026-11-20", "開発用の作り文: 特定のエリアに入るとタイトルに戻されます。",
+				SeedRole.INITIAL, ++seedOrder[0]));
+		judgmentRows.add(grouped("Q-002", PostResult.ATTACHED, ISS_001, Urgency.NORMAL));
+		membershipRows.add(new IssueMembership("Q-002", ISS_001));
+
+		// ISS-002: 후 기간 JP 리뷰 3건, 긴급도 보통만.
+		for (int i = 1; i <= 3; i++) {
+			String id = String.format("R-%04d", 200 + i);
+			postRows.add(review(id, Market.JP, "2026-11-" + (17 + i), "3.1.0", SeedRole.INITIAL, ++seedOrder[0]));
+			judgmentRows.add(grouped(id, i == 1 ? PostResult.NEW_ISSUE : PostResult.ATTACHED, ISS_002,
+					Urgency.NORMAL));
+			membershipRows.add(new IssueMembership(id, ISS_002));
+		}
+
+		// ISS-003: 문의 1건만. 날짜가 어떤 업데이트 기준일보다 이르다.
+		postRows.add(inquiry("Q-003", "ko", "2026-10-20", "개발용 지어낸 문의: 결제했는데 아이템이 들어오지 않았습니다.",
+				SeedRole.INITIAL, ++seedOrder[0]));
+		judgmentRows.add(grouped("Q-003", PostResult.NEW_ISSUE, ISS_003, Urgency.LOW));
+		membershipRows.add(new IssueMembership("Q-003", ISS_003));
+
+		// 보류 글: 리뷰 2건(R-0301은 긴급 높음), 문의 1건.
+		postRows.add(review("R-0301", Market.JP, "2026-11-24", "3.1.0", SeedRole.INITIAL, ++seedOrder[0]));
+		judgmentRows.add(hold("R-0301", BugSymptom.UNKNOWN, HoldReason.SYMPTOM_UNKNOWN, Urgency.HIGH));
+		postRows.add(review("R-0302", Market.JP, "2026-11-25", "3.1.0", SeedRole.INITIAL, ++seedOrder[0]));
+		judgmentRows.add(hold("R-0302", BugSymptom.HAS, HoldReason.STAGE_UNKNOWN, Urgency.NORMAL));
+		postRows.add(inquiry("Q-004", "ko", "2026-11-25", "개발용 지어낸 문의: 게임이 이상하게 동작합니다.", SeedRole.INITIAL,
+				++seedOrder[0]));
+		judgmentRows.add(hold("Q-004", BugSymptom.UNKNOWN, HoldReason.SYMPTOM_UNKNOWN, Urgency.NORMAL));
+
+		// 묶이지 않은 글: 리뷰 3건(HIGH, NORMAL, LOW), 문의 1건(HIGH).
+		postRows.add(review("R-0401", Market.JP, "2026-11-24", "3.1.0", SeedRole.INITIAL, ++seedOrder[0]));
+		judgmentRows.add(notGrouped("R-0401", Urgency.HIGH));
+		postRows.add(review("R-0402", Market.JP, "2026-11-25", "3.1.0", SeedRole.INITIAL, ++seedOrder[0]));
+		judgmentRows.add(notGrouped("R-0402", Urgency.NORMAL));
+		postRows.add(review("R-0403", Market.JP, "2026-11-26", "3.1.0", SeedRole.INITIAL, ++seedOrder[0]));
+		judgmentRows.add(notGrouped("R-0403", Urgency.LOW));
+		postRows.add(inquiry("Q-005", "ko", "2026-11-26", "개발용 지어낸 문의: 계정에 접속할 수 없습니다.", SeedRole.INITIAL,
+				++seedOrder[0]));
+		judgmentRows.add(notGrouped("Q-005", Urgency.HIGH));
+
+		// 후 기간 JP 나머지 10건: 판정 없음(분모). 전체 28건을 맞춘다.
+		for (int i = 1; i <= 10; i++) {
+			postRows.add(review(String.format("R-%04d", 500 + i), Market.JP, "2026-11-" + (20 + i), "3.1.0",
+					SeedRole.NONE, null));
+		}
+
+		// 재생 대기 문의 2건.
+		postRows.add(inquiry(Q_021, "ko", "2026-11-20", Q_021_BODY, SeedRole.PENDING, null));
+		judgmentRows.add(grouped(Q_021, PostResult.ATTACHED, ISS_001, Urgency.NORMAL));
+		postRows.add(inquiry(Q_022, "ko", "2026-11-18", "개발용 지어낸 문의: 상점을 열면 화면이 멈춰 버립니다.",
+				SeedRole.PENDING, null));
+		judgmentRows.add(grouped(Q_022, PostResult.NEW_ISSUE, ISS_004, Urgency.NORMAL));
+
+		posts.saveAllAndFlush(postRows);
+		judgments.saveAllAndFlush(judgmentRows);
+		memberships.saveAllAndFlush(membershipRows);
+
+		infoChecks.saveAllAndFlush(List.of(
+				new PostInfoCheck("R-0101", InfoKey.DEVICE, "bug-report#M-01", InfoStatus.CONFIRMED),
+				new PostInfoCheck("R-0102", InfoKey.DEVICE, "bug-report#M-01", InfoStatus.MISSING),
+				new PostInfoCheck("R-0101", InfoKey.REPRO_STEPS, "bug-report#M-04", InfoStatus.CONFIRMED),
+				new PostInfoCheck("Q-001", InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.CONFIRMED),
+				new PostInfoCheck("Q-002", InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.MISSING)));
+	}
+
+	private static Post review(String id, Market market, String date, String appVersion, SeedRole role,
+			Integer seedOrder) {
+		boolean ja = market == Market.JP;
+		String body = ja ? "テスト用の作り文 " + id : "개발용 지어낸 리뷰 문장 " + id;
+		return new Post(id, Channel.REVIEW, LIVLY, market, ja ? "ja" : "ko", date(date), 2, appVersion, body,
+				"dev-" + id, role, seedOrder, false, false, null);
+	}
+
+	private static Post inquiry(String id, String lang, String date, String body, SeedRole role, Integer seedOrder) {
+		return new Post(id, Channel.INQUIRY, LIVLY, null, lang, date(date), null, null, body, null, role, seedOrder,
+				true, true, null);
+	}
+
+	private static PostJudgment grouped(String postId, PostResult result, String issueId, Urgency urgency) {
+		return new PostJudgment(postId, TypeLabel.BUG, BugSymptom.HAS, "개발용 증상", urgency, "개발용 긴급도 이유", "개발용 발생 단계",
+				result, null, issueId, "개발용 소속 이유", "개발용 갱신 요약");
+	}
+
+	private static PostJudgment hold(String postId, BugSymptom symptom, HoldReason reason, Urgency urgency) {
+		return new PostJudgment(postId, TypeLabel.BUG, symptom, null, urgency, "개발용 긴급도 이유", null, PostResult.HOLD,
+				reason, null, null, null);
+	}
+
+	private static PostJudgment notGrouped(String postId, Urgency urgency) {
+		return new PostJudgment(postId, TypeLabel.OTHER, BugSymptom.NONE, null, urgency, "개발용 긴급도 이유", null,
+				PostResult.NOT_GROUPED, null, null, null, null);
+	}
+
+	// ---------------------------------------------------------------- 이슈 해석, 초안
+
+	private void loadIssueDetails() {
+		impacts.saveAllAndFlush(List.of(new IssueImpact(ISS_001, "CHG-livly-3.1.0-01", "개발용 해석: 무료 체험 이벤트 시작 뒤 늘었다.",
+				false, List.of())));
+		actions.saveAllAndFlush(List.of(
+				new IssueAction(ISS_001, ActionKind.QUESTION, "개발용 질문: 어떤 기기에서 발생하는가?", "bug-report#M-01", 1,
+						null, null, null),
+				new IssueAction(ISS_001, ActionKind.NEXT_STEP, "개발용 다음 할 일: 개발팀에 재현 절차를 전달한다.", "bug-report#M-05",
+						2, "개발팀", null, null)));
+		drafts.saveAllAndFlush(List.of(
+				new Draft(DRAFT_ISS_001_TICKET, DraftKind.TICKET, ISS_001, null, "ko", narrative("개발용 티켓 초안")),
+				new Draft(DRAFT_ISS_001_QUESTION, DraftKind.QUESTION, ISS_001, null, "ko", narrative("개발용 질문 초안"))));
+	}
+
+	private JsonNode narrative(String text) {
+		return json.createObjectNode().put("text", text).put("synthetic", true);
+	}
+
+	private static LocalDate date(String iso) {
+		return LocalDate.parse(iso);
+	}
+}
