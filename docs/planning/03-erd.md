@@ -381,12 +381,13 @@ erDiagram
 | 방문자에게 보이는 소속 | `issue_membership` + `visitor_replay`(→ `post_judgment.issue_id`) + `visitor_post_move` |
 | 방문자에게 보이는 글 상태(`result`, `issueId`, `holdReason`) | ① `INITIAL`·`NONE` 글은 `post_judgment` 값(없으면 `UNPROCESSED`). `PENDING` 글은 그 방문자의 `visitor_replay`가 없으면 보이지 않고(보류함·건수에서도 빠짐), 있으면 `post_judgment` 값. ② 그 위에 그 방문자의 마지막 `visitor_post_move`를 적용한다. `to_state = ISSUE`면 `ATTACHED`·`to_issue_id`·`holdReason` null, `OTHER`면 `NOT_GROUPED`·`issueId` null·`holdReason` null. 보류 건수, 보류함 목록, `OTHER` 이동 가능 여부는 이 값을 쓴다. 분모는 이 값과 관계없이 C-5대로 센다 |
 | 분모 | `post`(REVIEW, 앱·마켓·기간) |
-| 분자, 판정, 기간 겹침, 기준 업데이트 | 위 소속 + `post` + `app_update` + `app_market` |
+| 분자, 판정, 기간 겹침, 기준 업데이트 | 위 소속 + `post` + `app_update` + `app_market` + 설정의 처리 범위(`processedFrom`/`processedTo`, `app.processed`) |
 | 영향 버전, 버전 미상 | 위 소속 + `post.app_version` |
 | 빠진 정보 n·m | 위 소속 + `post_info_check` + `manual_clause.target_channels`. n은 `target_channels`로 센 대상 글 수 |
 | 업데이트 상태 | `app_update.base_date` + 설정의 데모 기준일 |
 | 이슈 상태 | `approval_record`(TICKET) + `visitor_resolution` + `approval_record`(ANSWER). `ANSWERED` 판단에는 4장 `visitor_resolution` 아래 규칙으로 계산한 현재 회차의 상태만 쓴다 |
 | 초안·항목 상태 | `approval_record` |
+| 답변 초안이 있는 글(2순위) | 위 소속 중 `draft`(ANSWER)의 (`issue_id`, `post_id`)가 현재 소속과 같은 글. 나머지 글은 "초안 없음(정정·재생으로 붙은 글)"이고 `ANSWERED` 판단에서 뺀다 |
 | 준비 카드 상태 | 항목 상태들 |
 | 준비 카드가 보이는가 | `visitor_release_note` |
 | `countsVersion` | 기준 업데이트 ID·기간·분자·분모·판정·채널별 건수·영향 버전·빠진 정보 키별 n·m의 해시 |

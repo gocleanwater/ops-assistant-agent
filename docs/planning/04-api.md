@@ -47,10 +47,12 @@
   "market": "JP",
   "before": { "related": 0, "total": 23, "versionUnknown": 0, "from": "2026-11-03", "to": "2026-11-16" },
   "after":  { "related": 10, "total": 28, "versionUnknown": 1, "from": "2026-11-17", "to": "2026-11-30" },
-  "verdict": "INCREASE"
+  "verdict": "INCREASE",
+  "outOfRangeReason": null
 }
 ```
-`verdict`: `INCREASE` 증가 / `NO_CHANGE` 변화 없음 / `DECREASE` 감소 / `LOW_SAMPLE` 판단 보류(표본 부족) / `OUT_OF_RANGE` 비교 불가(수집 기간 부족). `LOW_SAMPLE`, `OUT_OF_RANGE`여도 센 숫자는 그대로 준다.
+`verdict`: `INCREASE` 증가 / `NO_CHANGE` 변화 없음 / `DECREASE` 감소 / `LOW_SAMPLE` 판단 보류(표본 부족) / `OUT_OF_RANGE` 비교 불가. `LOW_SAMPLE`, `OUT_OF_RANGE`여도 센 숫자는 그대로 준다.
+`outOfRangeReason`: `verdict`가 `OUT_OF_RANGE`일 때 `COLLECTION` 수집 기간 부족 / `PROCESSING` 처리 범위 밖(요구사항 C-6), 그 밖은 null. 화면은 "비교 불가(수집 기간 부족)" / "비교 불가(처리 범위 밖)"으로 보여 준다.
 
 **`Impact`** — 업데이트 영향
 ```json
@@ -184,7 +186,7 @@
 - `typeLabel`은 1순위에서 항상 `BUG`.
 - `missingInfo[].required`가 n, `missing`이 m이다.
 - `actions[]`의 `owner`·`due`·`done`이 null이면 화면은 그 칸에 "확인된 정보 없음"을 보여 준다(FR-29).
-- `preparedBy`(2순위): 준비 카드에서 대비한 문제면 `{ "prepCardItemId": "…", "watchItem": "…" }`.
+- `preparedBy`(2순위): 준비 카드에서 대비한 문제면 `{ "prepCardItemId": "…", "watchItem": "…" }`. 1순위에서는 항상 null.
 - `resolution`(2순위): 해결 확인을 했으면 `{ "memo": "…", "resolvedAt": "…" }`.
 
 #### `GET /issues/{issueId}/posts?page=0&size=20&missingInfoKey=DEVICE&at=basis`
@@ -392,7 +394,7 @@
 해결 확인을 취소한다. 응답 200: `{ "issueStatus": "OPEN" }` 또는 `"TICKET_APPROVED"`. 취소 뒤 다시 계산한 직전 상태다. 아직 승인하지 않은 답변 초안은 `CANCELLED`가 되고, 이미 `APPROVED`인 초안과 기록은 남는다(기능명세서 3.7).
 
 #### `GET /issues/{issueId}/answer-drafts?page=0&size=20`
-해결 확인을 한 번도 하지 않았으면 빈 목록. 취소 뒤에는 초안이 `CANCELLED` 또는 `APPROVED`로 보인다. 항목은 `GET /drafts/{id}`와 같은 형식(`kind: "ANSWER"`).
+해결 확인을 한 번도 하지 않았으면 빈 목록. 취소 뒤에는 초안이 `CANCELLED` 또는 `APPROVED`로 보인다. 항목은 `GET /drafts/{id}`와 같은 형식(`kind: "ANSWER"`). 고정 데이터의 (이슈, 글) 짝에만 초안이 있으므로, 방문자가 옮겨 오거나 재생으로 붙은 글은 항목에 없고 응답의 `noDraftPostIds`(글 ID 목록)로 따로 준다. 화면은 그 글에 "초안 없음(정정·재생으로 붙은 글)"을 보여 주고 답변 완료 판단에서 뺀다. 다른 이슈로 옮겨 간 글의 초안은 항목에 없다(기능명세서 3.7).
 
 #### `POST /issues/{issueId}/answer-drafts/approve-all`
 `PENDING`인 답변 초안을 고치지 않고 모두 승인한다. 요청: `{ "countsVersion": "…" }`(답변 초안 목록 항목에서 받은 값, 이슈 하나에 하나). 현재 값과 다르면 한 건도 승인하지 않고 409 `COUNTS_CHANGED`. 프론트는 목록을 다시 불러온다. 이슈가 `RESOLVED`·`ANSWERED`가 아니면 409 `NOT_RESOLVED`. 응답 200: `{ "approved": 9, "issueStatus": "ANSWERED" }`. 하나씩 승인할 때는 `POST /drafts/{draftId}/decision`을 쓴다.
