@@ -31,15 +31,19 @@ describe('타임라인 (SC-1)', () => {
     const update = await findUpdate('3.1.0')
     const card = within(update).getByRole('link', { name: /타이틀 복귀 오류/ })
     const lines = within(card).getAllByRole('listitem')
-    expect(lines[0]).toHaveTextContent('JP 전 0/23 → 후 10/28')
-    expect(lines[0]).toHaveTextContent('증가')
+    expect(lines[0]).toHaveTextContent('JP 전 0/23 → 후 10/28 · 증가')
+    expect(lines[0]).not.toHaveTextContent('판단 보류')
+    expect(lines[1]).toHaveTextContent('KR 전 0/4 → 후 0/2 · 판단 보류(표본 부족)')
     expect(within(card).getByText('문의 2건')).toBeInTheDocument()
   })
 
-  it('3.1.0은 추정 출시일', async () => {
+  it('3.1.0은 기준일과 같은 줄에 추정 출시일, 예정 업데이트에는 없다', async () => {
     open()
     const update = await findUpdate('3.1.0')
-    expect(within(update).getByText(/추정 출시일\(첫 리뷰 기준\)/)).toBeInTheDocument()
+    const dateLine = within(update).getByText('2026-11-17')
+    expect(dateLine).toHaveTextContent('2026-11-17 · 추정 출시일(첫 리뷰 기준)')
+    const planned = await findUpdate('3.3.0 (예정)')
+    expect(within(planned).queryByText(/추정 출시일\(첫 리뷰 기준\)/)).toBeNull()
   })
 
   it('KR 줄은 JP와 다른 요소이고 판단 보류', async () => {
