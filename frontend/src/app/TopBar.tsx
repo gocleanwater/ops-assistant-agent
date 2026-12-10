@@ -5,7 +5,7 @@ import { useMeta, useResetVisitor } from '@/api/hooks'
 import { Button } from '@/components/Button'
 import { ErrorNotice } from '@/components/Feedback'
 import { Modal } from '@/components/Modal'
-import { MOCK_MODE_NOTE } from '@/lib/labels'
+import { DEFAULT_BANNER, MOCK_MODE_NOTE } from '@/lib/labels'
 import { appPath } from './paths'
 import { useServerWakeNotice } from './useServerWakeNotice'
 
@@ -14,6 +14,22 @@ export const WAKE_NOTICE = '서버를 깨우는 중입니다(최대 1분)'
 export const RESET_LABEL = '처음으로 되돌리기'
 const RESET_CONFIRM_TEXT =
   '이 방문자의 재생 반영, 옮긴 기록, 만든 이슈, 릴리스 노트 등록, 승인 기록, 해결 확인이 모두 지워지고 처음 화면으로 돌아갑니다. 계속할까요?'
+const RESET_RUN_LABEL = '되돌리기'
+const RESET_RUNNING_LABEL = '되돌리는 중…'
+const CANCEL_LABEL = '취소'
+
+/**
+ * 위쪽 안내 문구 (NFR-02). meta가 오면 서버 문장을, 기다리는 중이거나 실패하면 같은 뜻의 기본 문장을 쓴다.
+ * 모든 화면에 있어야 하므로 "/"의 대기·실패 화면에서도 쓴다.
+ */
+export function SiteBanner() {
+  const meta = useMeta()
+  return (
+    <p className="border-t border-amber-200 bg-amber-50 px-3 py-1.5 text-xs break-words text-amber-900">
+      {meta.data?.banner ?? DEFAULT_BANNER}
+    </p>
+  )
+}
 
 /** 위쪽 띠 (02-functional-spec 5.1) */
 export function TopBar({ packageId }: { packageId: string }) {
@@ -23,18 +39,22 @@ export function TopBar({ packageId }: { packageId: string }) {
   const slow = useServerWakeNotice()
   const [confirmOpen, setConfirmOpen] = useState(false)
 
+  // 요청 중에는 닫지 않는다. 닫으면 성공 뒤 처음 화면으로 가지 못한다.
   const closeConfirm = () => {
+    if (reset.isPending) return
     setConfirmOpen(false)
     reset.reset()
   }
 
-  const runReset = () => {
-    reset.mutate(undefined, {
-      onSuccess: () => {
-        setConfirmOpen(false)
-        navigate(appPath(packageId))
-      },
-    })
+  const runReset = async () => {
+    try {
+      await reset.mutateAsync()
+    } catch {
+      // 오류는 reset.error로 창 안에 보이고, 다시 누르면 다시 시도한다
+      return
+    }
+    setConfirmOpen(false)
+    navigate(appPath(packageId))
   }
 
   return (
@@ -63,30 +83,37 @@ export function TopBar({ packageId }: { packageId: string }) {
         )}
         <Button onClick={() => setConfirmOpen(true)}>{RESET_LABEL}</Button>
         {isMockMode && <span className="text-xs text-amber-800">{MOCK_MODE_NOTE}</span>}
-        {slow && (
-          <span role="status" className="text-sm font-medium text-indigo-700">
-            {WAKE_NOTICE}
-          </span>
-        )}
+        {/* 화면 낭독기가 읽도록 영역은 늘 두고 글자만 넣고 뺀다 */}
+        <span
+          role="status"
+          aria-live="polite"
+          data-testid="wake-notice"
+          className="text-sm font-medium text-indigo-700"
+        >
+          {slow && WAKE_NOTICE}
+        </span>
       </div>
-      {meta.data && (
-        <p className="border-t border-amber-200 bg-amber-50 px-3 py-1.5 text-xs break-words text-amber-900">
-          {meta.data.banner}
-        </p>
-      )}
+      <SiteBanner />
       {meta.isError && (
         <div className="px-3 pb-2">
           <ErrorNotice error={meta.error} onRetry={() => void meta.refetch()} />
         </div>
       )}
-      <Modal title={RESET_LABEL} open={confirmOpen} onClose={closeConfirm}>
+      <Modal
+        title={RESET_LABEL}
+        open={confirmOpen}
+        onClose={closeConfirm}
+        dismissible={!reset.isPending}
+      >
         <div className="space-y-3">
           <p className="text-sm text-gray-800">{RESET_CONFIRM_TEXT}</p>
           {reset.isError && <ErrorNotice error={reset.error} />}
           <div className="flex justify-end gap-2">
-            <Button onClick={closeConfirm}>취소</Button>
-            <Button variant="danger" disabled={reset.isPending} onClick={runReset}>
-              되돌리기
+            <Button disabled={reset.isPending} onClick={closeConfirm}>
+              {CANCEL_LABEL}
+            </Button>
+            <Button variant="danger" disabled={reset.isPending} onClick={() => void runReset()}>
+              {reset.isPending ? RESET_RUNNING_LABEL : RESET_RUN_LABEL}
             </Button>
           </div>
         </div>

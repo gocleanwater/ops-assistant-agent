@@ -28,6 +28,9 @@ export const NO_INFO = '확인된 정보 없음'
 export const NO_BASE_UPDATE = '기준 업데이트 없음'
 export const MACHINE_TRANSLATION = '기계 번역'
 export const MOCK_MODE_NOTE = '가짜 응답 모드 · 글 본문은 자리 채움 문장입니다'
+/** 위쪽 안내 문구(NFR-02). GET /meta를 기다리거나 실패했을 때 서버 문장 대신 쓴다 */
+export const DEFAULT_BANNER =
+  '앱 리뷰만 실제 데이터이고, 문의·업데이트 내용·업무 매뉴얼은 데모용 가상 데이터입니다. 실제 ENSAPIA의 기록이나 규정이 아닙니다.'
 
 export const NO_URGENCY = '긴급도 없음'
 export const NO_TYPE = '유형 없음'
