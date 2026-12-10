@@ -45,8 +45,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TimelineService {
 
-	private static final Comparator<UpdateFact> PLANNED_ORDER = Comparator.comparing(UpdateFact::baseDate)
-			.thenComparing(UpdateFact::id);
 	private static final Comparator<UpdateFact> LATEST_FIRST = Comparator.comparing(UpdateFact::baseDate).reversed()
 			.thenComparing(UpdateFact::id);
 
@@ -121,7 +119,7 @@ public class TimelineService {
 				pendingPosts(packageId, visitorId), updates, issueDtos(unbound, titles, statuses));
 	}
 
-	/** 예정(기준일 이른 순) → 기준일 있는 나머지(늦은 순) → 기준일 없음(ID 순). */
+	/** 예정(기준일 늦은 순, 같으면 ID 오름차순) → 기준일 있는 나머지(늦은 순) → 기준일 없음(ID 순). */
 	private static List<UpdateFact> orderedUpdates(List<UpdateFact> all, CountRules rules) {
 		List<UpdateFact> planned = new ArrayList<>();
 		List<UpdateFact> dated = new ArrayList<>();
@@ -133,7 +131,7 @@ public class TimelineService {
 				default -> dated.add(u);
 			}
 		}
-		planned.sort(PLANNED_ORDER);
+		planned.sort(LATEST_FIRST);
 		dated.sort(LATEST_FIRST);
 		unknown.sort(Comparator.comparing(UpdateFact::id));
 		List<UpdateFact> result = new ArrayList<>(planned);

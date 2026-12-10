@@ -12,8 +12,11 @@ import com.opsassistant.devdata.DevFixture;
 import com.opsassistant.issue.IssueStatusResolver;
 import com.opsassistant.seed.port.LlmPort;
 import com.opsassistant.seed.port.RagSearchPort;
+import com.opsassistant.snapshot.FixedSnapshotProvider;
 import com.opsassistant.support.EmbeddedPostgresConfig;
 import com.opsassistant.support.TestData;
+import com.opsassistant.common.type.UpdateKind;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +54,10 @@ class TimelineApiTests {
 	LlmPort llm;
 	@Autowired
 	RagSearchPort rag;
+	@Autowired
+	AppUpdateRepository updateRepository;
+	@Autowired
+	FixedSnapshotProvider snapshotProvider;
 
 	@BeforeEach
 	void reset() {
@@ -161,6 +168,15 @@ class TimelineApiTests {
 	void fr01_updatesOrderedPlannedThenLatestThenUnknown() throws Exception {
 		assertThat(ids(timeline(A).get("updates"))).containsExactly(DevFixture.UPD_3_3_0, DevFixture.UPD_3_2_0,
 				DevFixture.UPD_3_1_1, DevFixture.UPD_3_1_0, DevFixture.UPD_3_0_0, DevFixture.UPD_2_99_0);
+	}
+
+	@Test
+	void fr01_multiplePlannedUpdatesLatestFirst() throws Exception {
+		updateRepository.saveAndFlush(new AppUpdate("UPD-livly-3.4.0", DevFixture.LIVLY, UpdateKind.VERSION,
+				"3.4.0 (예정)", LocalDate.parse("2026-12-24"), false, null, true, true));
+		snapshotProvider.invalidateAll();
+		assertThat(ids(timeline(A).get("updates")).subList(0, 3)).containsExactly("UPD-livly-3.4.0",
+				DevFixture.UPD_3_3_0, DevFixture.UPD_3_2_0);
 	}
 
 	@Test
