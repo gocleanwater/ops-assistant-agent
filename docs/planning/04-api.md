@@ -31,10 +31,11 @@
 | 400 | `INVALID_REQUEST` | 필수 값 없음, 형식 오류 |
 | 400 | `LOCKED_FIELD` | 고칠 수 없는 칸을 고치려 함 |
 | 400 | `REJECT_REASON_REQUIRED` | 반려인데 사유가 없음, `OTHER`인데 글이 없음 |
-| 404 | `NOT_FOUND` | 없는 ID, 또는 그 방문자에게 보이지 않는 이슈 |
+| 404 | `NOT_FOUND` | 없는 ID, 또는 그 방문자에게 보이지 않는 이슈·글(그 이슈의 초안, 이동 대상, 해결 확인 포함) |
 | 409 | `COUNTS_CHANGED` | `countsVersion`이 현재 값과 다름 |
 | 409 | `ALREADY_DECIDED` | 이미 승인된 초안·항목을 다시 결정하려 함 |
-| 409 | `NOT_REGISTERED` | 릴리스 노트를 등록하기 전에 준비 카드 항목을 결정하려 함 |
+| 409 | `NOT_REGISTERED` | 릴리스 노트 등록이 기록되기 전에 준비 카드 항목을 결정하거나 모두 승인하려 함 |
+| 409 | `NOT_RESOLVED` | 해결 확인 전이거나 취소된 이슈의 답변 초안을 결정하려 함 |
 | 409 | `INVALID_MOVE` | 다른 앱의 이슈로 옮기려 함, 같은 이슈로 옮기려 함 |
 | 500 | `INTERNAL_ERROR` | 그 밖의 서버 오류 |
 
@@ -65,6 +66,7 @@
 ```
 - `baseUpdate`가 `null`이면 "기준 업데이트 없음"이고 `counts`는 빈 배열이다.
 - `stale: true`면 방문자가 글을 옮겨 `relatedChangeItem`과 `reason`이 "정정 전 기준 · 다시 계산하지 않음"이다. `counts`는 언제나 현재 값이다.
+- `baseDateEstimated: true`면 기준일 옆에 "추정 출시일(첫 리뷰 기준)"을 붙인다. 티켓과 준비 카드의 `baseUpdate`도 같다(FR-02).
 
 **`ChannelCounts`**: `{ "review": 12, "inquiry": 2 }`
 
@@ -75,18 +77,19 @@
 {
   "id": "R-00412", "channel": "REVIEW", "market": "JP", "lang": "ja",
   "postedOn": "2026-11-18", "rating": 1, "appVersion": "3.1.0",
-  "excerpt": "…(앞 200자)…", "excerptTruncated": true,
+  "excerpt": "…(앞 200자)…", "excerptTruncated": true, "excerptKo": null,
   "synthetic": false,
   "result": "ATTACHED", "holdReason": null,
   "typeLabel": "BUG", "symptomKo": "…", "stage": "…", "reason": "…",
-  "issueId": "ISS-001"
+  "issueId": "ISS-001", "moved": false
 }
 ```
-- `result`: `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` / `UNPROCESSED`. `issueId`는 방문자에게 보이는 현재 소속이다.
+- `result`: `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` / `UNPROCESSED`. `result`, `holdReason`, `issueId`는 모두 그 방문자 기준 현재 상태다. 이슈로 옮기면(기존·새 이슈) `ATTACHED`·`holdReason: null`, "그 외로 닫기"면 `NOT_GROUPED`·`issueId: null`. `reason`은 시드 처리 때의 원래 이유이고, 화면은 옮긴 글의 소속 이유 자리에 "운영자가 옮김"을 보여 준다.
 - INQUIRY는 `market`, `rating`, `appVersion`이 `null`이다.
-- `moved: true`가 붙으면 방문자가 옮긴 글이다.
+- `moved`(boolean)는 방문자가 옮긴 글이면 true, 아니면 false.
+- `excerptKo`(2순위): 일본어 글이고 번역이 있으면 발췌의 한국어 기계 번역, 아니면 null. 화면은 원문 아래에 "기계 번역" 표시와 함께 보인다.
 
-**`ClauseRef`**: `{ "id": "bug-report#M-01", "number": "M-01", "title": "기기 정보" }`
+**`ClauseRef`**: `{ "id": "bug-report#M-01", "number": "M-01", "title": "기기 정보", "synthetic": true }`
 
 ## 1부. React ↔ Spring
 
@@ -164,7 +167,7 @@
     { "infoKey": "DEVICE", "label": "기기 정보", "required": 6, "missing": 4, "clause": ClauseRef }
   ],
   "actions": [
-    { "kind": "NEXT_STEP", "text": "재현되면 개발팀 전달", "clause": ClauseRef }
+    { "kind": "NEXT_STEP", "text": "…", "clause": ClauseRef, "owner": "개발팀", "due": null, "done": null }
   ],
   "manualStale": false,
   "drafts": [
@@ -178,12 +181,14 @@
 ```
 - `origin`: `FIXED` / `PENDING_REPLAY` / `VISITOR`. `VISITOR`면 `summary: null`, `impact.relatedChangeItem: null`, `actions: []`, `drafts: []`이고 화면은 "해석 없음(정정으로 만든 이슈)", "초안 없음(방문자가 만든 이슈)"을 보여 준다.
 - `summaryStale`, `manualStale`, `impact.stale`이 `true`면 그 칸에 "정정 전 기준 · 다시 계산하지 않음"을 붙인다.
+- `typeLabel`은 1순위에서 항상 `BUG`.
 - `missingInfo[].required`가 n, `missing`이 m이다.
+- `actions[]`의 `owner`·`due`·`done`이 null이면 화면은 그 칸에 "확인된 정보 없음"을 보여 준다(FR-29).
 - `preparedBy`(2순위): 준비 카드에서 대비한 문제면 `{ "prepCardItemId": "…", "watchItem": "…" }`.
 - `resolution`(2순위): 해결 확인을 했으면 `{ "memo": "…", "resolvedAt": "…" }`.
 
-#### `GET /issues/{issueId}/posts?page=0&size=20&missingInfoKey=DEVICE`
-묶인 글 목록. `size`는 20까지. `missingInfoKey`를 주면 그 정보가 `MISSING`인 글만 준다(SC-3 ③).
+#### `GET /issues/{issueId}/posts?page=0&size=20&missingInfoKey=DEVICE&at=basis`
+묶인 글 목록. `size`는 20까지. `missingInfoKey`를 주면 그 정보의 대상 글 중 `CONFIRMED`가 아닌 글만 준다(SC-3 ③). `at=basis`면 고정 데이터의 초기 소속으로 목록을 만든다(재생·정정 적용 안 함). 준비 카드에서 연 근거 이슈 화면은 이 값으로 부른다.
 ```json
 { "items": [ Post ], "page": 0, "size": 20, "total": 12 }
 ```
@@ -191,6 +196,7 @@
 
 #### `GET /issues/{issueId}/snapshot?at=basis`
 준비 카드의 근거로 인용된 이슈를 **고정 데이터 기준**으로 본다(방문자의 재생·정정을 적용하지 않음). 응답 형식은 `GET /issues/{issueId}`와 같고 `drafts`는 빈 배열이다. `at`은 `basis`만 받는다.
+글 목록은 `GET /issues/{id}/posts?at=basis`로 부른다.
 
 #### `GET /apps/{packageId}/holds?page=0&size=20`
 보류함. 응답은 `Post` 목록이고 `result: "HOLD"`, `holdReason`이 있다.
@@ -208,6 +214,7 @@
 { "target": "NEW_ISSUE", "title": "새 이슈 제목" }
 { "target": "OTHER" }
 ```
+- 옮길 수 있는 글은 그 방문자에게 보이는 이슈에 속한 글이나 보류함의 글뿐이다(기능명세서 4.1). 그 밖의 글(`UNPROCESSED`, `NOT_GROUPED`, 재생하지 않은 재생 대기 글)이나 없는 글이면 404 `NOT_FOUND`이고 상태를 바꾸지 않으며 `Post`를 돌려주지 않는다. 목적지 이슈가 그 방문자에게 보이지 않아도 404.
 - `OTHER`("그 외로 닫기")는 보류 글에만 쓸 수 있다. 아니면 409 `INVALID_MOVE`.
 - `NEW_ISSUE`의 `title`은 1~60자.
 
@@ -242,6 +249,7 @@
   "locked": {
     "affectedVersions": AffectedVersions,
     "beforeAfter": [ Count ],
+    "baseUpdate": { "id", "label", "baseDate", "baseDateEstimated" },
     "baseDateNote": "추정 출시일 기준 비교",
     "representativePosts": [ Post ],
     "relatedChangeItem": { "id": "…", "kind": "EVENT", "title": "…", "synthetic": true },
@@ -284,16 +292,21 @@
 - `countsVersion`은 `GET /drafts/{id}`에서 받은 값. 현재 값과 다르면 409 `COUNTS_CHANGED`.
 - `REJECT`면 `rejectReasonCode`가 필수이고 `OTHER`면 `rejectReasonText`도 필수.
 - 이미 `APPROVED`면 409 `ALREADY_DECIDED`. `REJECTED`인 초안은 다시 결정할 수 있다.
+- `ANSWER` 초안은 이슈가 `RESOLVED`·`ANSWERED`가 아니면 409 `NOT_RESOLVED`.
+- 해결 확인을 한 번도 하지 않은 이슈의 ANSWER 초안은 `GET /drafts/{id}`도 404 `NOT_FOUND`.
 
-응답 200: 갱신된 초안(`GET /drafts/{id}`와 같은 형식)과 `"issueStatus": "TICKET_APPROVED"`.
+응답 200: `{ "draft": <GET /drafts/{id}와 같은 객체>, "issueStatus": "OPEN" }`. `issueStatus`는 결정을 반영한 뒤 그 방문자 기준으로 다시 계산한 이슈 상태다(기능명세서 2.3). 예: 티켓 승인 → `TICKET_APPROVED`, 티켓 반려·확인 질문 결정 → 이전 상태 그대로, 마지막 답변 초안 결정 → `ANSWERED`.
 
 ### 1.5 준비 카드
 
 #### `POST /updates/{updateId}/release-note/register`
-예정 업데이트의 릴리스 노트를 등록한다(FR-06). 본문 없음. 이미 등록했어도 같은 응답을 준다(FR-07).
+재생할 `runId`와 카드 ID를 돌려준다(FR-06). 이 요청만으로는 등록이 기록되지 않는다. `(방문자, 업데이트)` 등록은 이 `runId`의 SSE가 마지막 단계를 보낸 뒤 `run.completed` 직전에 한 번만 기록된다(기능명세서 4.5). 재생 도중 연결이 끊기면 등록되지 않는다. 본문 없음. 이미 등록했어도 같은 응답을 준다(FR-07).
 ```json
 { "prepCardId": "PRC-livly-3.3.0-r1", "runId": "RUN-prc-001", "alreadyRegistered": false }
 ```
+- `alreadyRegistered`: 이미 등록이 기록된 방문자면 true.
+- 등록이 기록되기 전에는 `GET …/prep-card`가 `{ registered: false }`, 항목 결정과 `approve-all`은 409 `NOT_REGISTERED`.
+
 프론트는 `runId`로 과정을 재생한 뒤 카드를 불러온다. 예정 업데이트가 아니면 400 `INVALID_REQUEST`.
 
 #### `GET /updates/{updateId}/prep-card`
@@ -312,7 +325,9 @@
       "observed": {
         "issue": { "id": "ISS-001", "title": "타이틀 복귀 오류" },
         "evidenceLabel": "실제 리뷰 12건",
+        "baseUpdate": { "id", "label", "baseDate", "baseDateEstimated" },
         "counts": [ Count ],
+        "currentCounts": [ Count ],
         "channelCounts": ChannelCounts,
         "currentChannelCounts": ChannelCounts
       },
@@ -330,7 +345,7 @@
 }
 ```
 - `basisType`: `PAST_ISSUE` 지난 이슈 / `MANUAL` 매뉴얼상 점검 / `NONE` 근거 없음: 일반 점검.
-- `observed`: `PAST_ISSUE`가 아니면 `null`(화면은 "지난 이슈 기록 없음"). `counts`와 `channelCounts`는 근거 기준 시각의 값이고, `currentChannelCounts`는 그 방문자의 현재 값이다. 둘이 다르면 "근거 기준 … · 현재 …"를 보여 준다. `evidenceLabel`은 "실제 리뷰 n건" 또는 "가상 글만".
+- `observed`: `PAST_ISSUE`가 아니면 `null`(화면은 "지난 이슈 기록 없음"). `baseUpdate`는 근거 기준 시각의 기준 업데이트다. `counts`·`channelCounts`는 근거 기준 시각의 값이다. `currentCounts`·`currentChannelCounts`는 `baseUpdate`를 고정한 채 방문자의 현재 소속으로 다시 센 값이다. 다르면 "근거 기준 10/28 · 정정 뒤 현재 9/28"을 보여 준다. `evidenceLabel`은 "실제 리뷰 n건" 또는 "가상 글만".
 - `linkedChange`: `PAST_ISSUE`가 아니면 `null`. `MANUAL`이면 `clauses`가 연결한 변경 자리에 들어간다.
 - `approval`: `{ action, edited, decidedAt, recordLabels: ["준비됨", "요청 기록됨"], body, rejectReasonCode, rejectReasonText }`.
 
@@ -338,10 +353,10 @@
 ```json
 { "action": "APPROVE", "editable": { "watchItem": "고친 문장" }, "rejectReasonCode": null, "rejectReasonText": null }
 ```
-규칙은 초안 결정과 같다. `countsVersion`은 쓰지 않는다(근거 건수가 고정 값이므로). 응답 200: 갱신된 항목과 `"cardStatus": "READY"`. 등록 전이면 409 `NOT_REGISTERED`.
+규칙은 초안 결정과 같다. `countsVersion`은 쓰지 않는다(근거 건수가 고정 값이므로). 응답 200: `{ "item": <prep-card items[] 한 개와 같은 객체>, "cardStatus": "IN_PROGRESS" }`. `cardStatus`는 결정 뒤 계산한 카드 상태다. 등록 전이면 409 `NOT_REGISTERED`.
 
 #### `POST /prep-cards/{cardId}/approve-all`
-아직 `PENDING`인 항목을 고치지 않고 모두 승인한다. 본문 없음. 응답 200: `GET /updates/{id}/prep-card`와 같은 형식.
+아직 `PENDING`인 항목을 고치지 않고 모두 승인한다. 본문 없음. 응답 200: `GET /updates/{id}/prep-card`와 같은 형식. 등록 전이면 409 `NOT_REGISTERED`.
 
 ### 1.6 재생
 
@@ -363,8 +378,10 @@
 
 - `step`과 `label`: `TYPE` 유형 판단 / `CANDIDATES` 후보 검색 / `GROUPING` 묶기 판단 / `ISSUE_UPDATE` 이슈 갱신 / `IMPACT` 영향 판단. 준비 카드: `READ_NOTE` 릴리스 노트 읽기 / `FIND_ISSUES` 지난 이슈 찾기 / `PICK_BASIS` 근거 고르기 / `BUILD_CARD` 카드 만들기.
 - `status`: `DONE` / `FAILED` / `SKIPPED`. `FAILED`인 단계의 `summary`는 "이 단계를 처리하지 못했습니다. 글은 보류함으로 보냈습니다."
+- 저장된 단계가 `FAILED`여도 재생은 이어지고 `run.completed`(`post.result: "HOLD"`)로 끝난다. `run.failed`는 서버가 재생을 끝까지 보내지 못했을 때만 보낸다.
 - 방문자 상태에 반영하는 시점은 `run.completed`를 보내기 직전이다. `applied: false`면 이미 반영된 재생이라 건수가 바뀌지 않았다는 뜻이다. 준비 카드 재생의 `run.completed`는 `{ "runId", "applied", "prepCardId" }`.
 - 서버는 `run.completed` 또는 `run.failed`를 보낸 뒤 연결을 닫는다. 프론트는 자동으로 다시 연결하지 않는다.
+- 종료 이벤트 없이 연결이 끊기면(EventSource `error`) 프론트는 `close()`로 스트림을 닫고 "재생이 끊겼습니다. 다시 눌러 주세요."를 보여 준 뒤 타임라인을 다시 불러온다.
 
 ### 1.7 해결 확인과 답변 (2순위)
 
@@ -372,13 +389,13 @@
 `{ "memo": "3.2.0에서 수정" }` (`memo`는 없어도 됨, 200자까지). 응답 200: `{ "issueStatus": "RESOLVED", "resolution": { "memo": "…", "resolvedAt": "…" }, "answerDraftCount": 11 }`.
 
 #### `DELETE /issues/{issueId}/resolution`
-해결 확인을 취소한다. 응답 200: `{ "issueStatus": "TICKET_APPROVED" }`.
+해결 확인을 취소한다. 응답 200: `{ "issueStatus": "OPEN" }` 또는 `"TICKET_APPROVED"`. 취소 뒤 다시 계산한 직전 상태다. 아직 승인하지 않은 답변 초안은 `CANCELLED`가 되고, 이미 `APPROVED`인 초안과 기록은 남는다(기능명세서 3.7).
 
 #### `GET /issues/{issueId}/answer-drafts?page=0&size=20`
-해결 확인 전이면 빈 목록. 항목은 `GET /drafts/{id}`와 같은 형식(`kind: "ANSWER"`).
+해결 확인을 한 번도 하지 않았으면 빈 목록. 취소 뒤에는 초안이 `CANCELLED` 또는 `APPROVED`로 보인다. 항목은 `GET /drafts/{id}`와 같은 형식(`kind: "ANSWER"`).
 
 #### `POST /issues/{issueId}/answer-drafts/approve-all`
-`PENDING`인 답변 초안을 고치지 않고 모두 승인한다. 응답 200: `{ "approved": 9, "issueStatus": "ANSWERED" }`. 하나씩 승인할 때는 `POST /drafts/{draftId}/decision`을 쓴다.
+`PENDING`인 답변 초안을 고치지 않고 모두 승인한다. 요청: `{ "countsVersion": "…" }`(답변 초안 목록 항목에서 받은 값, 이슈 하나에 하나). 현재 값과 다르면 한 건도 승인하지 않고 409 `COUNTS_CHANGED`. 프론트는 목록을 다시 불러온다. 이슈가 `RESOLVED`·`ANSWERED`가 아니면 409 `NOT_RESOLVED`. 응답 200: `{ "approved": 9, "issueStatus": "ANSWERED" }`. 하나씩 승인할 때는 `POST /drafts/{draftId}/decision`을 쓴다.
 
 ### 1.8 요구사항 대응
 | 요구사항 | 엔드포인트 |
@@ -409,8 +426,8 @@ RAG 서버는 색인을 스스로 만든다. 입력 파일은 기능명세서 6.
 | 글 | `data/private/reviews.csv`(실제 리뷰), `data/seed/inquiries.jsonl`(가상 문의) | 글 한 건 | Spring과 같은 글 ID(`R-00001`, `Q-001`) |
 | 매뉴얼 | `data/seed/manual/*.md` | 조항 하나(`## M-01 …` 머리말부터 다음 머리말 전까지) | `파일#조항`(예: `bug-report#M-01`) |
 
-- 리뷰의 글 ID는 Spring이 적재할 때 정한다. 두 서버가 같은 ID를 쓰도록 Spring이 `data/private/post-ids.csv`(`post_id, source_ref, package_id, lang`)를 내보내고 RAG가 이 파일로 ID를 붙인다. 이 파일은 저장소에 올리지 않는다.
-- 재생 대기 글(`seed_role = PENDING`)은 글 색인에 **넣지 않는다.** 자기 자신이 후보로 나오지 않게 하기 위해서다.
+- Spring은 적재 뒤 색인 대상 글 목록 `data/private/post-ids.csv`(`post_id, channel, source_ref, package_id, lang`)를 내보낸다. 데모 기간의 REVIEW 전부와 INQUIRY에서 재생 대기 글(`seed_role = PENDING`)을 뺀 목록이다. RAG는 이 목록에 있는 글만 색인한다. 본문은 REVIEW면 `source_ref`로 `reviews.csv`에서, INQUIRY면 `post_id`로 `inquiries.jsonl`에서 찾는다. 목록에 없는 원본 행은 색인하지 않는다. 이 파일은 저장소에 올리지 않는다.
+- 재생 대기 글(`seed_role = PENDING`)은 글 색인에 **넣지 않는다.** 자기 자신이 후보로 나오지 않게 하기 위해서다(`post-ids.csv`에 없으므로 자동으로 빠진다).
 - 색인에는 글의 패키지 ID를 함께 둔다. 검색을 앱으로 거를 때 쓴다.
 - 임베딩 모델은 한국어 글로 일본어 글을, 일본어 글로 한국어 글을 찾을 수 있는 다국어 모델이어야 한다. 모델 선택은 RAG 담당이 한다.
 
@@ -433,7 +450,7 @@ RAG 서버는 색인을 스스로 만든다. 입력 파일은 기능명세서 6.
 ```json
 { "results": [ { "post_id": "R-00412", "score": 0.83 } ] }
 ```
-- `score`는 0~1, 큰 순서. 결과가 없으면 빈 배열(오류 아님).
+- `score`는 0~1, 큰 순서. 점수 하한 없이 `package_id`에 맞는 글 중 상위 `top_k`건을 준다(제외 글 뺀 뒤). 맞는 글이 `top_k`보다 적으면 있는 만큼, 하나도 없으면 빈 배열(오류 아님).
 - 본문은 돌려주지 않는다.
 
 ### 2.3 `POST /rag/v1/search/manual`
@@ -449,9 +466,9 @@ RAG 서버는 색인을 스스로 만든다. 입력 파일은 기능명세서 6.
 
 ### 2.4 `GET /rag/v1/health`
 ```json
-{ "status": "ok", "post_count": 3231, "clause_count": 14, "embedding_model": "…", "index_built_at": "2026-12-10T02:00:00Z" }
+{ "status": "ok", "post_count": …, "clause_count": 14, "embedding_model": "…", "index_built_at": "2026-12-10T02:00:00Z" }
 ```
-Spring은 시드 처리를 시작하기 전에 이 값을 불러, `post_count`가 Spring의 색인 대상 글 수(재생 대기 글 제외)와 같고 `clause_count`가 `manual_clause` 수와 같은지 확인한다. 다르면 시드 처리를 시작하지 않는다.
+Spring은 시드 처리를 시작하기 전에 이 값을 부른다. Spring은 이 값을 `post-ids.csv`의 행 수와 비교한다. `post_count`가 그 행 수와 같고 `clause_count`가 `manual_clause` 수와 같은지 확인한다. 다르면 시드 처리를 시작하지 않는다.
 
 ### 2.5 오류
 | HTTP | 본문 | 언제 |
@@ -460,7 +477,7 @@ Spring은 시드 처리를 시작하기 전에 이 값을 불러, `post_count`�
 | 401 | `{ "detail": "unauthorized" }` | 토큰 틀림 |
 | 503 | `{ "detail": "index not ready" }` | 색인이 아직 없음 |
 
-Spring은 재시도 뒤에도 실패하면 그 글을 `HOLD(PROCESS_FAILED)`로 둔다.
+Spring은 재시도 뒤에도 실패하면, 글 처리(기능명세서 3.1) 중이면 그 글을 `HOLD(PROCESS_FAILED)`로 둔다. 이슈별 매뉴얼 검색(3.3)이나 준비 카드 검색(3.6) 중이면 시드 처리를 멈추고 로그를 남긴다. 실패를 빈 검색 결과나 "근거 없음"으로 저장하지 않는다.
 
 ### 2.6 RAG 점검 테스트 (FR-15 ③, FR-27 ④)
 임베딩 키가 있을 때만 도는 태그 테스트로 `rag/`에 둔다. 시드 처리 전에 한 번 돌리고 결과를 PR에 적는다.
@@ -469,15 +486,15 @@ Spring은 재시도 뒤에도 실패하면 그 글을 `HOLD(PROCESS_FAILED)`로 
 |---|---|---|
 | 한→일 | 한국어 가상 문의 "GLL 들어가면 튕겨요" | 상위 8건 안에 "타이틀 복귀 오류"의 일본어 리뷰가 1건 이상 |
 | 일→한 | "타이틀 복귀 오류"의 일본어 리뷰 1건 | 상위 8건 안에 같은 이슈의 한국어 가상 문의가 1건 이상 |
-| 매뉴얼 | "버그 제보에 필요한 정보" | 상위 6건 안에 `REQUIRED_INFO` 조항이 1건 이상 |
+| 매뉴얼 | "버그 제보에 필요한 정보" | 상위 6건 안에 기대 조항 ID가 모두 들어 있다. 기대 조항 ID는 매뉴얼(`data/seed/manual/bug-report.md`)의 `[REQUIRED_INFO]` 조항 ID(예: `bug-report#M-01`)이고, 테스트 코드에 목록으로 고정한다 |
 
-기대 글 ID는 시드 확정표(`seed-plan.csv`)에서 "타이틀 복귀 오류"로 적은 글이다.
+기대 글 ID는 시드 확정표(`docs/planning/seed-plan.csv`)에서 "타이틀 복귀 오류"로 적은 글이다. 기대 조항 ID에 없는 다른 조항만 나오면 실패다. 조항 번호가 바뀌면 목록도 함께 고친다.
 
 ## 3. 스스로 정한 것
 
 - 방문자 구분은 `X-Visitor-Id` 헤더로 한다. 쿠키를 쓰지 않는 것은 프론트와 백엔드의 도메인이 다를 때 설정이 줄기 때문이다.
 - 과정 전달은 SSE다. 재생은 `POST …/play`로 `runId`를 받고 `GET /runs/{id}/events`로 듣는 두 단계다.
 - 집계가 바뀐 승인 요청은 409로 거부하고 프론트가 다시 불러온다.
-- 준비 카드의 근거 이슈는 `GET /issues/{id}/snapshot?at=basis`로 고정 데이터 기준 값을 따로 본다.
-- Spring과 RAG가 같은 글 ID를 쓰도록 Spring이 ID 대응 파일을 내보낸다.
+- 준비 카드의 근거 이슈는 `GET /issues/{id}/snapshot?at=basis`와 `GET /issues/{id}/posts?at=basis`로 고정 데이터 기준 값을 따로 본다.
+- Spring과 RAG가 같은 글 ID를 쓰도록 Spring이 색인 대상 글 목록(`post-ids.csv`)을 내보내고, RAG는 이 목록에 있는 글만 색인한다.
 - Spring ↔ RAG 사이에 내부 토큰을 둔다. RAG 서버가 공개 URL로 배포되기 때문이다.
