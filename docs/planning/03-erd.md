@@ -3,7 +3,7 @@
 - 작성일: 2026-12-10
 - 기준: [요구사항 명세서](01-requirements.md), [기능명세서](02-functional-spec.md). 상태 값과 이름은 기능명세서 2장과 같다.
 - 이 데이터는 모두 Spring(backend)이 가진다. RAG 서버는 검색용 색인만 따로 가지며 이 표들을 읽거나 쓰지 않는다(NFR-17).
-- 저장소: PostgreSQL 하나. 표 이름과 열 이름은 `snake_case`, API 필드는 같은 이름의 `camelCase`다.
+- 저장소: PostgreSQL 하나. 표 이름과 열 이름은 `snake_case`, 열과 이름이 같은 API 필드는 `camelCase`로 바꾼 것이다. 이름이나 모양이 다른 필드(예: `narrative` → `editable`, `body` → `excerpt`, `*_snapshot` → `approval`의 필드)는 [API 명세서](04-api.md)가 기준이다.
 
 ## 1. 원칙
 
@@ -30,7 +30,7 @@ erDiagram
     post ||--o{ post_info_check : "필수 정보 확인"
     manual_clause ||--o{ post_info_check : ""
 
-    issue ||--o| issue_impact : "영향 해석"
+    issue ||--o| issue_impact : "영향 해석과 매뉴얼 검색 결과"
     change_item ||--o{ issue_impact : "관련 가능성"
     issue ||--o{ issue_action : "다음 할 일"
     manual_clause ||--o{ issue_action : "근거 조항"
@@ -136,6 +136,7 @@ erDiagram
 | `seed_order` | int null | 초기 글의 처리 순서 |
 | `answerable` | boolean | 답변할 수 있나. REVIEW는 `true`, INQUIRY는 시드 값 |
 | `synthetic` | boolean | REVIEW `false`, INQUIRY `true` |
+| `excerpt_ko` | text null | 2순위. `lang = ja`인 글의 공개 발췌(앞 200자)의 한국어 기계 번역(FR-42). 시드 처리에서 만든다 |
 
 - 검사: `channel = 'REVIEW'`이면 `market`이 있고 `synthetic = false`. `channel = 'INQUIRY'`이면 `market`이 null이고 `synthetic = true`.
 - 색인: (`package_id`, `channel`, `market`, `posted_on`) — 분모를 셀 때 쓴다.
@@ -153,9 +154,9 @@ erDiagram
 | `issue_id` | text FK → issue null | 붙은(붙을) 이슈. 재생 대기 글은 재생했을 때 붙을 이슈 |
 | `reason` | text null | 묶기 이유 한두 문장 |
 | `issue_summary_after` | text null | 재생 대기 글만: 재생 뒤의 이슈 요약 |
-| `run_id` | text FK → run | 단계별 과정 |
 
 - `post_judgment`가 없는 REVIEW는 `UNPROCESSED`다.
+- 검사(시드 처리 ⑤ 끝, 기능명세서 3.5): `seed_role = PENDING`이고 `result = ATTACHED`인 글은 `issue_id`마다 한 건까지다.
 
 **`issue`**
 | 열 | 형 | 설명 |
@@ -168,7 +169,8 @@ erDiagram
 | `visitor_id` | text FK → visitor null | `VISITOR`일 때만 |
 | `created_at` | timestamptz | 준비 카드 근거의 자격(FR-08)에 쓴다 |
 
-- `PENDING_REPLAY` 이슈는 그 글을 재생한 방문자에게만, `VISITOR` 이슈는 만든 방문자에게만 보인다.
+- 검사: `origin = VISITOR`이면 `visitor_id`가 있고, 그 밖이면 null이다.
+- `PENDING_REPLAY` 이슈는 그 글을 재생한 방문자에게만, `VISITOR` 이슈는 만든 방문자에게만 보인다. 이슈를 가리키는 모든 방문자 요청(이슈와 초안의 조회·결정, 이동의 대상 이슈, 해결 확인)은 이 가시성으로 먼저 검사하고, 보이지 않으면 404다.
 
 **`issue_membership`** — 고정 데이터의 초기 소속. 초기 글 중 이슈에 묶인 글마다 한 행
 | 열 | 형 | 설명 |
@@ -176,13 +178,16 @@ erDiagram
 | `post_id` | text PK, FK → post | 한 글은 한 이슈에만(FR-17) |
 | `issue_id` | text FK → issue | |
 
-**`issue_impact`** — 영향 해석 (기능명세서 3.2)
+- 검사(시드 처리 ③ 끝): 행마다 `post_judgment.result`가 `ATTACHED` 또는 `NEW_ISSUE`이고 `issue_id`가 같다. `HOLD`, `NOT_GROUPED`, `PENDING` 글에는 행이 없다(FR-17).
+
+**`issue_impact`** — 영향 해석과 매뉴얼 검색 결과 (기능명세서 3.2, 3.3)
 | 열 | 형 | 설명 |
 |---|---|---|
 | `issue_id` | text PK, FK → issue | |
 | `related_change_item_id` | text FK → change_item null | 관련 가능성 항목 |
-| `reason` | text | |
-| `evidence_insufficient` | boolean | |
+| `reason` | text null | 해석을 돌리지 않는 이슈는 null |
+| `evidence_insufficient` | boolean null | 해석을 돌리지 않는 이슈는 null |
+| `clause_ids` | text[] | 기능명세서 3.3 1단계에서 받아 Spring이 걸러 낸 조항 ID(검색 순서). 티켓의 근거 조항과 다음 할 일 입력은 이 값에서 만든다 |
 
 **`manual_clause`** — 매뉴얼 조항. Spring이 `data/seed/manual/*.md`에서 읽어 넣는다 (PR #17에서 넘긴 지적)
 | 열 | 형 | 설명 |
@@ -204,6 +209,8 @@ erDiagram
 | `status` | text | `CONFIRMED` / `MISSING`. "대상 아님"은 행을 만들지 않고 `target_channels`로 가린다 |
 
 - 글에 붙어 있으므로 글을 옮겨도 따라간다. n·m은 방문자에게 보이는 소속으로 다시 센다.
+- 대상 글인데 행이 없으면 미확인으로 센다.
+- 재생 대기 글의 행도 시드 처리 ⑤에서 만든다.
 
 **`issue_action`** — 다음 할 일과 추가 확인 질문 (FR-29)
 | 열 | 형 | 설명 |
@@ -214,6 +221,9 @@ erDiagram
 | `text` | text | |
 | `clause_id` | text FK → manual_clause | 근거 조항(필수) |
 | `seq` | int | 표시 순서 |
+| `owner` | text null | 담당 부서. 근거에 없으면 null |
+| `due` | text null | 기한. 근거에 없으면 null |
+| `done` | boolean null | 완료 여부. 근거에 없으면 null |
 
 ### 3.3 초안
 
@@ -224,10 +234,11 @@ erDiagram
 | `kind` | text | `TICKET` / `QUESTION` / `ANSWER` / `KNOWN_ISSUE` |
 | `issue_id` | text FK → issue | |
 | `post_id` | text FK → post null | `ANSWER`만: 답변 대상 글 |
-| `lang` | text null | `ANSWER`, `KNOWN_ISSUE`의 본문 언어 |
+| `lang` | text null | `ANSWER`만: 본문 언어. 그 밖은 null |
 | `narrative` | jsonb | 고칠 수 있는 서술 칸. 종류별 키는 아래 |
 
-- 유일: (`issue_id`, `kind`, `post_id`).
+- 유일: (`issue_id`, `kind`, `post_id`)를 `NULLS NOT DISTINCT`로 둔다(PostgreSQL 15 이상). 쓸 수 없으면 `post_id IS NULL`인 행에 (`issue_id`, `kind`) 부분 유일 색인을 둔다.
+- 검사: `kind = ANSWER`이면 `post_id`가 있고, 그 밖은 `post_id`가 null이다.
 - `narrative`의 키:
   - `TICKET`: `title`, `symptom`, `reproHints`, `severity`, `severityReason`
   - `QUESTION`: `body`
@@ -243,7 +254,6 @@ erDiagram
 | `id` | text PK | |
 | `release_note_id` | text FK → release_note, 유일 | |
 | `basis_at` | timestamptz | 근거 기준 시각 |
-| `run_id` | text FK → run | 생성 과정 |
 
 **`prep_card_item`**
 | 열 | 형 | 설명 |
@@ -255,8 +265,8 @@ erDiagram
 | `basis_type` | text | `PAST_ISSUE` / `MANUAL` / `NONE` |
 | `basis_issue_id` | text FK → issue null | `PAST_ISSUE`일 때 |
 | `basis_clause_ids` | text[] | 근거 조항 |
-| `basis_reason` | text null | 선택 이유 |
-| `basis_counts` | jsonb null | `PAST_ISSUE`일 때: 근거 기준 시각의 마켓별 전후 건수·판정, 채널별 건수 (복사본) |
+| `basis_reason` | text null | 채택된 근거의 이유(`PAST_ISSUE`면 이슈 이유, `MANUAL`이면 조항 이유) |
+| `basis_counts` | jsonb null | `PAST_ISSUE`일 때: 근거 기준 시각의 기준 업데이트 ID와 마켓별 전후 건수·판정, 채널별 건수(복사본) |
 | `narrative` | jsonb | 고칠 수 있는 칸: `expectedInquiries`(목록), `preCheckRequest`, `answerTemplateKo`, `answerTemplateJa`, `answerTemplateJaKo`, `watchItem` |
 
 - 유일: (`card_id`, `change_item_id`).
@@ -273,6 +283,8 @@ erDiagram
 | `model` | text | 실행에 쓴 모델 이름 |
 | `executed_at` | timestamptz | 실제 실행 시각 |
 | `input_tokens`, `output_tokens` | int | 비용 집계용(NFR-08) |
+
+- 검사: `kind = POST`이면 `post_id`만, `kind = PREP_CARD`이면 `prep_card_id`만 있다. `post_id`와 `prep_card_id`는 각각 유일하다. 카드와 글의 실행은 `run`에서 찾는다.
 
 **`run_step`**
 | 열 | 형 | 설명 |
@@ -314,7 +326,7 @@ erDiagram
 | `to_state` | text | `ISSUE` / `OTHER`("그 외로 닫기") |
 | `moved_at` | timestamptz | |
 
-- 같은 글은 `moved_at`이 가장 늦은 행이 현재 소속이다. 기록은 지우지 않는다.
+- 같은 글은 (`moved_at`, `id`)가 가장 큰 행이 현재 소속이다. 기록은 지우지 않는다.
 
 **`visitor_release_note`** — 릴리스 노트 등록 (FR-06, FR-07)
 | 열 | 형 | 설명 |
@@ -336,17 +348,18 @@ erDiagram
 | `edited` | boolean | 서술 칸을 고쳤나("수정 후 승인") |
 | `body_snapshot` | jsonb | 그 시점의 초안 전체(고친 서술 칸 + Spring이 채운 칸) |
 | `basis_snapshot` | jsonb | 근거 ID 목록: 이슈, 조항, 변경 항목, 대표 글 |
-| `counts_snapshot` | jsonb | 마켓별 전후 분자·분모·기간·판정, 채널별 건수, 글 수 |
-| `counts_version` | text | 승인 요청에 온 집계 식별값 |
+| `counts_snapshot` | jsonb null | 마켓별 전후 분자·분모·기간·판정, 채널별 건수, 글 수, 빠진 정보 키별 n·m. `PREP_ITEM`이면 그 항목의 `basis_counts` 복사본이고, `basis_type`이 `PAST_ISSUE`가 아니면 null |
+| `counts_version` | text null | 승인 요청에 온 집계 식별값. `target_type = DRAFT`면 필수, `PREP_ITEM`이면 null(근거 건수가 고정 값이라 검사하지 않음, API 1.5) |
 | `reject_reason_code` | text null | `WRONG_ISSUE` / `INSUFFICIENT_EVIDENCE` / `WRONG_CONTENT` / `NOT_NEEDED` / `OTHER` |
 | `reject_reason_text` | text null | `OTHER`면 필수 |
 | `decided_at` | timestamptz | |
 | `superseded` | boolean | 같은 대상에 더 새로운 기록이 있나 |
 
 - 검사: `draft_id`와 `prep_card_item_id` 중 정확히 하나만 있다.
+- 검사: `target_type = 'DRAFT'`이면 `counts_version`과 `counts_snapshot`이 있다.
 - 유일(부분): (`visitor_id`, `draft_id`)와 (`visitor_id`, `prep_card_item_id`)는 `superseded = false`인 행이 하나뿐이다.
 - 이 표의 행은 고치지 않는다. 바뀌는 것은 `superseded`뿐이다.
-- 초안과 항목의 현재 상태는 `superseded = false`인 행으로 정한다. 없으면 `PENDING`.
+- 초안과 항목의 현재 상태는 `superseded = false`인 행으로 정한다. 없으면 `PENDING`. `ANSWER` 초안은 `visitor_resolution` 아래 규칙을 따른다.
 
 **`visitor_resolution`** — 해결 확인 (2순위, FR-38~39)
 | 열 | 형 | 설명 |
@@ -357,7 +370,7 @@ erDiagram
 | `resolved_at` | timestamptz | |
 | `cancelled_at` | timestamptz null | 취소했으면 그 시각. 다시 확인하면 null로 되돌리고 `resolved_at`을 고친다 |
 
-- 답변 초안의 `CANCELLED` 상태는 저장하지 않는다. 해결 확인이 취소된 상태이고 승인 기록이 없으면 `CANCELLED`로 보인다.
+- `ANSWER` 초안의 상태는 아래 순서로 계산한다. ① `action = APPROVE` 기록이 있으면 `APPROVED`(취소·재확인과 관계없이 유지). ② 해결 확인이 취소됐으면(`cancelled_at`이 있으면) `CANCELLED`. ③ `superseded = false`인 `REJECT` 기록 중 `decided_at`이 현재 `resolved_at` 이후인 것이 있으면 `REJECTED`. ④ 그 밖은 `PENDING`. 이전 회차의 반려 기록은 지우지 않는다.
 
 방문자가 만든 이슈는 `issue` 표에 `origin = 'VISITOR'`, `visitor_id`로 들어간다. 되돌리기(기능명세서 4.6)는 `visitor_id`가 그 방문자인 행을 여섯 표(`visitor_replay`, `visitor_post_move`, `visitor_release_note`, `approval_record`, `visitor_resolution`, `issue`)에서 지운다.
 
@@ -366,16 +379,18 @@ erDiagram
 | 값 | 계산에 쓰는 표 |
 |---|---|
 | 방문자에게 보이는 소속 | `issue_membership` + `visitor_replay`(→ `post_judgment.issue_id`) + `visitor_post_move` |
+| 방문자에게 보이는 글 상태(`result`, `issueId`, `holdReason`) | ① `INITIAL`·`NONE` 글은 `post_judgment` 값(없으면 `UNPROCESSED`). `PENDING` 글은 그 방문자의 `visitor_replay`가 없으면 보이지 않고(보류함·건수에서도 빠짐), 있으면 `post_judgment` 값. ② 그 위에 그 방문자의 마지막 `visitor_post_move`를 적용한다. `to_state = ISSUE`면 `ATTACHED`·`to_issue_id`·`holdReason` null, `OTHER`면 `NOT_GROUPED`·`issueId` null·`holdReason` null. 보류 건수, 보류함 목록, `OTHER` 이동 가능 여부는 이 값을 쓴다. 분모는 이 값과 관계없이 C-5대로 센다 |
 | 분모 | `post`(REVIEW, 앱·마켓·기간) |
 | 분자, 판정, 기간 겹침, 기준 업데이트 | 위 소속 + `post` + `app_update` + `app_market` |
 | 영향 버전, 버전 미상 | 위 소속 + `post.app_version` |
-| 빠진 정보 n·m | 위 소속 + `post_info_check` + `manual_clause.target_channels` |
+| 빠진 정보 n·m | 위 소속 + `post_info_check` + `manual_clause.target_channels`. n은 `target_channels`로 센 대상 글 수 |
 | 업데이트 상태 | `app_update.base_date` + 설정의 데모 기준일 |
-| 이슈 상태 | `approval_record`(TICKET) + `visitor_resolution` + `approval_record`(ANSWER) |
+| 이슈 상태 | `approval_record`(TICKET) + `visitor_resolution` + `approval_record`(ANSWER). `ANSWERED` 판단에는 4장 `visitor_resolution` 아래 규칙으로 계산한 현재 회차의 상태만 쓴다 |
 | 초안·항목 상태 | `approval_record` |
 | 준비 카드 상태 | 항목 상태들 |
 | 준비 카드가 보이는가 | `visitor_release_note` |
-| `countsVersion` | 분자·분모·판정·채널별 건수·영향 버전의 해시 |
+| `countsVersion` | 기준 업데이트 ID·기간·분자·분모·판정·채널별 건수·영향 버전·빠진 정보 키별 n·m의 해시 |
+| 이슈 `typeLabel` | 상수 `BUG`(1순위) |
 
 ## 6. 요구사항 대응
 
@@ -385,9 +400,10 @@ erDiagram
 | FR-06~11 | `release_note`, `prep_card`, `prep_card_item`, `visitor_release_note`, `approval_record` |
 | FR-14~21 | `post`, `post_judgment`, `issue`, `issue_membership`, `visitor_replay`, `visitor_post_move`, `run`, `run_step` |
 | FR-22~26 | `post`, `app_market`, `app_update`, `issue_impact` (건수는 저장하지 않음) |
-| FR-27~29 | `manual_clause`, `post_info_check`, `issue_action` |
+| FR-27~29 | `manual_clause`, `post_info_check`, `issue_impact.clause_ids`, `issue_action` |
 | FR-30, FR-32~37 | `draft`, `approval_record`, `visitor` |
 | FR-38~41 | `visitor_resolution`, `draft`(ANSWER), `approval_record` |
+| FR-42 | `post.excerpt_ko` |
 | NFR-02, NFR-03, NFR-04 | `synthetic` 열, 계정 표 없음, `post.body`·`post.source_ref` |
 | NFR-11 | `run`, `run_step`, `post_judgment.issue_summary_after` |
 
