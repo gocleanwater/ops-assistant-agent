@@ -1,4 +1,4 @@
-// 1단계 자리 표시. 다음 단계가 routes.tsx에서 라우트의 element만 이 컴포넌트들 대신 실제 화면으로 바꾼다.
+// 이슈를 고르기 전 앱 첫 화면의 자리 표시(가운데·오른쪽 단 안내).
 
 import type { ReactNode } from 'react'
 import { CenterPane, RightPane } from './panes'
@@ -41,50 +41,6 @@ export function NoSelectionPlaceholder() {
       centerText="이슈를 고르면 여기에 상세가 보입니다"
       rightLabel="초안과 승인"
       rightText="이슈를 고르면 여기에 초안과 승인이 보입니다"
-    />
-  )
-}
-
-export function HoldsPlaceholder() {
-  return (
-    <Placeholder
-      centerLabel="보류함"
-      centerText="보류함이 여기에 보입니다"
-      rightLabel="초안과 승인"
-      rightText="이슈를 고르면 여기에 초안과 승인이 보입니다"
-    />
-  )
-}
-
-export function UngroupedPlaceholder() {
-  return (
-    <Placeholder
-      centerLabel="긴급 높음(묶이지 않음)"
-      centerText="묶이지 않은 글 목록이 여기에 보입니다"
-      rightLabel="초안과 승인"
-      rightText="이슈를 고르면 여기에 초안과 승인이 보입니다"
-    />
-  )
-}
-
-export function PrepCardPlaceholder() {
-  return (
-    <Placeholder
-      centerLabel="준비 카드"
-      centerText="준비 카드가 여기에 보입니다"
-      rightLabel="사전 확인 요청과 답변 템플릿"
-      rightText="준비 카드 항목을 고르면 여기에 보입니다"
-    />
-  )
-}
-
-export function BasisIssuePlaceholder() {
-  return (
-    <Placeholder
-      centerLabel="근거 이슈"
-      centerText="근거 기준 시각의 이슈 내용이 여기에 보입니다"
-      rightLabel="사전 확인 요청과 답변 템플릿"
-      rightText="준비 카드 항목을 고르면 여기에 보입니다"
     />
   )
 }
