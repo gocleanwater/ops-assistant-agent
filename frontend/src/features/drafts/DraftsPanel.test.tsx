@@ -149,6 +149,30 @@ describe('승인', () => {
     expect(requestOf(decideSpy, 0).editable).toEqual({})
   })
 
+  it('서버가 null로 준 칸에 쳤다 모두 지우면 승인으로 돌아오고 요청에 그 키가 없다', async () => {
+    const user = userEvent.setup()
+    const { decideSpy, getDraftSpy, mock } = setup()
+    getDraftSpy.mockRestore()
+    const real = mock.getDraft.bind(mock)
+    vi.spyOn(mock, 'getDraft').mockImplementation(async (id: string) => {
+      const draft = await real(id)
+      if (draft.kind !== 'TICKET') return draft
+      return { ...draft, editable: { ...draft.editable, reproHints: null } } as unknown as typeof draft
+    })
+    const card = await findCard(TICKET)
+    const hints = within(card).getByLabelText('재현 단서')
+    expect(hints).toHaveValue('')
+
+    await user.type(hints, '단서')
+    expect(within(card).getByRole('button', { name: '수정 후 승인' })).toBeInTheDocument()
+    await user.clear(hints)
+    expect(within(card).queryByRole('button', { name: '수정 후 승인' })).toBeNull()
+
+    await user.click(within(card).getByRole('button', { name: '승인' }))
+    await within(card).findByRole('group', { name: '티켓 생성됨' })
+    expect(Object.keys(requestOf(decideSpy, 0).editable ?? {})).not.toContain('reproHints')
+  })
+
   it('확인 질문 초안을 승인하면 기록됨 (SC-4 ③)', async () => {
     const user = userEvent.setup()
     setup()

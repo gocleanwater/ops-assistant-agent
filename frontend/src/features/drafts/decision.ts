@@ -16,6 +16,8 @@ export function changedFields(
 ): Record<string, string> {
   const changed: Record<string, string> = {}
   for (const [key, value] of Object.entries(edits)) {
+    // 서버 값이 null인 칸에 쳤다 지운(공백뿐인) 경우는 고치지 않은 것으로 본다
+    if (original[key] === null && value.trim() === '') continue
     if (original[key] !== value) changed[key] = value
   }
   return changed
