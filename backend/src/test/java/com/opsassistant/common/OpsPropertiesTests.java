@@ -43,6 +43,8 @@ class OpsPropertiesTests {
 		assertThat(ops.retryCount()).isEqualTo(1);
 		assertThat(ops.maxOutputTokens()).isEqualTo(1024);
 		assertThat((BigDecimal) ops.budgetLimitUsd()).isNull();
+		assertThat(ops.priceInputPerMtokUsd()).isEqualByComparingTo("4");
+		assertThat(ops.priceOutputPerMtokUsd()).isEqualByComparingTo("20");
 		assertThat(ops.seedProcessLimit()).isNull();
 		assertThat(ops.replayGapMaxMs()).isEqualTo(2000);
 		assertThat(ops.reviewExcerptChars()).isEqualTo(200);

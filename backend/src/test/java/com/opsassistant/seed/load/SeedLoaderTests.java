@@ -78,7 +78,8 @@ class SeedLoaderTests {
 				o.increaseMinCount(), o.increaseMinRatePoint(), cap, o.demoPeriodFrom(), o.demoPeriodTo(),
 				o.processedFrom(), o.processedTo(), o.similarPostTopK(), o.manualTopK(), o.candidateIssueMax(),
 				o.prepCandidateMax(), o.claudeTimeoutSec(), o.ragTimeoutSec(), o.retryCount(), o.maxOutputTokens(),
-				o.budgetLimitUsd(), o.seedProcessLimit(), o.replayGapMaxMs(), o.reviewExcerptChars(), o.postPageSize(),
+				o.budgetLimitUsd(), o.priceInputPerMtokUsd(), o.priceOutputPerMtokUsd(),
+				o.seedProcessLimit(), o.replayGapMaxMs(), o.reviewExcerptChars(), o.postPageSize(),
 				o.pendingPreviewChars(), o.visitorRetentionDays(), o.banner(), o.corsAllowedOrigins(), o.ragBaseUrl(),
 				fx.seedDir.toString(), fx.privateDir.toString(), fx.planFile.toString());
 		return new SeedLoader(p, apps, markets, posts, updates, changeItems, releaseNotes, clauses, tx, snapshots);

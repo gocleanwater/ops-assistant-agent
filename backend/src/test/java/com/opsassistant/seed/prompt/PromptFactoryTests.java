@@ -48,7 +48,7 @@ class PromptFactoryTests {
 	static OpsProperties props(Integer maxOutputTokens) {
 		return new OpsProperties(OpsProperties.AdapterMode.FORBIDDEN, "claude-opus-5-5", LocalDate.of(2026, 12, 4), 14,
 				10, 3, 10, 500, LocalDate.of(2025, 12, 4), LocalDate.of(2026, 12, 3), LocalDate.of(2026, 11, 3),
-				LocalDate.of(2026, 11, 30), 8, 6, 30, 5, 60, 10, 1, maxOutputTokens, null, null, 2000, 200, 20, 40, 30,
+				LocalDate.of(2026, 11, 30), 8, 6, 30, 5, 60, 10, 1, maxOutputTokens, null, null, null, null, 2000, 200, 20, 40, 30,
 				"배너", List.of("http://localhost:5173"), "http://localhost:8000", "../data/seed", "../data/private",
 				"../docs/planning/seed-plan.csv");
 	}
