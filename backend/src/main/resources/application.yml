@@ -36,8 +36,9 @@ ops:
   claude-timeout-sec: 60
   rag-timeout-sec: 10
   retry-count: 1
-  # 아래 세 값은 대표 글 10건 비용 측정 뒤 정한다. 정하기 전에는 비워 둔다.
-  max-output-tokens:
+  # 대표 글 10건 측정 전 초기값
+  max-output-tokens: 1024
+  # 아래 두 값은 대표 글 10건 비용 측정 뒤 정한다. 정하기 전에는 비워 둔다.
   budget-limit-usd:
   seed-process-limit:
   replay-gap-max-ms: 2000

@@ -1,0 +1,7 @@
+{{summary}}
+
+빠진 정보
+{{missing}}
+
+필수 정보 조항
+{{clauses}}
