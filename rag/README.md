@@ -45,7 +45,7 @@ pip install -r requirements-dev.txt
 | `RAG_INQUIRIES_PATH` | 가상 문의 `inquiries.jsonl` 경로 (INQUIRY 글이 있을 때) | 색인 시 필수 |
 | `RAG_MANUAL_DIR` | 업무 매뉴얼 `*.md` 폴더 경로 | 색인 시 필수 |
 | `RAG_INDEX_DIR` | 색인 파일을 두는 폴더. 기본값 `.index` | 선택 |
-| `RAG_SEED_PLAN_PATH` | 시드 확정표 CSV 경로. 점검 테스트(`-m live`)에서만 쓴다 | 점검 테스트 시 필수 |
+| `RAG_SEED_PLAN_PATH` | 시드 확정표 CSV 경로(`Settings` 항목). 점검 테스트(`-m live`)에서만 쓴다 | 점검 테스트 시 필수 |
 
 ## 키 없이 예시 파일로 띄워 보기
 
@@ -119,20 +119,23 @@ curl -X POST -H "X-Internal-Token: local-dev-token" -H "Content-Type: applicatio
 
 ## 진짜 파일로 색인하기
 
-비공개 파일(`reviews.csv`, `post-ids.csv`)은 저장소 밖 경로에 둔다. 예: `C:/ops-private/`. 환경 변수 경로만 바꾸고 색인을 다시 만든다. 실제 임베딩을 쓰려면 `EMBEDDING_PROVIDER=openai`와 `OPENAI_API_KEY`를 설정한다.
+비공개 파일(`reviews.csv`, `post-ids.csv`)은 **저장소 밖 경로**에 둔다. 예: `C:/ops-private/`. 만약을 위해 `rag/.gitignore`가 `rag/` 안의 `*.csv`, `*.jsonl`(`tests/fixtures` 제외)을 무시하지만, 그것에 기대지 말고 저장소 밖에 둔다. 아래 경로는 `rag/` 폴더에서 실행한다고 보고 적었다. 환경 변수 경로만 바꾸고 색인을 다시 만든다. 실제 임베딩을 쓰려면 `EMBEDDING_PROVIDER=openai`와 `OPENAI_API_KEY`를 설정한다.
 
 ```powershell
 $env:EMBEDDING_PROVIDER = "openai"
 $env:OPENAI_API_KEY = "<운영자가 넣는 키>"
 $env:RAG_POST_IDS_PATH = "C:/ops-private/post-ids.csv"
 $env:RAG_REVIEWS_PATH = "C:/ops-private/reviews.csv"
-$env:RAG_INQUIRIES_PATH = "data/seed/inquiries.jsonl"
-$env:RAG_MANUAL_DIR = "data/seed/manual"
+$env:RAG_INQUIRIES_PATH = "../data/seed/inquiries.jsonl"
+$env:RAG_MANUAL_DIR = "../data/seed/manual"
 python -m app.build_index
 ```
 
+점검 테스트용 시드 확정표는 `$env:RAG_SEED_PLAN_PATH = "../docs/planning/seed-plan.csv"`로 가리킨다.
+
+- 색인은 `RAG_INDEX_DIR` 안의 `index.npz` **파일 하나**다(벡터와 메타가 함께 들어 있고 글 본문은 없다). 새 색인은 임시 파일에 쓴 뒤 한 번에 바꿔 끼우므로, 서버가 떠 있는 동안 다시 만들어도 옛것과 새것이 섞이지 않는다.
 - 시드 파일이 바뀌면 `python -m app.build_index`를 다시 돌린다. 서버는 색인 파일이 바뀌면 다음 요청에서 다시 읽으므로 재시작하지 않아도 된다.
-- 색인을 만든 임베딩 모델과 현재 `EMBEDDING_PROVIDER`·`EMBEDDING_MODEL`이 다르면 검색은 `503 index not ready`로 답한다. 이때는 색인을 다시 만든다.
+- 색인은 만든 때와 같은 `EMBEDDING_PROVIDER`·`EMBEDDING_MODEL`·`EMBEDDING_DIMENSIONS`로만 읽힌다. 이 셋 중 하나라도 다르면 검색은 `503 index not ready`로 답한다. 이때는 색인을 다시 만든다.
 - 서버를 띄운 뒤 `GET /rag/v1/health`의 `post_count`가 `post-ids.csv`의 데이터 행 수와 같은지 확인한다. `clause_count`는 매뉴얼 조항 수다.
 
 ## 테스트
@@ -144,16 +147,19 @@ python -m pytest -q
 
 기본 실행은 `-m "not live"`라서 실제 임베딩 API를 부르지 않는다. 단위 테스트는 가짜 임베딩만 쓴다.
 
-실제 임베딩 점검(`live` 표시 테스트)은 키와 진짜 파일이 모두 있을 때만 돈다. 없으면 건너뛴다.
+실제 임베딩 점검(`live` 표시 테스트)은 실제 임베딩 키로 진짜 시드 파일을 검색해 본다.
 
 ```powershell
-python -m pytest -m live -s -q -rs
+python -m pytest -m live -s --tb=short
 ```
 
-필요한 환경 변수: `OPENAI_API_KEY`, `EMBEDDING_PROVIDER`(fake가 아닌 값), `RAG_POST_IDS_PATH`, `RAG_REVIEWS_PATH`, `RAG_INQUIRIES_PATH`, `RAG_MANUAL_DIR`, `RAG_SEED_PLAN_PATH`. 색인 폴더(`RAG_INDEX_DIR`)에 색인이 있어야 한다. `RAG_INTERNAL_TOKEN`은 없으면 테스트용 값을 쓴다.
+- 설정은 환경 변수나 `rag/.env` 어느 쪽에서든 읽는다: `OPENAI_API_KEY`, `EMBEDDING_PROVIDER`(fake가 아닌 값), `RAG_POST_IDS_PATH`, `RAG_REVIEWS_PATH`, `RAG_INQUIRIES_PATH`, `RAG_MANUAL_DIR`, `RAG_SEED_PLAN_PATH`, `RAG_INDEX_DIR`. `RAG_INTERNAL_TOKEN`은 없으면 테스트용 값을 쓴다.
+- 키가 없거나 `EMBEDDING_PROVIDER`가 `fake`이면 건너뛴다.
+- 키가 있는데 경로 설정이 없거나 파일·색인(`index.npz`)이 없으면 건너뛰지 않고 **실패**한다. 점검이 조용히 건너뛰어져 통과처럼 보이면 안 되기 때문이다. 실패 메시지에는 설정 이름만 나온다.
+- 출력되는 글 ID, 조항 ID, 점수를 PR 본문에 옮겨 적는다. 글 본문은 출력되지 않는다.
 
 ## 지킬 것
 
-- `.env`, 실제 리뷰(`reviews.csv`), `post-ids.csv`, 색인 폴더(`.index/`)를 커밋하지 않는다. `.gitignore`에 있지만 파일을 옮길 때도 확인한다.
+- `.env`, 실제 리뷰(`reviews.csv`), `post-ids.csv`, 색인 폴더(`.index/`)를 커밋하지 않는다. 비공개 CSV는 저장소 밖 경로에 두고, 파일을 옮길 때마다 `git status`로 확인한다. `.env`와 `.index/`는 `.gitignore`에 있다.
 - 로그와 예외 메시지에 글 본문을 찍지 않는다. ID만 남긴다.
 - 키와 토큰은 환경 변수로만 넣는다. 코드, 테스트, README에 실제 값을 적지 않는다.
