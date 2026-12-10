@@ -1,4 +1,4 @@
-package com.opsassistant.update.dto;
+package com.opsassistant.common.dto;
 
 import com.opsassistant.common.type.Market;
 import com.opsassistant.common.type.OutOfRangeReason;
