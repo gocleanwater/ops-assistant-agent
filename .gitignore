@@ -35,6 +35,7 @@ classified.json
 # Real review text stays out of the public repo (personal identifiers inside, redistribution unclear).
 # Keep it locally / on the deploy server only. Labels without text: review-analysis/sample150_labels.csv
 review-analysis/reviews_*.csv
+/data/private/
 review-analysis/sample150.json
 review-analysis/sample150_labeled.csv
 
