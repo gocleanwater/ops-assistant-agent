@@ -3,6 +3,7 @@ package com.opsassistant.config;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,9 +32,11 @@ public record OpsProperties(
 		@Positive int prepCandidateMax,
 		@Positive int claudeTimeoutSec,
 		@Positive int ragTimeoutSec,
-		int retryCount,
+		@PositiveOrZero int retryCount,
 		Integer maxOutputTokens,
 		BigDecimal budgetLimitUsd,
+		BigDecimal priceInputPerMtokUsd,
+		BigDecimal priceOutputPerMtokUsd,
 		Integer seedProcessLimit,
 		@Positive int replayGapMaxMs,
 		@Positive int reviewExcerptChars,
