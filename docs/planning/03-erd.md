@@ -7,8 +7,8 @@
 
 ## 1. 원칙
 
-1. **고정 데이터와 방문자 상태를 표로 나눈다.** 고정 데이터 표는 시드 처리만 쓰고, 공개 화면의 요청은 방문자 상태 표만 쓴다(FR-37). 방문자 상태 표는 이름이 `visitor_`로 시작하거나 `visitor_id` 열을 가진다.
-2. **세어서 나오는 값은 저장하지 않는다.** 전후 건수, 판정, 기준 업데이트, 영향 버전, 빠진 정보 n·m, 업데이트 상태, 이슈 상태, 카드 상태는 요청 때 코드가 계산한다(기능명세서 4.1). 예외는 둘이다: 준비 카드 항목의 근거 건수(근거 기준 시각의 값을 복사), 승인 기록의 건수(승인 당시 값을 복사).
+1. **고정 데이터와 방문자 상태를 표로 나눈다.** 고정 데이터 표는 시드 처리만 쓰고, 공개 화면의 요청은 방문자 상태 표만 쓴다(FR-37). 방문자 상태 표는 이름이 `visitor_`로 시작하거나 `visitor_id` 열을 가진다. `issue`만 두 성격을 함께 가진다. 공개 화면의 요청은 `origin = VISITOR`이고 `visitor_id`가 자기 것인 행만 넣거나 지우고, `FIXED`·`PENDING_REPLAY` 행은 건드리지 않는다.
+2. **세어서 나오는 값은 저장하지 않는다.** 전후 건수, 판정, 기준 업데이트, 영향 버전, 빠진 정보 n·m, 업데이트 상태, 이슈 상태, 카드 상태, 이슈 긴급도, 보류·묶이지 않은 글 건수는 요청 때 코드가 계산한다(기능명세서 4.1). 예외는 둘이다: 준비 카드 항목의 근거 건수(근거 기준 시각의 값을 복사), 승인 기록의 건수(승인 당시 값을 복사).
 3. **실제 리뷰와 계정 기록 사이에 관계가 없다.** 계정·제재·거래 표 자체를 두지 않는다(NFR-03). 3순위에서 계정 표를 추가하더라도 `post`에서 가는 외래 키는 INQUIRY에만 허용한다.
 4. **가상 데이터에는 `synthetic` 열이 있다.** `app_update`, `change_item`, `release_note`, `post`, `manual_clause`. REVIEW 글과 추정한 버전 행만 `false`다.
 5. 리뷰 원문(`post.body`)과 구글 플레이 리뷰 ID(`post.source_ref`)는 DB에만 있고, API는 본문 앞 200자만 내보낸다(NFR-04).
@@ -21,12 +21,14 @@ erDiagram
     app ||--o{ app_update : "타임라인"
     app_update ||--o{ change_item : "변경 항목"
     app_update ||--o{ release_note : "릴리스 노트 판"
+    release_note ||--o{ change_item : "판에 속한 항목"
     app ||--o{ post : "글"
     app ||--o{ issue : "이슈"
 
     post ||--o| post_judgment : "처리 결과"
     post ||--o| issue_membership : "초기 소속"
     issue ||--o{ issue_membership : ""
+    issue ||--o{ post_judgment : "붙은(붙을) 이슈"
     post ||--o{ post_info_check : "필수 정보 확인"
     manual_clause ||--o{ post_info_check : ""
 
@@ -54,12 +56,17 @@ erDiagram
     visitor ||--o{ issue : "방문자가 만든 이슈"
     post ||--o{ visitor_replay : ""
     post ||--o{ visitor_post_move : ""
+    issue ||--o{ visitor_post_move : "옮긴 곳"
+    app_update ||--o{ visitor_release_note : ""
+    release_note ||--o{ visitor_release_note : "등록한 판"
     draft ||--o{ approval_record : ""
     prep_card_item ||--o{ approval_record : ""
     issue ||--o{ visitor_resolution : ""
 ```
 
 ## 3. 고정 데이터
+
+고정 데이터 표는 로컬 DB에서 시드 처리로 만들고, 검증이 통과하면 덤프해 배포 DB에 복원한다. 그때 배포 DB의 방문자 상태 표를 비운다(D-34, 기능명세서 1장).
 
 ### 3.1 앱과 업데이트
 
@@ -132,7 +139,7 @@ erDiagram
 | `app_version` | text null | 비어 있으면 버전 미상 |
 | `body` | text | 원문. API는 앞 200자만 |
 | `source_ref` | text null | 구글 플레이 리뷰 ID. API로 내보내지 않음. 유일 |
-| `seed_role` | text | `INITIAL` / `PENDING`(재생 대기) / `NONE`(처리하지 않는 리뷰) |
+| `seed_role` | text | `INITIAL` / `PENDING`(재생 대기) / `NONE`(처리하지 않는 리뷰). `PENDING`은 INQUIRY만이고, 적재 때 `PENDING`인 REVIEW가 있으면 적재를 멈춘다 |
 | `seed_order` | int null | 초기 글의 처리 순서 |
 | `answerable` | boolean | 답변할 수 있나. REVIEW는 `true`, INQUIRY는 시드 값 |
 | `synthetic` | boolean | REVIEW `false`, INQUIRY `true` |
@@ -145,11 +152,11 @@ erDiagram
 | 열 | 형 | 설명 |
 |---|---|---|
 | `post_id` | text PK, FK → post | |
-| `type_label` | text null | `BUG` / `ACCOUNT` / `REPORT` / `OTHER` |
-| `bug_symptom` | text null | `HAS` / `NONE` / `UNKNOWN` |
-| `symptom_ko` | text null | 증상 한 문장 |
-| `urgency` | text null | `HIGH` / `NORMAL` / `LOW`. 1단계에서 받은 글의 긴급도(FR-48). 처리에 실패한 글은 null |
-| `urgency_reason` | text null | 긴급도 이유 한 문장. 비어도 된다 |
+| `type_label` | text null | `BUG` / `ACCOUNT` / `REPORT` / `OTHER`만 저장(검사). 1단계 응답을 받은 글은 결과가 무엇이든(1단계 `INVALID_OUTPUT`, 3단계 HOLD 포함) 목록 안의 값만 저장하고 목록 밖 값은 null. `HOLD(PROCESS_FAILED)` 글은 null(1단계가 성공한 뒤 뒤 단계에서 실패해도 null) |
+| `bug_symptom` | text null | `HAS` / `NONE` / `UNKNOWN`만 저장(검사). null 규칙은 `type_label`과 같다 |
+| `symptom_ko` | text null | 증상 한 문장. `bug_symptom = HAS`이고 1단계 응답에 값이 있을 때만. `HOLD(PROCESS_FAILED)` 글은 null |
+| `urgency` | text null | `HIGH` / `NORMAL` / `LOW`만 저장(검사). 1단계에서 받은 글의 긴급도(FR-48). 목록 밖이거나 빈 값은 null로 저장하고 글은 보류하지 않는다(나머지 처리는 그대로). `HOLD(PROCESS_FAILED)` 글은 null. 2~5단계와 영향 해석·매뉴얼 대조·초안·준비 카드·답변 초안의 Claude 입력에 넣지 않는다 |
+| `urgency_reason` | text null | 긴급도 이유. 글의 언어와 관계없이 한국어 한 문장. 비어도 된다. `HOLD(PROCESS_FAILED)` 글은 null |
 | `stage` | text null | 발생 단계 |
 | `result` | text | `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` |
 | `hold_reason` | text null | `SYMPTOM_UNKNOWN` / `STAGE_UNKNOWN` / `APP_UNKNOWN` / `INVALID_OUTPUT` / `PROCESS_FAILED` |
@@ -374,6 +381,7 @@ erDiagram
 | `cancelled_at` | timestamptz null | 취소했으면 그 시각. 다시 확인하면 null로 되돌리고 `resolved_at`을 고친다 |
 
 - `ANSWER` 초안의 상태는 아래 순서로 계산한다. ① `action = APPROVE` 기록이 있으면 `APPROVED`(취소·재확인과 관계없이 유지). ② 해결 확인이 취소됐으면(`cancelled_at`이 있으면) `CANCELLED`. ③ `superseded = false`인 `REJECT` 기록 중 `decided_at`이 현재 `resolved_at` 이후인 것이 있으면 `REJECTED`. ④ 그 밖은 `PENDING`. 이전 회차의 반려 기록은 지우지 않는다.
+- 결정할 답변 초안이 0건인 이슈는 해결 확인 뒤 `RESOLVED`에 머문다. 승인 없이 `ANSWERED`가 되지 않는다(NFR-06).
 
 방문자가 만든 이슈는 `issue` 표에 `origin = 'VISITOR'`, `visitor_id`로 들어간다. 되돌리기(기능명세서 4.6)는 `visitor_id`가 그 방문자인 행을 여섯 표(`visitor_replay`, `visitor_post_move`, `visitor_release_note`, `approval_record`, `visitor_resolution`, `issue`)에서 지운다.
 
@@ -386,8 +394,9 @@ erDiagram
 | 분모 | `post`(REVIEW, 앱·마켓·기간) |
 | 분자, 판정, 기간 겹침, 기준 업데이트 | 위 소속 + `post` + `app_update` + `app_market` + 설정의 처리 범위(`processedFrom`/`processedTo`, `app.processed`) |
 | 영향 버전, 버전 미상 | 위 소속 + `post.app_version` |
-| 이슈 긴급도 | 위 소속 + `post_judgment.urgency`의 최댓값(HIGH > NORMAL > LOW). 값이 있는 글이 없으면 null. 저장하지 않는다(FR-48) |
-| 묶이지 않은 글 목록, "긴급 높음(묶이지 않음)" 건수 | 방문자에게 보이는 글 상태가 `NOT_GROUPED`인 글 + `post_judgment.urgency`. 건수는 그중 `HIGH`인 글을 채널별로 센다 |
+| 이슈 긴급도 | 위 소속(그 방문자에게 보이는 묶인 글) + `post_judgment.urgency`의 최댓값(긴급도 순위로 비교). 글이 0건이거나 값이 있는 글이 없으면 null("긴급도 없음"). `snapshot?at=basis`에서는 `issue_membership`(초기 소속)만으로 센다. 저장하지 않는다(FR-48) |
+| 묶이지 않은 글 목록, "긴급 높음(묶이지 않음)" 건수 | 같은 앱에서 방문자에게 보이는 글 상태가 `NOT_GROUPED`이고 `post_judgment.urgency = HIGH`인 글. 버그 증상이 없어 이슈에 넣지 않은 글과 그 방문자가 "그 외로 닫기" 한 글이 모두 들어간다. `UNPROCESSED` 글과 재생하지 않은 `PENDING` 글은 빠진다. 목록과 건수는 같은 글 집합이고 건수는 채널별로 센다(목록 `total` = 건수의 리뷰 + 문의) |
+| "정정 전 기준"(`summaryStale`, `manualStale`, `impact.stale`) | 이슈의 현재 소속 글 집합이 (`issue_membership` + 그 방문자의 `visitor_replay`) 집합과 다르면 true. `visitor_post_move` 기록이 있어도 집합이 같으면 false |
 | 빠진 정보 n·m | 위 소속 + `post_info_check` + `manual_clause.target_channels`. n은 `target_channels`로 센 대상 글 수 |
 | 업데이트 상태 | `app_update.base_date` + 설정의 데모 기준일 |
 | 이슈 상태 | `approval_record`(TICKET) + `visitor_resolution` + `approval_record`(ANSWER). `ANSWERED` 판단에는 4장 `visitor_resolution` 아래 규칙으로 계산한 현재 회차의 상태만 쓴다 |
@@ -397,6 +406,13 @@ erDiagram
 | 준비 카드가 보이는가 | `visitor_release_note` |
 | `countsVersion` | 기준 업데이트 ID·기간·분자·분모·판정·채널별 건수·영향 버전·빠진 정보 키별 n·m의 해시 |
 | 이슈 `typeLabel` | 상수 `BUG`(1순위) |
+
+정렬 규칙(FR-48):
+
+- 긴급도 순위는 `HIGH` > `NORMAL` > `LOW` > null(맨 뒤). 코드가 순위 숫자로 바꿔 비교한다. `urgency` 열의 글자순 정렬이나 `MAX`는 쓰지 않는다.
+- 보류함과 묶이지 않은 글 목록: 긴급도 순위 → 날짜(`posted_on`) 늦은 순 → 글 ID 오름차순.
+- 묶인 글 목록: 날짜 늦은 순 → 글 ID 오름차순.
+- 타임라인의 한 업데이트 아래 이슈와 "업데이트에 묶이지 않은 이슈": 이슈 긴급도 순위 → 그 방문자에게 보이는 글 수(리뷰 + 문의) 많은 순 → 이슈 ID 순. 업데이트 순서 자체는 기준일 순 그대로다.
 
 ## 6. 요구사항 대응
 
