@@ -17,4 +17,34 @@ spring:
     locations: classpath:db/migration
 
 ops:
-  # 다음 작업(설정 클래스)이 이 블록을 채운다.
+  adapters: forbidden
+  model: claude-opus-5-5
+  demo-date: 2026-12-04
+  window-days: 14
+  min-denominator: 10
+  increase-min-count: 3
+  increase-min-rate-point: 10
+  collect-cap: 500
+  demo-period-from: 2025-12-04
+  demo-period-to: 2026-12-03
+  processed-from: 2026-11-03
+  processed-to: 2026-11-30
+  similar-post-top-k: 8
+  manual-top-k: 6
+  candidate-issue-max: 30
+  prep-candidate-max: 5
+  claude-timeout-sec: 60
+  rag-timeout-sec: 10
+  retry-count: 1
+  # 아래 세 값은 대표 글 10건 비용 측정 뒤 정한다. 정하기 전에는 비워 둔다.
+  max-output-tokens:
+  budget-limit-usd:
+  seed-process-limit:
+  replay-gap-max-ms: 2000
+  review-excerpt-chars: 200
+  post-page-size: 20
+  pending-preview-chars: 40
+  visitor-retention-days: 30
+  banner: 앱 리뷰만 실제 데이터이고, 문의·업데이트 내용·업무 매뉴얼은 데모용 가상 데이터입니다. 실제 ENSAPIA의 기록이나 규정이 아닙니다.
+  cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  rag-base-url: ${RAG_BASE_URL:http://localhost:8000}
