@@ -11,6 +11,9 @@ public interface ApprovalRecordRepository extends JpaRepository<ApprovalRecord, 
 
 	void deleteByVisitorId(String visitorId);
 
+	/** 그 방문자의 유효한(superseded = false) 초안 기록. 초안마다 많아야 한 행이다(부분 유일 색인). */
+	List<ApprovalRecord> findByVisitorIdAndDraftIdInAndSupersededFalse(String visitorId, Collection<String> draftIds);
+
 	/** 그 방문자가 유효하게(superseded = false) 승인한 TICKET 초안이 있는 이슈 ID. */
 	@Query("""
 			select distinct d.issueId from ApprovalRecord a, Draft d
