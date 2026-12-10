@@ -1,0 +1,103 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PACKAGE_ID } from '@/api/mock/fixtures'
+import { renderApp } from '@/test/renderApp'
+
+// 오른쪽 초안 패널은 다른 폴더의 화면이라 막아 둔다.
+vi.mock('@/features/drafts/DraftsPanel', () => ({
+  DraftsPanel: () => <div>초안 패널(가짜)</div>,
+}))
+
+let restore: (() => void) | undefined
+afterEach(() => {
+  restore?.()
+  restore = undefined
+})
+
+function open(issueId = 'ISS-001') {
+  const result = renderApp(`/apps/${PACKAGE_ID}/issues/${issueId}`)
+  restore = result.restore
+  return result
+}
+
+async function detail() {
+  return within(await screen.findByRole('region', { name: '이슈 상세' }))
+}
+
+describe('이슈 상세 (SC-3)', () => {
+  it('① JP 전후 한 줄, KR은 다른 요소로 판단 보류, 기간 겹침', async () => {
+    open()
+    const view = await detail()
+    const impact = (await view.findByRole('heading', { name: '업데이트 영향' })).closest('section') as HTMLElement
+    const [jp, kr] = within(within(impact).getAllByRole('list')[0]).getAllByRole('listitem')
+    expect(jp).toHaveTextContent('JP 전 0/23 → 후 10/28 (버전 미상 1건) · 증가')
+    expect(kr).not.toBe(jp)
+    expect(kr).toHaveTextContent('판단 보류(표본 부족)')
+    expect(view.getByText('기간 겹침: 3.0.0(11-04), 3.1.1(11-23), 3.2.0(11-26)')).toBeInTheDocument()
+  })
+
+  it('② 관련 가능성 항목은 가능성이라는 말과 가상 데이터 배지와 함께', async () => {
+    open()
+    const view = await detail()
+    const item = await view.findByText('관련 가능성: GLL 무료 체험 이벤트 시작')
+    const row = item.parentElement as HTMLElement
+    expect(within(row).getByText('데모용 가상 데이터')).toBeInTheDocument()
+    expect(view.getByText(/가능성이 있습니다/)).toBeInTheDocument()
+  })
+
+  it('③ 빠진 정보 숫자 버튼을 누르면 목록이 그 글만 보이고 전체 보기로 돌아온다', async () => {
+    open()
+    const view = await detail()
+    const row = (await view.findByText(/기기 정보이\(가\) 필요한 제보 14건 중/)).closest('li') as HTMLElement
+    expect(row).toHaveTextContent('기기 정보이(가) 필요한 제보 14건 중 12건 미확인')
+    await waitFor(() => expect(view.getByText('묶인 글 14건')).toBeInTheDocument())
+    fireEvent.click(within(row).getByRole('button', { name: /기기 정보 미확인 글 12건/ }))
+    expect(await view.findByText('묶인 글 12건')).toBeInTheDocument()
+    expect(view.getByText("'기기 정보' 미확인 글만 보는 중")).toBeInTheDocument()
+    fireEvent.click(view.getByRole('button', { name: '전체 보기' }))
+    expect(await view.findByText('묶인 글 14건')).toBeInTheDocument()
+    expect(view.queryByText(/미확인 글만 보는 중/)).not.toBeInTheDocument()
+  })
+
+  it('④ 다음 할 일의 조항 번호 버튼을 누르면 조항 원문 창', async () => {
+    open()
+    const view = await detail()
+    const actions = (await view.findByRole('heading', { name: '다음 할 일' })).closest('section') as HTMLElement
+    fireEvent.click(within(actions).getByRole('button', { name: '조항 M-05 원문 보기' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('M-05')).toBeInTheDocument()
+    expect(within(dialog).getByText('데모용 가상 데이터')).toBeInTheDocument()
+  })
+})
+
+describe('이슈 상세 그 밖', () => {
+  it('채널별 건수, 묶인 글 total, 긴급도, 열림 상태', async () => {
+    open()
+    const view = await detail()
+    expect(await view.findByText('실제 리뷰 12건 · 가상 문의 2건')).toBeInTheDocument()
+    expect(await view.findByText('묶인 글 14건')).toBeInTheDocument()
+    const header = view.getByRole('banner')
+    expect(within(header).getByText('긴급 높음')).toBeInTheDocument()
+    expect(within(header).getByText('열림')).toBeInTheDocument()
+  })
+
+  it('담당이 null인 칸은 확인된 정보 없음', async () => {
+    open()
+    const view = await detail()
+    const actions = (await view.findByRole('heading', { name: '다음 할 일' })).closest('section') as HTMLElement
+    const third = within(actions).getAllByRole('listitem')[2]
+    expect(third).toHaveTextContent('담당: 확인된 정보 없음')
+    expect(third).toHaveTextContent('완료 여부: 확인된 정보 없음')
+  })
+
+  it('오른쪽에 초안 패널을 그린다', async () => {
+    open()
+    expect(await screen.findByText('초안 패널(가짜)')).toBeInTheDocument()
+  })
+
+  it('없는 이슈 id는 안내', async () => {
+    open('ISS-999')
+    const view = await detail()
+    expect(await view.findByText('이 이슈를 찾을 수 없습니다.')).toBeInTheDocument()
+  })
+})

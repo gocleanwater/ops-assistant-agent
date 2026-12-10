@@ -45,17 +45,6 @@ export function NoSelectionPlaceholder() {
   )
 }
 
-export function IssuePlaceholder() {
-  return (
-    <Placeholder
-      centerLabel="이슈 상세"
-      centerText="이슈 상세가 여기에 보입니다"
-      rightLabel="초안과 승인"
-      rightText="티켓·확인 질문 초안과 승인이 여기에 보입니다"
-    />
-  )
-}
-
 export function HoldsPlaceholder() {
   return (
     <Placeholder

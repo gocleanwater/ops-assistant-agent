@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ApiClient } from '@/api/client'
+import { ApiError, type ApiClient } from '@/api/client'
 import { PACKAGE_ID } from '@/api/mock/fixtures'
+import { DEFAULT_BANNER } from '@/lib/labels'
 import { renderApp } from '@/test/renderApp'
 import { SLOW_FETCH_MS } from './useServerWakeNotice'
 import { WAKE_NOTICE } from './TopBar'
@@ -42,7 +43,7 @@ describe('위쪽 띠와 틀', () => {
     await waitFor(() =>
       expect(screen.getByRole('link', { name: /타이틀 복귀 오류/ })).toHaveAttribute('aria-current', 'page'),
     )
-    expect(screen.getByText('이슈 상세가 여기에 보입니다')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: '타이틀 복귀 오류' })).toBeInTheDocument()
   })
 
   it('처음으로 되돌리기는 확인 창 뒤에 실행된다', async () => {
@@ -79,5 +80,106 @@ describe('위쪽 띠와 틀', () => {
       vi.advanceTimersByTime(SLOW_FETCH_MS + 10)
     })
     expect(screen.getByText(WAKE_NOTICE)).toBeInTheDocument()
+  })
+
+  it('깨우는 중 안내는 처음부터 DOM에 있는 role="status" 영역 안에 글자로 들어간다', async () => {
+    vi.useFakeTimers()
+    open(`/apps/${PACKAGE_ID}`, (api) => ({ ...api, getMeta: () => new Promise(() => {}) }))
+    const status = screen.getByTestId('wake-notice')
+    expect(status).toHaveAttribute('role', 'status')
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    expect(status).toBeEmptyDOMElement()
+    await act(async () => {
+      vi.advanceTimersByTime(SLOW_FETCH_MS + 10)
+    })
+    expect(screen.getByTestId('wake-notice')).toBe(status)
+    expect(status).toHaveTextContent(WAKE_NOTICE)
+  })
+})
+
+describe('위쪽 안내 문구 (NFR-02)', () => {
+  it('meta를 기다리는 중에도 기본 안내 문구를 보여 준다', () => {
+    open(`/apps/${PACKAGE_ID}`, (api) => ({ ...api, getMeta: () => new Promise(() => {}) }))
+    expect(screen.getByText(DEFAULT_BANNER)).toBeInTheDocument()
+  })
+
+  it('meta가 실패해도 기본 안내 문구를 보여 준다', async () => {
+    open(`/apps/${PACKAGE_ID}`, (api) => ({ ...api, getMeta: () => Promise.reject(new Error('x')) }))
+    await screen.findAllByRole('alert')
+    expect(screen.getByText(DEFAULT_BANNER)).toBeInTheDocument()
+  })
+
+  it('meta가 오면 서버 문장을 쓴다', async () => {
+    const SERVER_BANNER = '서버가 보낸 안내 문구'
+    open(`/apps/${PACKAGE_ID}`, (api) => ({
+      ...api,
+      getMeta: async () => ({ ...(await api.getMeta()), banner: SERVER_BANNER }),
+    }))
+    expect(await screen.findByText(SERVER_BANNER)).toBeInTheDocument()
+    expect(screen.queryByText(DEFAULT_BANNER)).toBeNull()
+  })
+
+  it('"/"에서 meta를 기다리는 중에도 안내 문구가 있다', () => {
+    open('/', (api) => ({ ...api, getMeta: () => new Promise(() => {}) }))
+    expect(screen.getByText(DEFAULT_BANNER)).toBeInTheDocument()
+  })
+
+  it('"/"에서 meta가 실패해도 안내 문구가 있다', async () => {
+    open('/', (api) => ({ ...api, getMeta: () => Promise.reject(new Error('x')) }))
+    await screen.findByRole('alert')
+    expect(screen.getByText(DEFAULT_BANNER)).toBeInTheDocument()
+  })
+})
+
+describe('처음으로 되돌리기 요청 중', () => {
+  function deferred() {
+    let resolve!: () => void
+    let reject!: (error: unknown) => void
+    const promise = new Promise<void>((res, rej) => {
+      resolve = res
+      reject = rej
+    })
+    return { promise, resolve, reject }
+  }
+
+  it('창을 닫을 수 없고, 성공하면 처음 화면으로 간다', async () => {
+    const pending = deferred()
+    const resetVisitor = vi.fn(() => pending.promise)
+    open(`/apps/${PACKAGE_ID}/holds`, (api) => ({ ...api, resetVisitor }))
+    fireEvent.click(await screen.findByRole('button', { name: '처음으로 되돌리기' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }))
+    await waitFor(() => expect(resetVisitor).toHaveBeenCalledTimes(1))
+
+    expect(await within(dialog).findByRole('button', { name: '되돌리는 중…' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: '취소' })).toBeDisabled()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    fireEvent.click(screen.getByTestId('modal-backdrop'))
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    await act(async () => {
+      pending.resolve()
+    })
+    await waitFor(() => expect(screen.getByText('이슈를 고르면 여기에 상세가 보입니다')).toBeInTheDocument())
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('실패하면 창 안에 오류를 보이고 다시 시도할 수 있다', async () => {
+    const resetVisitor = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(500, 'INTERNAL_ERROR', '되돌리지 못했습니다.'))
+      .mockResolvedValueOnce(undefined)
+    open(`/apps/${PACKAGE_ID}/holds`, (api) => ({ ...api, resetVisitor }))
+    fireEvent.click(await screen.findByRole('button', { name: '처음으로 되돌리기' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }))
+    expect(await within(dialog).findByText('되돌리지 못했습니다.')).toBeInTheDocument()
+    const retry = within(dialog).getByRole('button', { name: '되돌리기' })
+    expect(retry).toBeEnabled()
+    fireEvent.click(retry)
+    await waitFor(() => expect(resetVisitor).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.getByText('이슈를 고르면 여기에 상세가 보입니다')).toBeInTheDocument())
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

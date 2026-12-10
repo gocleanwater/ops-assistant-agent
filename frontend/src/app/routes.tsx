@@ -4,7 +4,9 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useMeta } from '@/api/hooks'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
+import { IssueRoute } from '@/features/issue/IssueRoute'
 import { AppShell } from './AppShell'
+import { SiteBanner } from './TopBar'
 import {
   APP_PATTERN,
   BASIS_ISSUE_SEGMENT,
@@ -18,20 +20,30 @@ import {
 import {
   BasisIssuePlaceholder,
   HoldsPlaceholder,
-  IssuePlaceholder,
   NoSelectionPlaceholder,
   PrepCardPlaceholder,
   UngroupedPlaceholder,
 } from './placeholders'
 
-/** "/" → meta의 첫 앱으로 이동 */
+/** "/" → meta의 첫 앱으로 이동. 기다리거나 실패한 화면에도 위쪽 안내 문구를 둔다(NFR-02) */
 function RedirectToFirstApp() {
   const meta = useMeta()
-  if (meta.isError) return <ErrorNotice error={meta.error} onRetry={() => void meta.refetch()} />
   const first = meta.data?.apps[0]
-  if (!meta.data) return <LoadingBlock />
-  if (!first) return <ErrorNotice error={null} />
-  return <Navigate to={appPath(first.packageId)} replace />
+  if (!meta.isError && first) return <Navigate to={appPath(first.packageId)} replace />
+  return (
+    <div className="min-h-screen bg-gray-50 text-gray-900">
+      <SiteBanner />
+      <div className="p-3">
+        {meta.isError ? (
+          <ErrorNotice error={meta.error} onRetry={() => void meta.refetch()} />
+        ) : !meta.data ? (
+          <LoadingBlock />
+        ) : (
+          <ErrorNotice error={null} />
+        )}
+      </div>
+    </div>
+  )
 }
 
 export function AppRoutes() {
@@ -40,7 +52,7 @@ export function AppRoutes() {
       <Route path={ROOT_PATH} element={<RedirectToFirstApp />} />
       <Route path={APP_PATTERN} element={<AppShell />}>
         <Route index element={<NoSelectionPlaceholder />} />
-        <Route path={ISSUE_SEGMENT} element={<IssuePlaceholder />} />
+        <Route path={ISSUE_SEGMENT} element={<IssueRoute />} />
         <Route path={HOLDS_SEGMENT} element={<HoldsPlaceholder />} />
         <Route path={UNGROUPED_SEGMENT} element={<UngroupedPlaceholder />} />
         <Route path={PREP_CARD_SEGMENT} element={<PrepCardPlaceholder />} />
