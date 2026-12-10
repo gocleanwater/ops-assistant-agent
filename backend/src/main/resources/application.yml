@@ -48,3 +48,6 @@ ops:
   banner: 앱 리뷰만 실제 데이터이고, 문의·업데이트 내용·업무 매뉴얼은 데모용 가상 데이터입니다. 실제 ENSAPIA의 기록이나 규정이 아닙니다.
   cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   rag-base-url: ${RAG_BASE_URL:http://localhost:8000}
+  seed-dir: ${SEED_DIR:../data/seed}
+  private-dir: ${PRIVATE_DIR:../data/private}
+  seed-plan-file: ${SEED_PLAN_FILE:../docs/planning/seed-plan.csv}

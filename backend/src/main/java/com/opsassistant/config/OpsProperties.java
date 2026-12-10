@@ -42,7 +42,10 @@ public record OpsProperties(
 		@Positive int visitorRetentionDays,
 		@NotBlank String banner,
 		@NotNull List<String> corsAllowedOrigins,
-		@NotBlank String ragBaseUrl) {
+		@NotBlank String ragBaseUrl,
+		@NotBlank String seedDir,
+		@NotBlank String privateDir,
+		@NotBlank String seedPlanFile) {
 
 	public enum AdapterMode {
 		FORBIDDEN, FAKE, REAL

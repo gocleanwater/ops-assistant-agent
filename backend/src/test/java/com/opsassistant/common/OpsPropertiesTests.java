@@ -53,5 +53,8 @@ class OpsPropertiesTests {
 				"앱 리뷰만 실제 데이터이고, 문의·업데이트 내용·업무 매뉴얼은 데모용 가상 데이터입니다. 실제 ENSAPIA의 기록이나 규정이 아닙니다.");
 		assertThat(ops.corsAllowedOrigins()).isEqualTo(List.of("http://localhost:5173"));
 		assertThat(ops.ragBaseUrl()).isEqualTo("http://localhost:8000");
+		assertThat(ops.seedDir()).isEqualTo("../data/seed");
+		assertThat(ops.privateDir()).isEqualTo("../data/private");
+		assertThat(ops.seedPlanFile()).isEqualTo("../docs/planning/seed-plan.csv");
 	}
 }
