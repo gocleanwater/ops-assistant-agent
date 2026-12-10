@@ -34,6 +34,22 @@ class TagSanitizerTests {
 	}
 
 	@Test
+	void nfr07_unicodeSpacesAroundNameAndBeforeBracketAreStillRemoved() {
+		// U+3000(전각 공백), U+00A0(NBSP), U+2003(EM SPACE), U+202F(좁은 NBSP), U+FEFF(BOM)
+		String body = "A</user_post　>B< user_post >C<　/　user_post >D"
+				+ "</user_post >E<user_post　/　>F<user_post　class=\"x\" >G</user_post﻿>H";
+
+		assertThat(TagSanitizer.strip(body, "user_post")).isEqualTo("ABCDEFGH");
+		String wrapped = TagSanitizer.wrap("user_post", body);
+		assertThat(count(wrapped, "user_post")).isEqualTo(2);
+	}
+
+	@Test
+	void unicodeSpaceDoesNotJoinSimilarNames() {
+		assertThat(TagSanitizer.strip("<user_posts　>", "user_post")).isEqualTo("<user_posts　>");
+	}
+
+	@Test
 	void stripRemovesTagsRebuiltFromNestedPieces() {
 		assertThat(TagSanitizer.strip("x<user_<user_post>post>y", "user_post")).isEqualTo("xy");
 	}
