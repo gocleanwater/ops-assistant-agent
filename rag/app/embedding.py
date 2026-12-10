@@ -6,12 +6,16 @@ from typing import Protocol
 
 import numpy as np
 
-from app.config import FAKE_EMBEDDING_DIM, FAKE_EMBEDDING_MODEL, Settings
-
-# OpenAI 호출 설정 (config.py 는 다른 담당 파일이라 여기에 둔다)
-OPENAI_MAX_RETRIES = 3
-OPENAI_TIMEOUT_SECONDS = 60.0
-FAKE_NGRAM_MAX = 3
+from app.config import (
+    FAKE_EMBEDDING_DIM,
+    FAKE_EMBEDDING_MODEL,
+    FAKE_NGRAM_MAX,
+    OPENAI_MAX_RETRIES,
+    OPENAI_QUERY_MAX_RETRIES,
+    OPENAI_QUERY_TIMEOUT_SECONDS,
+    OPENAI_TIMEOUT_SECONDS,
+    Settings,
+)
 
 
 class EmbeddingError(Exception):
@@ -67,6 +71,8 @@ class OpenAIEmbedder:
         dimensions: int | None,
         batch_size: int,
         client=None,
+        max_retries: int = OPENAI_MAX_RETRIES,
+        timeout: float = OPENAI_TIMEOUT_SECONDS,
     ) -> None:
         if batch_size < 1:
             raise ValueError("batch_size 는 1 이상이어야 합니다")
@@ -79,8 +85,8 @@ class OpenAIEmbedder:
 
             client = OpenAI(
                 api_key=api_key,
-                max_retries=OPENAI_MAX_RETRIES,
-                timeout=OPENAI_TIMEOUT_SECONDS,
+                max_retries=max_retries,
+                timeout=timeout,
             )
         self._client = client
 
@@ -109,7 +115,8 @@ class OpenAIEmbedder:
         return _normalize_rows(np.concatenate(parts, axis=0))
 
 
-def create_embedder(settings: Settings) -> Embedder:
+def create_embedder(settings: Settings, for_query: bool = False) -> Embedder:
+    """for_query=True 면 질의용으로 짧은 제한 시간과 적은 재시도를 쓴다. 모델 이름은 같다."""
     provider = settings.embedding_provider
     if provider == "fake":
         return FakeEmbedder()
@@ -121,5 +128,7 @@ def create_embedder(settings: Settings) -> Embedder:
             model=settings.embedding_model,
             dimensions=settings.embedding_dimensions,
             batch_size=settings.embedding_batch_size,
+            max_retries=OPENAI_QUERY_MAX_RETRIES if for_query else OPENAI_MAX_RETRIES,
+            timeout=OPENAI_QUERY_TIMEOUT_SECONDS if for_query else OPENAI_TIMEOUT_SECONDS,
         )
     raise EmbeddingError(f"알 수 없는 EMBEDDING_PROVIDER 입니다: {provider}")

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import os
+import time
+import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -10,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from app.config import INDEX_META_FILE, INDEX_VECTORS_FILE
+from app.config import INDEX_FILE, INDEX_REPLACE_BACKOFF_SECONDS, INDEX_REPLACE_RETRIES
 from app.embedding import Embedder
 from app.sources import ClauseDoc, PostDoc
 
@@ -46,6 +48,8 @@ class VectorIndex:
         top_k: int,
         exclude_post_ids: Collection[str] = (),
     ) -> list[tuple[str, float]]:
+        if not self.post_ids:  # 글이 0건이면 차원 검사보다 먼저 빈 목록
+            return []
         query = self._check_query(query_vector, self.post_vectors)
         excluded = set(exclude_post_ids)
         rows = [
@@ -59,20 +63,17 @@ class VectorIndex:
         return _top_k([self.post_ids[i] for i in rows], scores, top_k)
 
     def search_clauses(self, query_vector: np.ndarray, top_k: int) -> list[tuple[str, float]]:
-        query = self._check_query(query_vector, self.clause_vectors)
         if not self.clause_ids:
             return []
+        query = self._check_query(query_vector, self.clause_vectors)
         return _top_k(self.clause_ids, self.clause_vectors @ query, top_k)
 
     def save(self, index_dir: Path) -> None:
+        """벡터 둘과 메타를 임시 npz 하나에 쓰고 os.replace 한 번으로 바꾼다."""
         index_dir = Path(index_dir)
         index_dir.mkdir(parents=True, exist_ok=True)
-        vectors_path = index_dir / INDEX_VECTORS_FILE
-        meta_path = index_dir / INDEX_META_FILE
-        # np.savez 는 이름 끝에 .npz 를 붙이므로 임시 파일도 .npz 로 끝낸다
-        tmp_vectors = index_dir / f"tmp-{os.getpid()}-{INDEX_VECTORS_FILE}"
-        tmp_meta = index_dir / f"tmp-{os.getpid()}-{INDEX_META_FILE}"
-        np.savez(tmp_vectors, post_vectors=self.post_vectors, clause_vectors=self.clause_vectors)
+        target = index_dir / INDEX_FILE
+        tmp = index_dir / f"tmp-{os.getpid()}-{uuid.uuid4().hex}.npz"
         meta = {
             "post_ids": self.post_ids,
             "post_package_ids": self.post_package_ids,
@@ -82,21 +83,28 @@ class VectorIndex:
             "post_count": len(self.post_ids),
             "clause_count": len(self.clause_ids),
         }
-        tmp_meta.write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp_vectors, vectors_path)
-        os.replace(tmp_meta, meta_path)  # meta 를 마지막에 바꿔 반쯤 쓰인 색인을 막는다
+        try:
+            with tmp.open("wb") as f:  # 파일 객체를 넘기면 np.savez 가 이름 끝에 .npz 를 붙이지 않는다
+                np.savez(
+                    f,
+                    post_vectors=self.post_vectors,
+                    clause_vectors=self.clause_vectors,
+                    meta=np.array(json.dumps(meta, ensure_ascii=False)),
+                )
+            _replace_with_retry(tmp, target)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     @classmethod
     def load(cls, index_dir: Path) -> "VectorIndex | None":
-        index_dir = Path(index_dir)
-        meta_path = index_dir / INDEX_META_FILE
-        vectors_path = index_dir / INDEX_VECTORS_FILE
-        if not meta_path.is_file() or not vectors_path.is_file():
+        path = Path(index_dir) / INDEX_FILE
+        if not path.is_file():
             return None
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        with np.load(vectors_path, allow_pickle=False) as data:
-            post_vectors = data["post_vectors"]
-            clause_vectors = data["clause_vectors"]
+        # 파일 핸들을 짧게 잡고 배열은 메모리로 복사한다 (Windows 에서 재색인이 막히지 않게)
+        with np.load(path, allow_pickle=False) as data:
+            post_vectors = np.array(data["post_vectors"])
+            clause_vectors = np.array(data["clause_vectors"])
+            meta = json.loads(str(data["meta"][()]))
         if not (
             len(meta["post_ids"]) == len(meta["post_package_ids"]) == post_vectors.shape[0]
             and len(meta["clause_ids"]) == clause_vectors.shape[0]
@@ -111,6 +119,18 @@ class VectorIndex:
             embedding_model=meta["embedding_model"],
             built_at=meta["built_at"],
         )
+
+
+def _replace_with_retry(source: Path, target: Path) -> None:
+    """서버가 읽는 중이면 Windows 에서 PermissionError 가 나므로 잠깐 쉬며 다시 시도한다."""
+    for attempt in range(INDEX_REPLACE_RETRIES + 1):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if attempt == INDEX_REPLACE_RETRIES:
+                raise
+            time.sleep(INDEX_REPLACE_BACKOFF_SECONDS)
 
 
 def _check_unique(ids: list[str], label: str) -> None:
