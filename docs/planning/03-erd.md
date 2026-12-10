@@ -152,7 +152,7 @@ erDiagram
 | `result` | text | `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` |
 | `hold_reason` | text null | `SYMPTOM_UNKNOWN` / `STAGE_UNKNOWN` / `APP_UNKNOWN` / `INVALID_OUTPUT` / `PROCESS_FAILED` |
 | `issue_id` | text FK → issue null | 붙은(붙을) 이슈. 재생 대기 글은 재생했을 때 붙을 이슈 |
-| `reason` | text null | 묶기 이유 한두 문장 |
+| `reason` | text null | 묶기 이유 한두 문장. `result`가 `ATTACHED`·`NEW_ISSUE`인 시드 처리 결과는 비어 있지 않다(빈 이유는 `HOLD(INVALID_OUTPUT)`, 기능명세서 3.1). 3단계까지 가지 않은 글(`NOT_GROUPED`, 1단계 HOLD, `PROCESS_FAILED`)은 null |
 | `issue_summary_after` | text null | 재생 대기 글만: 재생 뒤의 이슈 요약 |
 
 - `post_judgment`가 없는 REVIEW는 `UNPROCESSED`다.
@@ -209,7 +209,7 @@ erDiagram
 | `status` | text | `CONFIRMED` / `MISSING`. "대상 아님"은 행을 만들지 않고 `target_channels`로 가린다 |
 
 - 글에 붙어 있으므로 글을 옮겨도 따라간다. n·m은 방문자에게 보이는 소속으로 다시 센다.
-- 대상 글인데 행이 없으면 미확인으로 센다.
+- 대상 글인데 행이 없으면 미확인으로 센다. 예외: `info_key=APP_VERSION`이고 REVIEW이며 `post.app_version`이 있으면, 행이 없어도 확인됨으로 센다(기능명세서 3.3 4번).
 - 재생 대기 글의 행도 시드 처리 ⑤에서 만든다.
 
 **`issue_action`** — 다음 할 일과 추가 확인 질문 (FR-29)
@@ -296,7 +296,8 @@ erDiagram
 | `summary` | text | 화면에 보일 결과 한 줄 |
 | `gap_ms` | int | 앞 단계가 끝난 뒤 이 단계가 끝날 때까지 걸린 시간 |
 
-- 글 처리 과정은 초기 글도 저장한다. 공개 화면에서 재생하는 것은 재생 대기 글과 준비 카드의 과정이다.
+- 글 처리 과정은 초기 글도 저장한다. 공개 화면에서 재생하는 것은 재생 대기 글(`post.seed_role = 'PENDING'`)과 준비 카드의 과정뿐이고, 초기 글의 `run`은 API로 내보내지 않는다(04-api.md 1.6에서 404). `visitor_replay`에는 재생 대기 글만 들어간다.
+- `step = CANDIDATES`의 `summary`에는 후보 수와 비슷한 글에서 나온 후보 이슈 이름(최대 3개)이 들어간다(기능명세서 3.1). 후보 목록 자체는 따로 저장하지 않는다.
 
 ## 4. 방문자 상태
 
@@ -346,9 +347,9 @@ erDiagram
 | `prep_card_item_id` | text FK → prep_card_item null | |
 | `action` | text | `APPROVE` / `REJECT` |
 | `edited` | boolean | 서술 칸을 고쳤나("수정 후 승인") |
-| `body_snapshot` | jsonb | 그 시점의 초안 전체(고친 서술 칸 + Spring이 채운 칸) |
+| `body_snapshot` | jsonb | 그 시점의 초안 전체(고친 서술 칸 + Spring이 채운 칸). 대표 글·대상 글은 API의 `Post`와 같은 공개 형식(발췌 200자, 내부 ID)으로만 저장하고 원문 전체와 구글 플레이 리뷰 ID는 넣지 않는다(NFR-04). |
 | `basis_snapshot` | jsonb | 근거 ID 목록: 이슈, 조항, 변경 항목, 대표 글 |
-| `counts_snapshot` | jsonb null | 마켓별 전후 분자·분모·기간·판정, 채널별 건수, 글 수, 빠진 정보 키별 n·m. `PREP_ITEM`이면 그 항목의 `basis_counts` 복사본이고, `basis_type`이 `PAST_ISSUE`가 아니면 null |
+| `counts_snapshot` | jsonb null | 마켓별 전후 분자·분모·기간·판정, 채널별 건수, 글 수, 빠진 정보 키별 n·m. `PREP_ITEM`이면 그 항목의 `basis_counts` 복사본이고, `basis_type`이 `PAST_ISSUE`가 아니면 null. `target_type = DRAFT`인 기록의 채널별 건수는 API 1.4의 `approval.channelCountsAtDecision`으로, 글 수는 `postCountAtDecision`으로, 마켓별 전후 값은 `countsAtDecision`으로 내려준다. |
 | `counts_version` | text null | 승인 요청에 온 집계 식별값. `target_type = DRAFT`면 필수, `PREP_ITEM`이면 null(근거 건수가 고정 값이라 검사하지 않음, API 1.5) |
 | `reject_reason_code` | text null | `WRONG_ISSUE` / `INSUFFICIENT_EVIDENCE` / `WRONG_CONTENT` / `NOT_NEEDED` / `OTHER` |
 | `reject_reason_text` | text null | `OTHER`면 필수 |
@@ -387,7 +388,7 @@ erDiagram
 | 업데이트 상태 | `app_update.base_date` + 설정의 데모 기준일 |
 | 이슈 상태 | `approval_record`(TICKET) + `visitor_resolution` + `approval_record`(ANSWER). `ANSWERED` 판단에는 4장 `visitor_resolution` 아래 규칙으로 계산한 현재 회차의 상태만 쓴다 |
 | 초안·항목 상태 | `approval_record` |
-| 답변 초안이 있는 글(2순위) | 위 소속 중 `draft`(ANSWER)의 (`issue_id`, `post_id`)가 현재 소속과 같은 글. 나머지 글은 "초안 없음(정정·재생으로 붙은 글)"이고 `ANSWERED` 판단에서 뺀다 |
+| 답변 초안이 있는 글(2순위) | 위 소속 중 `draft`(ANSWER)의 (`issue_id`, `post_id`)가 현재 소속과 같은 글. 나머지 글은 "초안 없음(정정·재생으로 붙은 글)"이고 `ANSWERED` 판단에서 뺀다. 이 조건에 맞지 않는 `ANSWER` 초안은 단건 조회·결정·일괄 승인에서도 보이지 않는 초안으로 다룬다(API 404, D-29). |
 | 준비 카드 상태 | 항목 상태들 |
 | 준비 카드가 보이는가 | `visitor_release_note` |
 | `countsVersion` | 기준 업데이트 ID·기간·분자·분모·판정·채널별 건수·영향 버전·빠진 정보 키별 n·m의 해시 |
