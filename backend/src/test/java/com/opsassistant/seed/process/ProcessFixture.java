@@ -37,8 +37,8 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public class ProcessFixture {
 
-	static final String PKG = "pkg";
-	static final String OTHER = "other";
+	public static final String PKG = "pkg";
+	public static final String OTHER = "other";
 
 	static final List<String> ALL_TABLES = List.of("app", "app_market", "app_update", "change_item",
 			"release_note", "post", "post_judgment", "issue", "issue_membership", "issue_impact",
@@ -73,7 +73,7 @@ public class ProcessFixture {
 	}
 
 	/** 모든 표를 비우고 앱 두 개(pkg, other)를 넣는다. */
-	void reset() {
+	public void reset() {
 		jdbc.execute("TRUNCATE " + String.join(", ", ALL_TABLES) + " RESTART IDENTITY CASCADE");
 		app(PKG);
 		app(OTHER);
@@ -88,33 +88,33 @@ public class ProcessFixture {
 		}
 	}
 
-	void update(String id, String pkg, String baseDate) {
+	public void update(String id, String pkg, String baseDate) {
 		LocalDate date = LocalDate.parse(baseDate);
 		updates.save(new AppUpdate(id, pkg, UpdateKind.VERSION, id, date, false, date, false, false));
 		snapshots.invalidateAll();
 	}
 
-	Post review(String id, String pkg, Market market, String date, Integer seedOrder, String body) {
+	public Post review(String id, String pkg, Market market, String date, Integer seedOrder, String body) {
 		Post p = posts.save(new Post(id, Channel.REVIEW, pkg, market, market == Market.JP ? "ja" : "ko",
 				LocalDate.parse(date), 4, "3.1.0", body, null, SeedRole.INITIAL, seedOrder, true, false, null));
 		snapshots.invalidateAll();
 		return p;
 	}
 
-	Post inquiry(String id, String pkg, String date, Integer seedOrder, String body) {
+	public Post inquiry(String id, String pkg, String date, Integer seedOrder, String body) {
 		Post p = posts.save(new Post(id, Channel.INQUIRY, pkg, null, "ko", LocalDate.parse(date), null, null, body,
 				null, SeedRole.INITIAL, seedOrder, true, true, null));
 		snapshots.invalidateAll();
 		return p;
 	}
 
-	void issue(String id, String pkg, String title, String summary) {
+	public void issue(String id, String pkg, String title, String summary) {
 		issues.save(new Issue(id, pkg, title, summary, IssueOrigin.FIXED, null, Instant.parse("2026-12-01T00:00:00Z")));
 		snapshots.invalidateAll();
 	}
 
 	/** 앞서 처리된 글처럼 판정(ATTACHED)과 고정 소속을 넣는다. */
-	void member(String postId, String issueId) {
+	public void member(String postId, String issueId) {
 		judgments.save(new PostJudgment(postId, TypeLabel.BUG, BugSymptom.HAS, "증상", Urgency.NORMAL, "이유", "단계",
 				PostResult.ATTACHED, null, issueId, "같은 증상", null));
 		memberships.save(new IssueMembership(postId, issueId));
@@ -122,7 +122,7 @@ public class ProcessFixture {
 	}
 
 	/** 고정 소속을 다른 이슈로 바꾼다(판정도 같이). */
-	void moveMembership(String postId, String issueId) {
+	public void moveMembership(String postId, String issueId) {
 		memberships.deleteById(postId);
 		judgments.deleteById(postId);
 		memberships.flush();
@@ -132,7 +132,7 @@ public class ProcessFixture {
 
 	// ---- 대본 JSON ----
 
-	static String type(String typeLabel, String bugSymptom, String symptomKo, String urgency, String urgencyReason) {
+	public static String type(String typeLabel, String bugSymptom, String symptomKo, String urgency, String urgencyReason) {
 		ObjectNode n = JSON.createObjectNode();
 		n.put("typeLabel", typeLabel);
 		n.put("bugSymptom", bugSymptom);
@@ -142,11 +142,11 @@ public class ProcessFixture {
 		return JSON.writeValueAsString(n);
 	}
 
-	static String bug(String symptomKo) {
+	public static String bug(String symptomKo) {
 		return type("BUG", "HAS", symptomKo, "HIGH", "유료 구역을 쓸 수 없음");
 	}
 
-	static String group(String decision, String issueId, String stage, String reason, String newIssueTitle) {
+	public static String group(String decision, String issueId, String stage, String reason, String newIssueTitle) {
 		ObjectNode n = JSON.createObjectNode();
 		n.put("decision", decision);
 		n.put("issueId", issueId);
@@ -156,15 +156,15 @@ public class ProcessFixture {
 		return JSON.writeValueAsString(n);
 	}
 
-	static String attach(String issueId) {
+	public static String attach(String issueId) {
 		return group("ATTACH", issueId, "유료 구역에 들어갈 때", "발생 단계와 증상이 같다", "");
 	}
 
-	static String newIssue(String title) {
+	public static String newIssue(String title) {
 		return group("NEW", "", "유료 구역에 들어갈 때", "맞는 후보가 없다", title);
 	}
 
-	static String summary(String text) {
+	public static String summary(String text) {
 		ObjectNode n = JSON.createObjectNode();
 		n.put("summary", text);
 		return JSON.writeValueAsString(n);

@@ -58,5 +58,6 @@ class OpsPropertiesTests {
 		assertThat(ops.seedDir()).isEqualTo("../data/seed");
 		assertThat(ops.privateDir()).isEqualTo("../data/private");
 		assertThat(ops.seedPlanFile()).isEqualTo("../docs/planning/seed-plan.csv");
+		assertThat(ops.measurePostIds()).isEmpty();
 	}
 }

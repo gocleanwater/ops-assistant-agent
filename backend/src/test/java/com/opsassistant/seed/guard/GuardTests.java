@@ -165,6 +165,28 @@ class GuardTests {
 	// ---------- 예산 ----------
 
 	@Test
+	void usageMinusGivesWhatWasAddedSince() {
+		TokenLlm llm = new TokenLlm();
+		llm.add(1_000_000, 0);
+		llm.add(500_000, 100_000);
+		llm.add(0, 50_000);
+		BudgetGuard guard = new BudgetGuard(llm, IN, OUT, null);
+		guard.call(call(CallType.TYPE_JUDGE));
+		BudgetGuard.Usage earlier = guard.usage();
+
+		guard.call(call(CallType.SUMMARY));
+		guard.call(call(CallType.SUMMARY));
+		BudgetGuard.Usage since = guard.usage().minus(earlier);
+
+		assertThat(since.callsByType()).containsEntry(CallType.SUMMARY, 2).doesNotContainKey(CallType.TYPE_JUDGE);
+		assertThat(since.totalCalls()).isEqualTo(2);
+		assertThat(since.inputTokens()).isEqualTo(500_000L);
+		assertThat(since.outputTokens()).isEqualTo(150_000L);
+		// 0.5M × $4 + 0.15M × $20 = 2 + 3 = $5
+		assertThat(since.costUsd()).isEqualByComparingTo("5");
+	}
+
+	@Test
 	void budgetGuardAccumulatesTokensAndCost() {
 		TokenLlm llm = new TokenLlm();
 		llm.add(1_000_000, 0);

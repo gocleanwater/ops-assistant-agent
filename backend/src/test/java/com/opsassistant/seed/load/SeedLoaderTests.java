@@ -81,7 +81,7 @@ class SeedLoaderTests {
 				o.budgetLimitUsd(), o.priceInputPerMtokUsd(), o.priceOutputPerMtokUsd(),
 				o.seedProcessLimit(), o.replayGapMaxMs(), o.reviewExcerptChars(), o.postPageSize(),
 				o.pendingPreviewChars(), o.visitorRetentionDays(), o.banner(), o.corsAllowedOrigins(), o.ragBaseUrl(),
-				fx.seedDir.toString(), fx.privateDir.toString(), fx.planFile.toString());
+				fx.seedDir.toString(), fx.privateDir.toString(), fx.planFile.toString(), o.measurePostIds());
 		return new SeedLoader(p, apps, markets, posts, updates, changeItems, releaseNotes, clauses, tx, snapshots);
 	}
 
@@ -449,11 +449,11 @@ class SeedLoaderTests {
 	void loadNeverLogsBodiesOrSourceRefs(CapturedOutput output) {
 		fx.review(SeedFixture.POCKET, "ja", "secret-ref-77", "2026-03-01", "1.0", "비밀 본문 문장입니다");
 		fx.plan("secret-ref-77", "REVIEW", "PENDING", ""); // 멈춤을 일으킨다
-		SeedRunner runner = new SeedRunner(loader(500));
+		SeedRunner runner = new SeedRunner(loader(500), null, null, null);
 		assertThat(runner.execute(args("load"))).isEqualTo(1);
 		setUp();
 		fx.review(SeedFixture.POCKET, "ja", "secret-ref-77", "2026-03-01", "1.0", "비밀 본문 문장입니다");
-		runner = new SeedRunner(loader(500));
+		runner = new SeedRunner(loader(500), null, null, null);
 		assertThat(runner.execute(args("load"))).isZero();
 		assertThat(output.getAll()).doesNotContain("비밀 본문").doesNotContain("secret-ref-77").doesNotContain("지어낸 본문")
 				.doesNotContain("g-002");
@@ -462,10 +462,49 @@ class SeedLoaderTests {
 
 	@Test
 	void runnerRejectsUnknownOrMissingCommandWithExitCode2() {
-		SeedRunner runner = new SeedRunner(loader(500));
+		SeedRunner runner = new SeedRunner(loader(500), null, null, null);
 		assertThat(runner.execute(args("nope"))).isEqualTo(2);
 		assertThat(runner.execute(new org.springframework.boot.DefaultApplicationArguments())).isEqualTo(2);
 		assertThat(count("select count(*) from app")).isZero();
+	}
+
+	// ---------- reload (작업 3-7) ----------
+
+	@Autowired com.opsassistant.seed.process.PostProcessor processor;
+	@Autowired com.opsassistant.seed.process.IssueStage issueStage;
+	@Autowired org.springframework.beans.factory.ObjectProvider<com.opsassistant.seed.port.LlmPort> llm;
+	@Autowired org.springframework.beans.factory.ObjectProvider<com.opsassistant.seed.port.RagSearchPort> rag;
+
+	@Test
+	void reloadClearsLoadedTablesAndLoadsAgain(CapturedOutput output) throws Exception {
+		SeedLoader first = loader(500);
+		first.load();
+		int postsBefore = count("select count(*) from post");
+		int clausesBefore = count("select count(*) from manual_clause");
+		// 처리 결과와 방문자 상태가 있는 DB
+		String postId = jdbc.queryForObject("select id from post where seed_role = 'INITIAL' order by id limit 1", String.class);
+		jdbc.update("insert into issue (id, package_id, title, origin, created_at) values ('ISS-001', 'test.livly', '이슈', 'FIXED', now())");
+		jdbc.update("insert into post_judgment (post_id, result, issue_id) values (?, 'NEW_ISSUE', 'ISS-001')", postId);
+		jdbc.update("insert into issue_membership (post_id, issue_id) values (?, 'ISS-001')", postId);
+		jdbc.update("insert into visitor (id, first_seen_at, last_seen_at) values ('cccccccc-cccc-cccc-cccc-cccccccccccc', now(), now())");
+		// 시드 파일을 고쳤다: 문의 한 건과 조항 한 건이 늘었다.
+		fx.inquiry("Q-001", "INITIAL", true).plan("Q-001", "INQUIRY", "INITIAL", "3");
+		fx.manual = SeedFixture.defaultManual() + "\n## M-03 [HANDOFF] 개발팀 전달\n대상: REVIEW, INQUIRY\n전달한다.\n";
+		Files.delete(fx.privateDir.resolve("post-ids.csv"));
+		com.opsassistant.seed.cli.SeedCommands commands = new com.opsassistant.seed.cli.SeedCommands(ops, jdbc, loader(500),
+				processor, issueStage, apps, rag.getObject(), llm, snapshots);
+
+		LoadReport report = commands.reload();
+
+		assertThat(count("select count(*) from post")).isEqualTo(postsBefore + 1);
+		assertThat(count("select count(*) from manual_clause")).isEqualTo(clausesBefore + 1);
+		assertThat(count("select count(*) from post where id = 'Q-001'")).isEqualTo(1);
+		for (String table : List.of("post_judgment", "issue", "issue_membership", "visitor", "run", "draft")) {
+			assertThat(count("select count(*) from " + table)).as(table).isZero();
+		}
+		assertThat(Files.exists(fx.privateDir.resolve("post-ids.csv"))).isTrue();
+		assertThat(report.exportedPosts()).isEqualTo(postsBefore + 1);
+		assertThat(output.getAll()).contains("RAG 재색인").contains("check").contains("process");
 	}
 
 	static org.springframework.boot.ApplicationArguments args(String command) {
