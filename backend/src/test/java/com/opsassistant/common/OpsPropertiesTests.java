@@ -41,7 +41,7 @@ class OpsPropertiesTests {
 		assertThat(ops.claudeTimeoutSec()).isEqualTo(60);
 		assertThat(ops.ragTimeoutSec()).isEqualTo(10);
 		assertThat(ops.retryCount()).isEqualTo(1);
-		assertThat(ops.maxOutputTokens()).isNull();
+		assertThat(ops.maxOutputTokens()).isEqualTo(1024);
 		assertThat((BigDecimal) ops.budgetLimitUsd()).isNull();
 		assertThat(ops.seedProcessLimit()).isNull();
 		assertThat(ops.replayGapMaxMs()).isEqualTo(2000);
