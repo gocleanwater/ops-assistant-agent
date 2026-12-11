@@ -325,9 +325,13 @@ public class PrepCardStage {
 
 	// ---- Claude 호출과 검증(FR-09, FR-10) ----
 
+	/** 형식 오류·"예측" 각각의 재요청 횟수. */
+	static final int MAX_RETRIES = 1;
+
 	/**
-	 * 응답이 구조에 맞지 않거나 서술 칸에 "예측"이 있으면 한 번 다시 요청한다("예측"이면 그 낱말을 빼라는 문장을 덧붙인다). 두 번째도
-	 * "예측"이면 {@link PrepCardStageException}, 구조에 맞지 않으면 {@link PortCallException}.
+	 * 응답이 구조에 맞지 않거나 서술 칸에 "예측"이 있으면 다시 요청한다("예측"이 한 번 나온 뒤로는 그 낱말을 빼라는 문장을 덧붙인다).
+	 * 두 경우의 재요청 횟수는 따로 센다(각 {@value #MAX_RETRIES}번). "예측"이 다시 나오면 {@link PrepCardStageException}, 구조에 맞지
+	 * 않는 응답이 다시 나오면 {@link PortCallException}.
 	 */
 	private PrepReply ask(String cardId, ChangeItem item, List<String> candidateIds, List<String> clauseIds,
 			Basis basis, LlmUsage usage) {
@@ -335,22 +339,26 @@ public class PrepCardStage {
 				item.getDescription());
 		List<PrepCandidateInput> candidates = candidateIds.stream().map(id -> candidateInput(id, basis)).toList();
 		List<ClauseInput> clauseInputs = clauseInputs(clauseIds);
-		boolean hadWord = false;
-		for (int attempt = 0; attempt < 2; attempt++) {
-			LlmCall call = hadWord ? prompts.prepItemRetry(input, candidates, clauseInputs)
+		int formatRetries = 0;
+		int wordRetries = 0;
+		while (true) {
+			LlmCall call = wordRetries > 0 ? prompts.prepItemRetry(input, candidates, clauseInputs)
 					: prompts.prepItem(input, candidates, clauseInputs);
 			LlmReply reply = llm.call(call);
 			usage.add(reply);
 			PrepReply parsed = PrepReply.parse(reply.json());
-			hadWord = parsed != null && parsed.hasForbiddenWord();
-			if (parsed != null && !hadWord) {
+			if (parsed == null) {
+				if (formatRetries++ >= MAX_RETRIES) {
+					throw new PortCallException("PREP_ITEM 응답이 두 번 구조에 맞지 않음: " + cardId, null);
+				}
+			} else if (parsed.hasForbiddenWord()) {
+				if (wordRetries++ >= MAX_RETRIES) {
+					throw new PrepCardStageException("다시 요청한 응답에도 금지 낱말이 있음: " + cardId);
+				}
+			} else {
 				return parsed;
 			}
 		}
-		if (hadWord) {
-			throw new PrepCardStageException("준비 카드 생성 실패: 다시 요청한 응답에도 금지 낱말이 있음: " + cardId);
-		}
-		throw new PortCallException("PREP_ITEM 응답이 두 번 구조에 맞지 않음: " + cardId, null);
 	}
 
 	private PrepCandidateInput candidateInput(String issueId, Basis basis) {

@@ -10,6 +10,7 @@ import com.opsassistant.seed.load.LoadReport;
 import com.opsassistant.seed.load.SeedLoader;
 import com.opsassistant.seed.port.BudgetExceededException;
 import com.opsassistant.seed.port.LlmPort;
+import com.opsassistant.seed.port.PortCallException;
 import com.opsassistant.seed.port.RagHealth;
 import com.opsassistant.seed.port.RagSearchPort;
 import com.opsassistant.seed.process.IssueStage;
@@ -184,16 +185,28 @@ public class SeedCommands {
 	// ---- 도우미 ----
 
 	/**
-	 * ⑤·⑥ 단계를 돌리고, 실패하면 어느 단계인지 알리는 한 줄(본문·원인 메시지 없음)로 바꿔 던진다. 예산 초과는 그대로 던진다
-	 * (실행기가 사유를 알린다). 원인은 cause로만 남긴다.
+	 * ⑤·⑥ 단계를 돌리고, 실패하면 단계 이름을 앞에 붙인 한 줄로 바꿔 던진다. {@link SeedCommandException}은 원래 메시지(사람이 할 일
+	 * 안내)를 그대로 잇고, {@link PortCallException}은 "다시 실행하면 이어서 합니다"를 붙이며 원인 메시지는 넣지 않는다. 그 밖의 오류는
+	 * 종류만 알린다. 예산 초과는 그대로 던진다(실행기가 사유를 알린다). 원인은 cause로 남긴다.
 	 */
 	private static List<String> stage(String name, Supplier<List<String>> run) {
 		try {
 			return run.get();
 		} catch (BudgetExceededException e) {
 			throw e;
-		} catch (RuntimeException e) {
+		} catch (SeedCommandException e) {
+			// 사람이 고칠 일을 알리는 실패: 원래 안내를 그대로 둔다(다시 돌려도 같은 결과).
+			SeedCommandException failure = new SeedCommandException(name + " 실패: " + e.getMessage());
+			failure.initCause(e);
+			throw failure;
+		} catch (PortCallException e) {
+			// 외부 호출 실패: 다시 돌리면 된다. 원인 메시지에는 입력이 들어갈 수 있어 넣지 않는다.
 			SeedCommandException failure = new SeedCommandException(name + " 실패. 다시 실행하면 이어서 합니다");
+			failure.initCause(e);
+			throw failure;
+		} catch (RuntimeException e) {
+			SeedCommandException failure = new SeedCommandException(
+					name + " 실패: 예상하지 못한 오류(" + e.getClass().getSimpleName() + ")");
 			failure.initCause(e);
 			throw failure;
 		}

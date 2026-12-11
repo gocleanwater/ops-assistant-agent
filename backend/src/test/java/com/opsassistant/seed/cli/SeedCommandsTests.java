@@ -385,6 +385,42 @@ class SeedCommandsTests {
 	}
 
 	@Test
+	void pendingTwoOnSameIssueKeepsOriginalGuidance(CapturedOutput output) {
+		data.issue("ISS-001", PKG, "타이틀 복귀 오류", "유료 구역에서 타이틀로 돌아감");
+		pending("Q-P1", "재생 대기 글 하나");
+		pending("Q-P2", "재생 대기 글 둘");
+		for (String id : List.of("Q-P1", "Q-P2")) {
+			judgments.save(new PostJudgment(id, TypeLabel.BUG, com.opsassistant.common.type.BugSymptom.HAS, "증상",
+					com.opsassistant.common.type.Urgency.NORMAL, "이유", "단계", PostResult.ATTACHED, null, "ISS-001",
+					"같은 증상", null));
+		}
+		snapshots.invalidateAll();
+		healthMatchesDb();
+
+		assertThat(runner().execute(args("process"))).isEqualTo(1);
+
+		assertThat(output.getAll()).contains("⑤ 재생 대기 글 처리 실패: 같은 이슈에 붙는 재생 대기 글이 두 건 이상입니다")
+				.contains("시드 확정표의 재생 대기 글 선택을 바꾼 뒤 재처리하세요")
+				.doesNotContain("다시 실행하면 이어서 합니다");
+	}
+
+	@Test
+	void prepPredictionTwiceKeepsOriginalMessage(CapturedOutput output) {
+		plannedUpdate();
+		healthMatchesDb();
+		ObjectNode bad = (ObjectNode) JSON.readTree(prepItemNone());
+		bad.put("watchItem", "예측: 문의가 늘 수 있다");
+		llm().enqueue(CallType.PREP_ITEM, JSON.writeValueAsString(bad));
+		llm().enqueue(CallType.PREP_ITEM, JSON.writeValueAsString(bad));
+
+		assertThat(runner().execute(args("process"))).isEqualTo(1);
+
+		assertThat(output.getAll())
+				.contains("⑥ 준비 카드 생성 실패: 다시 요청한 응답에도 금지 낱말이 있음: PRC-pkg-3.3.0-r1")
+				.doesNotContain("다시 실행하면 이어서 합니다");
+	}
+
+	@Test
 	void budgetStopKeepsFinishedPostsAndResumes() {
 		data.review("R-1", PKG, Market.JP, "2026-11-20", 1, "첫째 글");
 		data.review("R-2", PKG, Market.JP, "2026-11-21", 2, "둘째 글");

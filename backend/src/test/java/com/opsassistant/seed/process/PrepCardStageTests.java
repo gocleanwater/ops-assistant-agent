@@ -518,6 +518,39 @@ class PrepCardStageTests {
 	}
 
 	@Test
+	void malformedRetryThenPredictionGetsOwnRetry() {
+		ObjectNode bad = reply("", List.of(), "", "");
+		bad.put("watchItem", "예측: 문의가 늘 수 있다");
+		llm().enqueue(CallType.PREP_ITEM, "{\"basisIssueId\":\"\"}");
+		llm().enqueue(CallType.PREP_ITEM, json(bad));
+		llm().enqueue(CallType.PREP_ITEM, none());
+		llm().enqueue(CallType.PREP_ITEM, none());
+
+		stage.processAll(PKG);
+
+		List<LlmCall> calls = llm().calls(CallType.PREP_ITEM);
+		assertThat(calls).hasSize(4);
+		assertThat(calls.get(1).user()).doesNotContain("앞 응답에 '예측'이 있었다");
+		assertThat(calls.get(2).user()).contains("앞 응답에 '예측'이 있었다");
+		assertThat(count("prep_card")).isEqualTo(1);
+	}
+
+	@Test
+	void predictionRetryThenMalformedGetsOwnRetry() {
+		ObjectNode bad = reply("", List.of(), "", "");
+		bad.put("watchItem", "예측: 문의가 늘 수 있다");
+		llm().enqueue(CallType.PREP_ITEM, json(bad));
+		llm().enqueue(CallType.PREP_ITEM, "{\"basisIssueId\":\"\"}");
+		llm().enqueue(CallType.PREP_ITEM, none());
+		llm().enqueue(CallType.PREP_ITEM, none());
+
+		stage.processAll(PKG);
+
+		assertThat(llm().calls(CallType.PREP_ITEM)).hasSize(4);
+		assertThat(count("prep_card")).isEqualTo(1);
+	}
+
+	@Test
 	void basisCountsCopiedFromFixedData() {
 		pendingPost("P-1", "ISS-001"); // 재생 대기 글은 근거 건수에 들어가지 않는다.
 		rag().postsResult(List.of(new PostHit("R-1", 0.9)));

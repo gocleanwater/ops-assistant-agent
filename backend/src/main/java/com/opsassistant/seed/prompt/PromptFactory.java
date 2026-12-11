@@ -242,7 +242,7 @@ public class PromptFactory {
 		ChangeItemInput related = c.relatedChangeItem();
 		String relatedLine = related == null ? "관련 가능성 항목 없음"
 				: "관련 가능성 항목: " + plain(related.id()) + " / 종류: " + related.kind() + " / 제목: "
-						+ plain(related.title());
+						+ TagSanitizer.wrap(RELEASE_NOTE, nullToEmpty(related.title()));
 		return "이슈 ID: " + plain(c.issueId()) + "\n"
 				+ "이름: " + plain(c.title()) + "\n"
 				+ TagSanitizer.wrap(ISSUE_SUMMARY, c.summary()) + "\n"
