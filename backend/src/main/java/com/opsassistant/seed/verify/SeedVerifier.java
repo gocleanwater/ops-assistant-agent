@@ -33,7 +33,9 @@ import org.springframework.stereotype.Component;
  * ① 판정과 소속이 같다(ERD 3.2) ② 판정에 목록 밖 값(UNPROCESSED 등)이 없다 ③ 초기 글이 모두 판정을 가진다
  * ④ 글 1건 이상인 고정 이슈마다 티켓 초안이 있다 ⑤ 실제 리뷰·직접 입력 글에 가상 표시가 없다(NFR-03, 계정 표는 만들지 않는다)
  * ⑥ NFR-07 ①의 지시문 글이 시연 이슈에 붙지 않았다 ⑦ EV-04: seed-plan-summary.md ③의 네 값과 코드가 센 값이 같다
- * ⑧ 이슈마다 재생 대기 ATTACHED 글은 한 건까지(기능명세서 3.5, ERD 3.2).
+ * ⑧ 이슈마다 재생 대기 ATTACHED 글은 한 건까지(기능명세서 3.5, ERD 3.2) ⑨ 재생 대기 글마다 판정과 실행 기록이 있고
+ * PENDING_REPLAY 이슈마다 티켓 초안이 있다(⑤) ⑩ 예정 업데이트마다 준비 카드가 있고 항목이 1개 이상이며 저장된 문구에 "예측"이 없고 카드의
+ * 실행 기록 단계가 네 개다(⑥, 기능명세서 3.6).
  * 어긋난 항목을 모두 모아 돌려준다(빈 목록 = 통과). 문구에는 글·이슈 ID와 건수만 넣고 본문·원본 리뷰 ID는 넣지 않는다.
  * DB는 읽기만 한다.
  */
@@ -80,6 +82,8 @@ public class SeedVerifier {
 		checkTickets(failures);
 		checkRealPostsNotSynthetic(failures);
 		checkOnePendingPerIssue(failures);
+		checkPendingPosts(failures);
+		checkPrepCards(failures);
 		Optional<String> demoIssue;
 		try {
 			demoIssue = demoIssueId(planFile);
@@ -173,6 +177,52 @@ public class SeedVerifier {
 				+ "and j.issue_id is not null group by j.issue_id having count(*) > 1 order by j.issue_id", rs -> {
 					failures.add("이슈 " + rs.getString("issue_id") + ": 붙는 재생 대기 글이 두 건 이상("
 							+ rs.getString("post_ids") + ")");
+				});
+	}
+
+	/** ⑤: 재생 대기 글마다 판정과 실행 기록, PENDING_REPLAY 이슈마다 티켓 초안. */
+	private void checkPendingPosts(List<String> failures) {
+		List<String> noJudgment = jdbc.queryForList("select p.id from post p where p.seed_role = 'PENDING' "
+				+ "and not exists (select 1 from post_judgment j where j.post_id = p.id) order by p.id", String.class);
+		if (!noJudgment.isEmpty()) {
+			failures.add("판정이 없는 재생 대기 글 " + noJudgment.size() + "건: " + listed(noJudgment));
+		}
+		List<String> noRun = jdbc.queryForList("select p.id from post p where p.seed_role = 'PENDING' "
+				+ "and exists (select 1 from post_judgment j where j.post_id = p.id) "
+				+ "and not exists (select 1 from run r where r.post_id = p.id) order by p.id", String.class);
+		if (!noRun.isEmpty()) {
+			failures.add("실행 기록이 없는 재생 대기 글 " + noRun.size() + "건: " + listed(noRun));
+		}
+		for (String id : jdbc.queryForList("select i.id from issue i where i.origin = 'PENDING_REPLAY' "
+				+ "and not exists (select 1 from draft d where d.issue_id = i.id and d.kind = 'TICKET') order by i.id",
+				String.class)) {
+			failures.add("이슈 " + id + ": 재생 대기 글이 만든 이슈인데 티켓 초안이 없음");
+		}
+	}
+
+	/** ⑥: 예정 업데이트마다 준비 카드(항목 1개 이상, "예측" 없음, 실행 기록 단계 4개). */
+	private void checkPrepCards(List<String> failures) {
+		for (String id : jdbc.queryForList("select u.id from app_update u "
+				+ "left join release_note n on n.update_id = u.id and not n.superseded "
+				+ "left join prep_card c on c.release_note_id = n.id where u.planned and c.id is null order by u.id",
+				String.class)) {
+			failures.add("예정 업데이트 " + id + ": 준비 카드가 없음");
+		}
+		for (String id : jdbc.queryForList("select c.id from prep_card c where not exists "
+				+ "(select 1 from prep_card_item i where i.card_id = c.id) order by c.id", String.class)) {
+			failures.add("준비 카드 " + id + ": 항목이 없음");
+		}
+		for (String id : jdbc.queryForList("select distinct i.card_id from prep_card_item i "
+				+ "where i.narrative::text like '%예측%' or coalesce(i.basis_reason, '') like '%예측%' "
+				+ "order by i.card_id", String.class)) {
+			failures.add("준비 카드 " + id + ": 저장된 문구에 금지 낱말 \"예측\"이 있음");
+		}
+		jdbc.query("select c.id, (select count(*) from run_step s where s.run_id = r.id) as steps "
+				+ "from prep_card c left join run r on r.prep_card_id = c.id "
+				+ "where r.id is null or (select count(*) from run_step s where s.run_id = r.id) <> 4 order by c.id",
+				rs -> {
+					failures.add("준비 카드 " + rs.getString("id") + ": 실행 기록의 단계가 네 개가 아님("
+							+ rs.getInt("steps") + "개)");
 				});
 	}
 
