@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -76,5 +76,40 @@ describe('묶인 글 목록', () => {
     expect(await screen.findByRole('heading', { name: '묶인 글 14건' })).toBeInTheDocument()
     rerender(wrap(posts('ISS-001', 'DEVICE')))
     expect(screen.queryByRole('heading', { name: '묶인 글 14건' })).toBeNull()
+  })
+
+  it('마지막 쪽의 마지막 글을 옮겨 쪽이 비면 앞 쪽으로 돌아온다', async () => {
+    const mock = createMockApi({
+      latencyMs: 0,
+      stepGapMs: 0,
+      storage: createMemoryStorage(),
+      getVisitorId: () => VISITOR_ID,
+    })
+    const template = (await mock.getIssuePosts('ISS-001')).items
+    // 21건 중 2쪽에 1건만 남은 상태에서 그 글을 옮기면(total 20) 2쪽이 비어 돌아온다
+    let moved = false
+    const getIssuePosts = vi.fn(async (_id: string, query?: IssuePostsQuery): Promise<PostPage> => {
+      const page = query?.page ?? 0
+      const total = moved ? 20 : 21
+      const items = page === 0 ? template.slice(0, 20) : moved ? [] : template.slice(0, 1)
+      return { items, page, size: PAGE_SIZE, total }
+    })
+    restore = setApiForTest({ ...mock, getIssuePosts })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <IssuePosts issueId="ISS-001" missingInfoKey={null} missingLabel={null} onClearFilter={() => {}} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText('1–20 / 전체 21건')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '다음' }))
+    expect(await screen.findByText('21–21 / 전체 21건')).toBeInTheDocument()
+
+    moved = true
+    await queryClient.invalidateQueries()
+    await waitFor(() => expect(screen.getByText('1–20 / 전체 20건')).toBeInTheDocument())
+    expect(screen.queryByText('21–20 / 전체 20건')).toBeNull()
   })
 })

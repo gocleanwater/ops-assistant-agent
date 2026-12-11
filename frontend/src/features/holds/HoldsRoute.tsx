@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useHolds } from '@/api/hooks'
 import { CenterPane, RightPane } from '@/app/panes'
 import { Callout } from '@/components/Callout'
+import { useRetreatEmptyPage } from '@/lib/useRetreatEmptyPage'
 import {
   HOLDS_DESCRIPTION,
   HOLDS_EMPTY,
@@ -21,10 +22,7 @@ export function HoldsRoute() {
   const flow = useMoveFlow(packageId, true)
 
   // 마지막 쪽의 글을 다 옮겨 쪽이 비면 앞 쪽으로 돌아간다
-  const emptyPage = holds.data && !holds.isPlaceholderData && holds.data.items.length === 0 && holds.data.total > 0
-  useEffect(() => {
-    if (emptyPage && page > 0) setPage(page - 1)
-  }, [emptyPage, page])
+  useRetreatEmptyPage(page, setPage, holds.data, holds.isPlaceholderData)
 
   return (
     <>

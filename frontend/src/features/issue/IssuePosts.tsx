@@ -6,6 +6,7 @@ import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { Pagination } from '@/components/Pagination'
 import { PostRow } from '@/components/PostRow'
 import { Section } from '@/components/Section'
+import { useRetreatEmptyPage } from '@/lib/useRetreatEmptyPage'
 import {
   NO_POSTS,
   POSTS_LOADING,
@@ -55,6 +56,8 @@ function ScopedIssuePosts({
     ...(missingInfoKey ? { missingInfoKey } : {}),
     ...(at ? { at } : {}),
   })
+  // 마지막 쪽의 마지막 글을 옮겨 쪽이 비면 앞 쪽으로 돌아간다
+  useRetreatEmptyPage(page, setPage, posts.data, posts.isPlaceholderData)
   const localRef = useRef<HTMLDivElement>(null)
   const ref = sectionRef ?? localRef
 
