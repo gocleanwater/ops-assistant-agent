@@ -1,4 +1,4 @@
-// 처리 과정 영역 (02-functional-spec 5.2 맨 아래, SC-2 ①⑤). TimelinePanel의 "처리 과정" section 안에 들어간다.
+// 처리 과정 영역 (02-functional-spec 5.2 맨 아래, SC-2 ①⑤). 새 글 넣기 화면(ReplayRoute)의 "처리 과정" 칸에 들어간다.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -9,13 +9,13 @@ import { Badge, ChannelBadge, SyntheticBadge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Callout } from '@/components/Callout'
 import { ClampedText } from '@/components/Disclosure'
-import { PROCESS_EMPTY_NOTE } from '@/features/timeline/TimelinePanel'
 import { holdReasonLabel } from '@/lib/labels'
 import {
   HOLD_LINK_LABEL,
   HOLD_RESULT_TEXT,
   ISSUE_LINK_LABEL,
   NOT_GROUPED_RESULT_TEXT,
+  PROCESS_EMPTY_NOTE,
   PREP_CARD_LINK_LABEL,
   PREP_CARD_RESULT_TEXT,
   REASON_PREFIX,
@@ -31,8 +31,8 @@ import {
 } from './constants'
 import { useReplay, type ReplayState, type ReplayTarget } from './replayContext'
 
-/** 세 단이 되는 최소 폭(AppShell과 같은 값). 이보다 좁으면 재생 시작 때 이 영역으로 스크롤한다 */
-const WIDE_QUERY = '(min-width: 1280px)'
+/** 새 글 넣기 화면이 두 칸이 되는 최소 폭(Tailwind lg). 이보다 좁으면 재생 시작 때 이 영역으로 스크롤한다 */
+const WIDE_QUERY = '(min-width: 1024px)'
 
 const LINK_CLASS = 'font-medium text-accent underline underline-offset-2'
 
@@ -101,7 +101,7 @@ function ArrivedStep({ step }: { step: StepCompleted }) {
     <li
       ref={ref}
       tabIndex={clamped ? 0 : undefined}
-      className={`line-clamp-2 rounded break-words hover:line-clamp-none focus:line-clamp-none ${failed ? 'font-medium text-danger' : 'text-ink'}`}
+      className={`line-clamp-2 rounded-md break-words tabular-nums hover:line-clamp-none focus:line-clamp-none ${failed ? 'font-medium text-danger' : 'text-ink'}`}
     >
       {step.seq}. {step.label} —{' '}
       {skipped ? (
@@ -178,7 +178,7 @@ function ResultBlock({
 }) {
   const { target, result, message } = state
   return (
-    <Callout tone="green" role="group" aria-label={RESULT_GROUP_LABEL} className="space-y-1">
+    <Callout tone="gray" role="group" aria-label={RESULT_GROUP_LABEL} className="space-y-1">
       {result && 'post' in result && (
         <PostResultSummary packageId={packageId} result={result} timeline={timeline} />
       )}
@@ -225,20 +225,29 @@ export function ProcessPanel({ packageId }: { packageId: string }) {
 
   return (
     <div ref={rootRef} className="min-w-0 space-y-2">
-      {state.label && <Badge tone="purple">{state.label}</Badge>}
+      {state.label && <Badge tone="gray">{state.label}</Badge>}
       <TargetLine target={target} timeline={timeline.data} />
-      <ol aria-label={STEPS_LIST_LABEL} aria-live="polite" className="space-y-1.5 text-sm">
+      <ol
+        aria-label={STEPS_LIST_LABEL}
+        aria-live="polite"
+        className="space-y-2 border-l border-line-strong pl-4 text-sm leading-normal"
+      >
         {state.steps.map((step, index) => (
           <ArrivedStep key={`${index}-${step.seq}`} step={step} />
         ))}
         {waiting.map((code, index) => (
-          <li key={`planned-${state.steps.length + index}`} className="break-words text-faint">
+          // 도착한 단계 바로 다음 하나가 지금 처리 중인 단계다
+          <li
+            key={`planned-${state.steps.length + index}`}
+            aria-current={index === 0 ? 'step' : undefined}
+            className={`break-words tabular-nums ${index === 0 ? 'font-medium text-ink' : 'text-faint'}`}
+          >
             {state.steps.length + index + 1}. {stepName(code)}
           </li>
         ))}
       </ol>
       {busy && (
-        <p role="status" className="text-sm text-accent">
+        <p role="status" className="text-sm text-sub">
           {RUNNING_NOTE}
         </p>
       )}
