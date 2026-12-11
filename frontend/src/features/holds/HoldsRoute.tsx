@@ -1,20 +1,22 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useHolds } from '@/api/hooks'
-import { CenterPane, RightPane } from '@/app/panes'
+import { PageRegion } from '@/app/panes'
+import { Page } from '@/components/Page'
 import { Callout } from '@/components/Callout'
 import { useRetreatEmptyPage } from '@/lib/useRetreatEmptyPage'
 import {
   HOLDS_DESCRIPTION,
   HOLDS_EMPTY,
-  HOLDS_RIGHT_LABEL,
-  HOLDS_RIGHT_TEXT,
+  HOLDS_GUIDE_REGION,
+  HOLDS_GUIDE,
   HOLDS_TITLE,
 } from './constants'
+import { HoldsTabs } from './HoldsTabs'
 import { PostListPanel } from './PostListPanel'
 import { useMoveFlow } from './useMoveFlow'
 
-/** 보류함 라우트: 가운데에 보류 글 목록과 "옮기기", 오른쪽에 짧은 안내 */
+/** 보류함 라우트: 위에 보류함 탭, 그 아래 보류 글 목록과 "옮기기", 맨 아래 짧은 안내 */
 export function HoldsRoute() {
   const { packageId = '' } = useParams()
   const [page, setPage] = useState(0)
@@ -25,10 +27,10 @@ export function HoldsRoute() {
   useRetreatEmptyPage(page, setPage, holds.data, holds.isPlaceholderData)
 
   return (
-    <>
-      <CenterPane label={HOLDS_TITLE}>
+    <Page title={HOLDS_TITLE}>
+      <HoldsTabs packageId={packageId} current="holds" />
+      <PageRegion label={HOLDS_TITLE}>
         <PostListPanel
-          title={HOLDS_TITLE}
           description={HOLDS_DESCRIPTION}
           emptyText={HOLDS_EMPTY}
           query={holds}
@@ -37,10 +39,10 @@ export function HoldsRoute() {
           notice={flow.notice}
         />
         {flow.dialog}
-      </CenterPane>
-      <RightPane label={HOLDS_RIGHT_LABEL}>
-        <Callout>{HOLDS_RIGHT_TEXT}</Callout>
-      </RightPane>
-    </>
+      </PageRegion>
+      <PageRegion label={HOLDS_GUIDE_REGION} className="mt-6">
+        <Callout>{HOLDS_GUIDE}</Callout>
+      </PageRegion>
+    </Page>
   )
 }

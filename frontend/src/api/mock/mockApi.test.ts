@@ -10,7 +10,19 @@ import type {
   StepCompleted,
   TicketDraft,
 } from '../types'
-import { PACKAGE_ID } from './fixtures'
+import { isWithin } from './dates'
+import {
+  CLAUSES,
+  COLLECTION_END,
+  DEMO_DATE,
+  DRAFTS,
+  ISSUES,
+  MARKET_WINDOWS,
+  PACKAGE_ID,
+  POSTS,
+  PREP_CARDS,
+  UPDATES,
+} from './fixtures'
 import { createMockApi, type MockApiOptions } from './mockApi'
 import { MOCK_STATE_KEY_PREFIX } from './mockServer'
 
@@ -202,7 +214,8 @@ describe('타임라인 (SC-1)', () => {
 
     const update310 = timeline.updates.find((update) => update.id === UPDATE_310)
     expect(update310?.baseDateEstimated).toBe(true)
-    expect(update310?.issues.map((issue) => issue.id)).toEqual(['ISS-001'])
+    // 긴급도 → 글 수 순. ISS-004는 증가, ISS-005는 변화 없음(업데이트 전부터 있던 문제)
+    expect(update310?.issues.map((issue) => issue.id)).toEqual(['ISS-001', 'ISS-004', 'ISS-005'])
     const issue = update310!.issues[0]
     expect(issue).toMatchObject({
       title: '타이틀 복귀 오류',
@@ -240,9 +253,9 @@ describe('타임라인 (SC-1)', () => {
     expect(byUpdate).toEqual({
       'UPD-livly-3.3.0': [],
       'UPD-livly-3.2.0': [],
-      'UPD-livly-3.1.1': ['ISS-003'],
-      'UPD-livly-3.1.0': ['ISS-001'],
-      'UPD-livly-3.0.0': ['ISS-002'],
+      'UPD-livly-3.1.1': ['ISS-006', 'ISS-008', 'ISS-003'],
+      'UPD-livly-3.1.0': ['ISS-001', 'ISS-004', 'ISS-005'],
+      'UPD-livly-3.0.0': ['ISS-002', 'ISS-007', 'ISS-009'],
     })
     const iss002 = timeline.updates[4].issues[0]
     expect(iss002.counts.map((c) => [c.market, c.before.related, c.before.total, c.after.related, c.after.total, c.verdict])).toEqual([
@@ -252,15 +265,15 @@ describe('타임라인 (SC-1)', () => {
     // C-6: 3.0.0의 전 기간(10-21~11-03)이 처리 범위(11-03~11-30) 밖. C-7보다 먼저다
     expect(iss002.counts.map((c) => c.outOfRangeReason)).toEqual(['PROCESSING', 'PROCESSING'])
     expect(iss002.channelCounts).toEqual({ review: 6, inquiry: 1 })
-    const iss003 = timeline.updates[2].issues[0]
+    const iss003 = timeline.updates[2].issues.find((issue) => issue.id === 'ISS-003')!
     expect(iss003.counts.map((c) => [c.verdict, c.outOfRangeReason])).toEqual([
       ['OUT_OF_RANGE', 'COLLECTION'],
       ['OUT_OF_RANGE', 'COLLECTION'],
     ])
     expect(iss003).toMatchObject({ urgency: 'NORMAL', hasSynthetic: false, channelCounts: { review: 3, inquiry: 0 } })
 
-    expect(timeline.holdCounts).toEqual({ review: 3, inquiry: 1 })
-    expect(timeline.ungroupedHighCounts).toEqual({ review: 2, inquiry: 0 })
+    expect(timeline.holdCounts).toEqual({ review: 6, inquiry: 2 })
+    expect(timeline.ungroupedHighCounts).toEqual({ review: 4, inquiry: 1 })
     expect(timeline.unboundIssues).toEqual([])
     expect(timeline.pendingPosts.map((p) => [p.id, p.channel, p.lang, p.played, p.synthetic])).toEqual([
       ['Q-021', 'INQUIRY', 'ko', false, true],
@@ -392,18 +405,22 @@ describe('이슈 상세와 글 목록 (SC-3)', () => {
     const holds = await api.getHolds(PACKAGE_ID)
     expect(holds.items.map((post) => [post.id, post.urgency])).toEqual([
       ['R-00466', 'HIGH'],
+      ['R-00427', 'HIGH'],
       ['R-00402', 'NORMAL'],
+      ['R-00334', 'NORMAL'],
       ['Q-012', 'LOW'],
+      ['Q-016', 'LOW'],
+      ['R-00331', 'LOW'],
       ['R-00471', null],
     ])
     expect(holds.items.every((post) => post.result === 'HOLD' && post.holdReason !== null)).toBe(true)
     const long = holds.items[0]
     expect(long.excerptTruncated).toBe(true)
     expect(long.excerpt).toHaveLength(200)
-    expect(holds.items[3].typeLabel).toBeNull()
+    expect(holds.items.find((post) => post.id === 'R-00471')?.typeLabel).toBeNull()
 
     const ungrouped = await api.getUngrouped(PACKAGE_ID)
-    expect(ungrouped.total).toBe(2)
+    expect(ungrouped.total).toBe(5)
     expect(ungrouped.items.every((post) => post.urgency === 'HIGH' && post.result === 'NOT_GROUPED')).toBe(true)
   })
 })
@@ -724,10 +741,10 @@ describe('글 옮기기 (4.1, 4.2)', () => {
     expect(response.post).toMatchObject({ result: 'NOT_GROUPED', issueId: null, holdReason: null, moved: true })
 
     const timeline = await api.getTimeline(PACKAGE_ID)
-    expect(timeline.holdCounts).toEqual({ review: 2, inquiry: 1 })
-    expect(timeline.ungroupedHighCounts).toEqual({ review: 3, inquiry: 0 })
+    expect(timeline.holdCounts).toEqual({ review: 5, inquiry: 2 })
+    expect(timeline.ungroupedHighCounts).toEqual({ review: 5, inquiry: 1 })
     const ungrouped = await api.getUngrouped(PACKAGE_ID)
-    expect(ungrouped.total).toBe(3)
+    expect(ungrouped.total).toBe(6)
     expect(ungrouped.items.find((post) => post.id === 'R-00466')?.moved).toBe(true)
     await expectApiError(api.movePost('R-00466', { target: 'OTHER' }), 404, 'NOT_FOUND')
   })
@@ -760,9 +777,21 @@ describe('글 옮기기 (4.1, 4.2)', () => {
     expect(issue.impact.baseUpdate?.id).toBe('UPD-livly-3.0.0')
 
     const timeline = await api.getTimeline(PACKAGE_ID)
-    expect(timeline.updates[4].issues.map((i) => i.id)).toEqual(['ISS-002', issueId])
+    // 보통(7건) → 보통(7건, ID 순) → 보통(1건) → 낮음
+    expect(timeline.updates[4].issues.map((i) => i.id)).toEqual(['ISS-002', 'ISS-007', issueId, 'ISS-009'])
     const options = await api.getIssueOptions(PACKAGE_ID)
-    expect(options.items.map((item) => item.id)).toEqual(['ISS-001', 'ISS-002', 'ISS-003', issueId])
+    expect(options.items.map((item) => item.id)).toEqual([
+      'ISS-001',
+      'ISS-002',
+      'ISS-003',
+      'ISS-004',
+      'ISS-005',
+      'ISS-006',
+      'ISS-007',
+      'ISS-008',
+      'ISS-009',
+      issueId,
+    ])
 
     // 글을 모두 빼면 기준 업데이트 없음으로 간다
     await api.movePost('R-00402', { target: 'ISSUE', issueId: 'ISS-003' })
@@ -1061,5 +1090,297 @@ describe('리뷰 Critical 지적의 회귀 테스트', () => {
         (post) => post.channel === 'REVIEW' && post.postedOn >= '2026-11-17' && post.postedOn <= '2026-11-30',
       ),
     ).toBe(true)
+  })
+})
+
+describe('고정 데이터 불변식', () => {
+  const clauseIds = new Set(CLAUSES.map((clause) => clause.id))
+  const issueIds = new Set(ISSUES.map((issue) => issue.id))
+  const draftById = new Map(DRAFTS.map((draft) => [draft.id, draft]))
+
+  it('글 ID는 겹치지 않고 R-NNNNN / Q-NNN 형식이다', () => {
+    const ids = POSTS.map((post) => post.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const post of POSTS) {
+      expect(post.id).toMatch(post.channel === 'REVIEW' ? /^R-\d{5}$/ : /^Q-\d{3}$/)
+    }
+  })
+
+  it('REVIEW는 synthetic false이고 마켓이 있다. INQUIRY는 synthetic true이고 마켓·별점·버전이 없다', () => {
+    for (const post of POSTS) {
+      if (post.channel === 'REVIEW') {
+        expect(post.synthetic, post.id).toBe(false)
+        expect(post.market, post.id).not.toBeNull()
+        expect(post.lang, post.id).toBe(post.market === 'JP' ? 'ja' : 'ko')
+      } else {
+        expect(post.synthetic, post.id).toBe(true)
+        expect([post.market, post.rating, post.appVersion], post.id).toEqual([null, null, null])
+      }
+    }
+  })
+
+  it('날짜는 수집 범위 안이고, 앱 버전은 그 날짜에 나와 있던 버전이다', () => {
+    const releaseDateOf = new Map(UPDATES.map((update) => [update.label, update.baseDate]))
+    for (const post of POSTS) {
+      if (post.seedRole === 'PENDING') {
+        expect(post.postedOn, post.id).toBe(DEMO_DATE)
+        continue
+      }
+      expect(isWithin(post.postedOn, '2026-10-21', COLLECTION_END), post.id).toBe(true)
+      const released = post.appVersion ? releaseDateOf.get(post.appVersion) : undefined
+      if (released) expect(released <= post.postedOn, post.id).toBe(true)
+    }
+  })
+
+  it('같은 마켓·기간의 고정 REVIEW 수는 분모(total)를 넘지 않는다', () => {
+    for (const window of MARKET_WINDOWS) {
+      for (const period of [window.before, window.after]) {
+        const reviews = POSTS.filter(
+          (post) =>
+            post.channel === 'REVIEW' &&
+            post.market === window.market &&
+            isWithin(post.postedOn, period.from, period.to),
+        )
+        expect(reviews.length, `${window.updateId} ${window.market} ${period.from}~${period.to}`).toBeLessThanOrEqual(period.total)
+      }
+    }
+  })
+
+  it('글이 가리키는 이슈, 이슈가 가리키는 초안, 초안·준비 카드가 가리키는 조항이 모두 있다', () => {
+    for (const post of POSTS) {
+      if (post.issueId !== null) expect(issueIds.has(post.issueId), post.id).toBe(true)
+      expect(post.result === 'ATTACHED' || post.result === 'NEW_ISSUE', post.id).toBe(post.issueId !== null)
+      if (post.result === 'HOLD') expect(post.holdReason, post.id).not.toBeNull()
+    }
+    for (const issue of ISSUES) {
+      expect(draftById.get(issue.ticketDraftId)).toMatchObject({ kind: 'TICKET', issueId: issue.id })
+      if (issue.questionDraftId !== null) {
+        expect(draftById.get(issue.questionDraftId)).toMatchObject({ kind: 'QUESTION', issueId: issue.id })
+      }
+      for (const action of issue.actions) {
+        expect(clauseIds.has(action.clause.id), `${issue.id} ${action.clause.id}`).toBe(true)
+        expect(action.clause.number).toMatch(/^M-\d{2}$/)
+      }
+    }
+    for (const draft of DRAFTS) {
+      expect(issueIds.has(draft.issueId), draft.id).toBe(true)
+      for (const id of draft.clauseIds) expect(clauseIds.has(id), `${draft.id} ${id}`).toBe(true)
+    }
+    for (const card of PREP_CARDS) {
+      for (const item of card.items) {
+        for (const id of item.clauseIds) expect(clauseIds.has(id), `${item.id} ${id}`).toBe(true)
+        if (item.observedIssueId !== null) expect(issueIds.has(item.observedIssueId)).toBe(true)
+      }
+    }
+  })
+
+  it('같은 변경 항목 ID는 어디서나 같은 제목이다', () => {
+    const titles = new Map<string, string>()
+    const changes = [
+      ...ISSUES.flatMap((issue) => (issue.relatedChangeItem ? [issue.relatedChangeItem] : [])),
+      ...PREP_CARDS.flatMap((card) => card.items.flatMap((item) => (item.linkedChange ? [item.linkedChange] : []))),
+    ]
+    for (const change of changes) {
+      expect(titles.get(change.id) ?? change.title, change.id).toBe(change.title)
+      titles.set(change.id, change.title)
+    }
+  })
+
+  it('이슈 제목은 다른 이슈 제목을 품지 않는다(화면이 제목 글자로 이슈를 찾는다)', () => {
+    for (const issue of ISSUES) {
+      for (const other of ISSUES) {
+        if (other.id !== issue.id) expect(issue.title.includes(other.title), `${issue.id} ⊃ ${other.id}`).toBe(false)
+      }
+    }
+  })
+
+  it('모든 고정 이슈는 글이 있고 기준 업데이트가 정해지며, 초안을 열 수 있다. 확인 질문 초안은 미확인이 있을 때만', async () => {
+    const { api } = setup()
+    const timeline = await api.getTimeline(PACKAGE_ID)
+    expect(timeline.unboundIssues).toEqual([])
+    for (const fixed of ISSUES) {
+      const issue = await api.getIssue(fixed.id)
+      expect(issue.empty, fixed.id).toBe(false)
+      expect(issue.impact.baseUpdate, fixed.id).not.toBeNull()
+      const ticket = (await api.getDraft(fixed.ticketDraftId)) as TicketDraft
+      expect(ticket.locked.representativePosts.length, fixed.id).toBeGreaterThan(0)
+      const anyMissing = issue.missingInfo.some((row) => row.missing > 0)
+      expect(fixed.questionDraftId !== null, fixed.id).toBe(anyMissing)
+      if (fixed.questionDraftId) expect((await api.getDraft(fixed.questionDraftId)).kind).toBe('QUESTION')
+    }
+  })
+
+  it('새 이슈의 영향 판정: ISS-004 증가, ISS-005 변화 없음, 3.1.1·3.0.0 아래는 비교 불가', async () => {
+    const { api } = setup()
+    const verdicts = async (issueId: string) =>
+      (await api.getIssue(issueId)).impact.counts.map((count) => [count.market, count.verdict, count.outOfRangeReason])
+    expect(await verdicts('ISS-004')).toEqual([
+      ['JP', 'INCREASE', null],
+      ['KR', 'LOW_SAMPLE', null],
+    ])
+    expect(await verdicts('ISS-005')).toEqual([
+      ['JP', 'NO_CHANGE', null],
+      ['KR', 'LOW_SAMPLE', null],
+    ])
+    for (const issueId of ['ISS-006', 'ISS-008']) {
+      expect((await api.getIssue(issueId)).impact.baseUpdate?.id, issueId).toBe('UPD-livly-3.1.1')
+      expect(await verdicts(issueId)).toEqual([
+        ['JP', 'OUT_OF_RANGE', 'COLLECTION'],
+        ['KR', 'OUT_OF_RANGE', 'COLLECTION'],
+      ])
+    }
+    for (const issueId of ['ISS-007', 'ISS-009']) {
+      expect((await api.getIssue(issueId)).impact.baseUpdate?.id, issueId).toBe('UPD-livly-3.0.0')
+    }
+    expect((await api.getIssue('ISS-006')).urgency).toBe('HIGH')
+    expect((await api.getIssue('ISS-009')).urgency).toBe('LOW')
+  })
+})
+
+// 계약에 없는 목록이라 가짜 응답 모드에서만 있다(ApiClient.getNotGrouped)
+describe('묶지 않은 글 전부 (가짜 응답 모드 전용)', () => {
+  const notGroupedFixtures = POSTS.filter(
+    (post) => post.seedRole === 'INITIAL' && post.result === 'NOT_GROUPED',
+  )
+
+  it('긴급도와 상관없이 NOT_GROUPED 글 전부를 긴급도 → 날짜 늦은 순 → ID 순으로 준다', async () => {
+    const { api } = setup()
+    const first = await api.getNotGrouped!(PACKAGE_ID)
+    expect(first.total).toBe(notGroupedFixtures.length)
+    expect(first.total).toBe(29)
+    expect([first.page, first.size, first.items.length]).toEqual([0, 20, 20])
+    expect(first.items.slice(0, 10).map((post) => [post.id, post.urgency])).toEqual([
+      ['R-00496', 'HIGH'],
+      ['Q-014', 'HIGH'],
+      ['R-00455', 'HIGH'],
+      ['R-00399', 'HIGH'],
+      ['R-00328', 'HIGH'],
+      ['Q-010', 'NORMAL'],
+      ['Q-027', 'NORMAL'],
+      ['Q-023', 'NORMAL'],
+      ['R-00512', 'NORMAL'],
+      ['R-00508', 'NORMAL'],
+    ])
+    expect(first.items.every((post) => post.result === 'NOT_GROUPED' && post.issueId === null)).toBe(true)
+    // 긴급 높음 목록은 이 목록의 앞머리와 같다
+    const ungrouped = await api.getUngrouped(PACKAGE_ID)
+    expect(first.items.slice(0, ungrouped.total).map((post) => post.id)).toEqual(
+      ungrouped.items.map((post) => post.id),
+    )
+  })
+
+  it('쪽 나누기는 다른 목록과 같고, 두 쪽을 이으면 전체가 한 번씩 나온다', async () => {
+    const { api } = setup()
+    const first = await api.getNotGrouped!(PACKAGE_ID, { page: 0 })
+    const second = await api.getNotGrouped!(PACKAGE_ID, { page: 1 })
+    expect(second.items).toHaveLength(9)
+    const ids = [...first.items, ...second.items].map((post) => post.id)
+    expect(new Set(ids).size).toBe(29)
+    expect(new Set(ids)).toEqual(new Set(notGroupedFixtures.map((post) => post.id)))
+    const small = await api.getNotGrouped!(PACKAGE_ID, { page: 2, size: 5 })
+    expect(small.items.map((post) => post.id)).toEqual(ids.slice(10, 15))
+    expect((await api.getNotGrouped!(PACKAGE_ID, { page: 9 })).items).toEqual([])
+    await expectApiError(api.getNotGrouped!(PACKAGE_ID, { page: -1 }), 400, 'INVALID_REQUEST')
+    await expectApiError(api.getNotGrouped!('no.such.app'), 404, 'NOT_FOUND')
+  })
+
+  it('처리하지 않은 글(UNPROCESSED), 재생 대기 글, 보류·이슈 글은 들어가지 않는다', async () => {
+    const { api } = setup()
+    const all = await api.getNotGrouped!(PACKAGE_ID, { size: 20 })
+    const rest = await api.getNotGrouped!(PACKAGE_ID, { page: 1, size: 20 })
+    const ids = new Set([...all.items, ...rest.items].map((post) => post.id))
+    expect(ids.has('R-00501')).toBe(false)
+    for (const post of POSTS) {
+      if (post.seedRole === 'PENDING' || post.result !== 'NOT_GROUPED') {
+        expect(ids.has(post.id), post.id).toBe(false)
+      }
+    }
+  })
+
+  it("보류함에서 '그 외로 닫기' 한 글은 긴급도가 낮아도 이 목록에 moved로 들어온다", async () => {
+    const { api } = setup()
+    const response = await api.movePost('R-00331', { target: 'OTHER' })
+    expect(response.post.urgency).toBe('LOW')
+    const all = [
+      ...(await api.getNotGrouped!(PACKAGE_ID)).items,
+      ...(await api.getNotGrouped!(PACKAGE_ID, { page: 1 })).items,
+    ]
+    expect(all).toHaveLength(30)
+    expect(all.find((post) => post.id === 'R-00331')).toMatchObject({
+      result: 'NOT_GROUPED',
+      issueId: null,
+      moved: true,
+    })
+    // 긴급 높음 목록과 건수는 그대로다
+    expect((await api.getUngrouped(PACKAGE_ID)).total).toBe(5)
+    expect((await api.getTimeline(PACKAGE_ID)).ungroupedHighCounts).toEqual({ review: 4, inquiry: 1 })
+  })
+
+  it('방문자마다 따로다: 한 방문자가 닫은 글은 다른 방문자 목록에 없다', async () => {
+    const storage = createMemoryStorage()
+    const first = setup({ storage }).api
+    const second = setup({
+      storage,
+      getVisitorId: () => '11111111-2222-4333-8444-555555555555',
+    }).api
+    await first.movePost('R-00471', { target: 'OTHER' })
+    expect((await first.getNotGrouped!(PACKAGE_ID)).total).toBe(30)
+    expect((await second.getNotGrouped!(PACKAGE_ID)).total).toBe(29)
+    await first.resetVisitor()
+    expect((await first.getNotGrouped!(PACKAGE_ID)).total).toBe(29)
+  })
+})
+
+describe('고정 데이터 불변식: 일반 글(NOT_GROUPED)', () => {
+  // 버그가 아닌 일반 글로 더한 글. 긴급 높음 건수를 바꾸지 않게 HIGH를 두지 않는다
+  const GENERAL_IDS = [
+    ...Array.from({ length: 15 }, (_, i) => `R-${String(502 + i).padStart(5, '0')}`),
+    ...Array.from({ length: 7 }, (_, i) => `Q-${String(23 + i).padStart(3, '0')}`),
+  ]
+
+  it('NOT_GROUPED 글은 이슈가 없고 보류 이유가 없으며 유형이 있다', () => {
+    for (const post of POSTS.filter((p) => p.result === 'NOT_GROUPED')) {
+      expect(post.issueId, post.id).toBeNull()
+      expect(post.holdReason, post.id).toBeNull()
+      expect(post.typeLabel, post.id).not.toBeNull()
+      expect(post.urgency, post.id).not.toBeNull()
+    }
+  })
+
+  it('더한 일반 글은 모두 있고, HIGH가 없고, 이유가 한국어 한 문장이며, 버그 유형·증상이 없다', () => {
+    const byId = new Map(POSTS.map((post) => [post.id, post]))
+    for (const id of GENERAL_IDS) {
+      const post = byId.get(id)
+      expect(post, id).toBeDefined()
+      if (!post) continue
+      expect(post.seedRole, id).toBe('INITIAL')
+      expect(post.result, id).toBe('NOT_GROUPED')
+      expect(post.urgency, id).not.toBe('HIGH')
+      expect(['LOW', 'NORMAL'], id).toContain(post.urgency)
+      expect(['OTHER', 'REPORT'], id).toContain(post.typeLabel)
+      expect(post.symptomKo, id).toBeNull()
+      for (const text of [post.reason, post.urgencyReason]) {
+        expect(text, id).toMatch(/[가-힣]/)
+        expect(text, id).toMatch(/다\.$/)
+        expect(text, id).not.toContain('—')
+      }
+      if (post.channel === 'REVIEW') {
+        expect(post.rating, id).not.toBeNull()
+      }
+    }
+    // 이유 문장은 글마다 조금씩 다르다
+    const reasons = GENERAL_IDS.map((id) => byId.get(id)?.reason)
+    expect(new Set(reasons).size).toBeGreaterThan(GENERAL_IDS.length / 2)
+  })
+
+  it('일반 글은 리뷰와 문의, 일본어와 한국어가 섞여 있고 일본어 리뷰가 가장 많다', () => {
+    const posts = POSTS.filter((post) => GENERAL_IDS.includes(post.id))
+    const count = (pred: (post: (typeof posts)[number]) => boolean) => posts.filter(pred).length
+    const jaReviews = count((p) => p.channel === 'REVIEW' && p.lang === 'ja')
+    expect(jaReviews).toBeGreaterThan(count((p) => p.channel === 'REVIEW' && p.lang === 'ko'))
+    expect(jaReviews).toBeGreaterThan(count((p) => p.channel === 'INQUIRY'))
+    expect(count((p) => p.channel === 'INQUIRY' && p.lang === 'ja')).toBeGreaterThan(0)
+    expect(count((p) => p.channel === 'INQUIRY' && p.lang === 'ko')).toBeGreaterThan(0)
+    expect(count((p) => p.typeLabel === 'REPORT')).toBeGreaterThan(0)
   })
 })

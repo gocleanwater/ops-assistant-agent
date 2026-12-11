@@ -1,70 +1,33 @@
-// 가운데: 준비 카드 (기능명세서 5.4). 항목은 서버 순서 그대로 그린다.
+// 준비 카드의 항목 목록 (기능명세서 5.4). 항목은 서버 순서 그대로 한 행씩 그린다.
+// 행에는 변경 항목 이름, 근거 표시(근거 있음/"근거 없음"), 결정 상태만 둔다. 근거 없는 항목도 숨기지 않는다.
+// 꼬리표는 주의가 필요한 "승인 대기"에만 쓴다. 근거 표시와 그 밖의 결정 상태는 작은 회색 글자다.
 
-import { useState } from 'react'
 import type { RegisteredPrepCard } from '@/api/types'
-import { Badge, SyntheticBadge } from '@/components/Badge'
-import { PropertyList, PropertyRow } from '@/components/PropertyList'
-import { formatDateTime } from '@/lib/format'
-import { prepCardStatusLabel } from '@/lib/labels'
-import { ClauseModal } from '@/features/issue/ClauseModal'
-import { ApproveAllButton } from './ApproveAllButton'
-import { PrepItemBlock } from './PrepItemBlock'
-import { CARD_STATUS_PREFIX, NO_ITEMS, basisAtText } from './text'
+import { DraftStatusBadge } from '@/components/Badge'
+import { EmptyNote } from '@/components/Page'
+import { ListRow, RowList } from '@/components/ListRow'
+import { basisTypeLabel, draftStatusLabel } from '@/lib/labels'
+import { itemPath } from './itemPath'
+import { NO_ITEMS } from './text'
 
-export function PrepCardView({
-  card,
-  packageId,
-  selectedItemId,
-  onSelectItem,
-  refetching,
-}: {
-  card: RegisteredPrepCard
-  packageId: string
-  selectedItemId: string | null
-  onSelectItem: (itemId: string) => void
-  refetching: boolean
-}) {
-  const [clauseId, setClauseId] = useState<string | null>(null)
+export function PrepCardView({ card, packageId }: { card: RegisteredPrepCard; packageId: string }) {
+  if (card.items.length === 0) return <EmptyNote>{NO_ITEMS}</EmptyNote>
   return (
-    <div className="min-w-0">
-      <header className="min-w-0 space-y-3 border-b border-line pb-6 break-words">
-        <h2 className="text-title font-bold text-ink max-xl:text-2xl">{card.updateLabel}</h2>
-        {/* 읽는 순서: 카드 상태 → 근거 기준 시각 → 모두 승인. 버튼은 배치로만 오른쪽에 둔다 */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <PropertyList>
-              <PropertyRow label={CARD_STATUS_PREFIX}>
-                <span className="inline-flex flex-wrap items-center gap-1.5">
-                  <Badge tone={card.status === 'READY' ? 'blue' : 'gray'}>
-                    {prepCardStatusLabel(card.status)}
-                  </Badge>
-                  {card.synthetic && <SyntheticBadge />}
-                </span>
-              </PropertyRow>
-            </PropertyList>
-            <p className="py-1 text-sm text-sub">{basisAtText(formatDateTime(card.basisAt))}</p>
-          </div>
-          <ApproveAllButton card={card} packageId={packageId} refetching={refetching} />
-        </div>
-      </header>
-      {card.items.length === 0 ? (
-        <p className="pt-6 text-sm text-faint">{NO_ITEMS}</p>
-      ) : (
-        <div className="divide-y divide-line">
-          {card.items.map((item) => (
-            <PrepItemBlock
-              key={item.id}
-              item={item}
-              packageId={packageId}
-              updateId={card.updateId}
-              selected={item.id === selectedItemId}
-              onSelect={() => onSelectItem(item.id)}
-              onOpenClause={setClauseId}
-            />
-          ))}
-        </div>
-      )}
-      <ClauseModal clauseId={clauseId} onClose={() => setClauseId(null)} />
-    </div>
+    <RowList label="변경 항목">
+      {card.items.map((item) => (
+        <ListRow
+          key={item.id}
+          to={itemPath(packageId, card.updateId, item.id)}
+          title={item.changeItem.title}
+          badges={item.status === 'PENDING' ? <DraftStatusBadge status={item.status} /> : undefined}
+          meta={
+            <span className="flex flex-wrap items-center gap-x-3">
+              <span>{basisTypeLabel(item.basisType)}</span>
+              {item.status !== 'PENDING' && <span>{draftStatusLabel(item.status)}</span>}
+            </span>
+          }
+        />
+      ))}
+    </RowList>
   )
 }

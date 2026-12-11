@@ -102,6 +102,19 @@ describe('API 훅', () => {
     await waitFor(() => expect(fake.getIssue).toHaveBeenCalledTimes(2))
   })
 
+  it('useMovePost 성공 뒤 묶지 않은 글 목록도 무효화한다', async () => {
+    fake.movePost.mockResolvedValue({ affectedIssueIds: [] } as unknown as MoveResponse)
+    const spy = vi.spyOn(queryClient, 'invalidateQueries')
+    const { result } = renderHook(() => useMovePost(PACKAGE_ID), { wrapper })
+    await act(() =>
+      result.current.mutateAsync({ postId: 'p1', request: { target: 'OTHER' } }),
+    )
+    const keys = spy.mock.calls.map(
+      (call) => (call[0] as { queryKey?: unknown } | undefined)?.queryKey,
+    )
+    expect(keys).toContainEqual(['not-grouped', PACKAGE_ID])
+  })
+
   it('useDecideDraft는 409 COUNTS_CHANGED 뒤 초안을 다시 부르고 오류를 던진다', async () => {
     const error = new ApiError(409, 'COUNTS_CHANGED', '건수가 바뀌었습니다.')
     fake.decideDraft.mockRejectedValue(error)
@@ -132,6 +145,7 @@ describe('API 훅', () => {
       ['timeline', PACKAGE_ID],
       ['holds', PACKAGE_ID],
       ['ungrouped', PACKAGE_ID],
+      ['not-grouped', PACKAGE_ID],
       ['issue-options', PACKAGE_ID],
       ['issue'],
       ['issue-posts'],

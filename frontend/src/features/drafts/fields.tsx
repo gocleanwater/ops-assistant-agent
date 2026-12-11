@@ -5,9 +5,7 @@ import type { ClauseRef } from '@/api/types'
 import { SyntheticBadge } from '@/components/Badge'
 import { Disclosure } from '@/components/Disclosure'
 import { LOCKED_FIELDS_NOTE, NO_CLAUSES } from './constants'
-
-const INPUT_CLASSES =
-  'block w-full min-w-0 rounded border border-line-strong bg-bg px-2 py-1.5 text-sm leading-[1.5] text-ink focus:border-accent disabled:bg-field disabled:text-sub'
+import { FIELD_LABEL_CLASSES, INPUT_CLASSES } from './fieldStyles'
 
 export function EditableText({
   label,
@@ -28,7 +26,7 @@ export function EditableText({
   const id = useId()
   return (
     <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-xs leading-[1.4] text-sub">
+      <label htmlFor={id} className={FIELD_LABEL_CLASSES}>
         {label}
       </label>
       {multiline ? (
@@ -70,7 +68,7 @@ export function EditableSelect({
   const id = useId()
   return (
     <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-xs leading-[1.4] text-sub">
+      <label htmlFor={id} className={FIELD_LABEL_CLASSES}>
         {label}
       </label>
       <select
@@ -78,7 +76,7 @@ export function EditableSelect({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className={INPUT_CLASSES}
+        className={`${INPUT_CLASSES} sm:max-w-60`}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -100,9 +98,9 @@ export function LockedGroup({ children }: { children: ReactNode }) {
     <div
       role="group"
       aria-label={LOCKED_FIELDS_NOTE}
-      className="min-w-0 space-y-3 rounded-md bg-field px-4 py-3 text-ink"
+      className="min-w-0 space-y-4 rounded-md bg-field px-4 py-4 text-ink"
     >
-      <p className="text-xs leading-[1.4] text-sub">{LOCKED_FIELDS_NOTE}</p>
+      <p className="text-[13px] leading-[1.4] font-medium text-sub">{LOCKED_FIELDS_NOTE}</p>
       {children}
     </div>
   )
@@ -120,7 +118,7 @@ export function LockedField({
 }) {
   return (
     <div className="min-w-0 space-y-1 break-words">
-      <p className="text-xs leading-[1.4] text-sub">{label}</p>
+      <p className="text-xs leading-[1.4] font-medium text-sub">{label}</p>
       {folded ? (
         <Disclosure summary={`${label} 보기`}>
           <div className="text-sm">{children}</div>

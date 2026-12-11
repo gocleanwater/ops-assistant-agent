@@ -12,7 +12,7 @@ import type {
   PrepCardItem,
 } from "@/api/types";
 import { Badge, DraftStatusBadge, SyntheticBadge } from "@/components/Badge";
-import { Button } from "@/components/Button";
+import { SectionLabel } from "@/components/Page";
 import { Callout } from "@/components/Callout";
 import { ClampedText, Disclosure } from "@/components/Disclosure";
 import { CountLines } from "@/components/CountLines";
@@ -24,6 +24,7 @@ import {
   verdictLabel,
 } from "@/lib/labels";
 import { ClauseButton } from "@/features/issue/ClauseButton";
+import { canDecide } from "./editable";
 import {
   BASE_DATE_PREFIX,
   BASE_UPDATE_PREFIX,
@@ -45,21 +46,15 @@ import {
   SECTION_LINKED,
   SECTION_OBSERVED,
   SECTION_WATCH,
-  SELECTED_ITEM_LABEL,
-  SELECT_ITEM_LABEL,
   TEMPLATES_READY_TEXT,
   countCompareText,
   countFullCompareText,
   inquiryCompareText,
   inquiryText,
   linkedChangeText,
-  selectItemAria,
 } from "./text";
 
-// 세 구역: 좁은 화면(1280 미만)에서도 lg부터는 세 칸, 세 단 화면의 가운데 단이 좁은 1280~1535px에서는 쌓고, 2xl부터 다시 세 칸. 칸 사이는 선 하나
-const SUB_SECTION_CLASSES =
-  "min-w-0 space-y-2 border-t border-line py-3 break-words first:border-t-0 first:pt-0 lg:border-t-0 lg:border-l lg:px-4 lg:py-0 lg:first:border-l-0 lg:first:pl-0 xl:border-l-0 xl:border-t xl:px-0 xl:py-3 xl:first:border-t-0 xl:first:pt-0 2xl:border-t-0 2xl:border-l 2xl:px-4 2xl:py-0 2xl:first:border-l-0 2xl:first:pl-0";
-
+// 세 구역: 한 칸 화면이라 위아래로 쌓는다. 구역 사이는 가는 선 하나
 function SubSection({
   title,
   children,
@@ -68,8 +63,8 @@ function SubSection({
   children: ReactNode;
 }) {
   return (
-    <section className={SUB_SECTION_CLASSES}>
-      <h4 className="text-xs leading-[1.4] font-medium text-sub">{title}</h4>
+    <section className="min-w-0 space-y-2 border-t border-line py-4 break-words first:border-t-0 first:pt-0">
+      <SectionLabel as="h2">{title}</SectionLabel>
       <div className="space-y-2 text-sm text-ink">{children}</div>
     </section>
   );
@@ -262,15 +257,11 @@ export function PrepItemBlock({
   item,
   packageId,
   updateId,
-  selected,
-  onSelect,
   onOpenClause,
 }: {
   item: PrepCardItem;
   packageId: string;
   updateId: string;
-  selected: boolean;
-  onSelect: () => void;
   onOpenClause: (clauseId: string) => void;
 }) {
   const change = item.changeItem;
@@ -278,20 +269,13 @@ export function PrepItemBlock({
   return (
     <article
       aria-label={change.title}
-      className={`min-w-0 space-y-4 border-l-2 py-8 pl-4 break-words first:pt-6 ${
-        selected ? "border-accent" : "border-transparent"
-      }`}
+      className="min-w-0 space-y-4 break-words"
     >
-      <header className="space-y-1.5">
-        <h3 className="text-body font-semibold leading-[1.4] text-ink">
-          {change.title}
-        </h3>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge>{changeKindLabel(change.kind)}</Badge>
-          {change.synthetic && <SyntheticBadge />}
-          <DraftStatusBadge status={item.status} />
-        </div>
-      </header>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge>{changeKindLabel(change.kind)}</Badge>
+        {change.synthetic && <SyntheticBadge />}
+        <DraftStatusBadge status={item.status} />
+      </div>
 
       <div className="space-y-1 text-sm">
         <p className="flex flex-wrap items-center gap-1.5">
@@ -315,7 +299,7 @@ export function PrepItemBlock({
         </Disclosure>
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 lg:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
+      <div className="min-w-0">
         <SubSection title={SECTION_OBSERVED}>
           <ObservedBody
             observed={item.observed}
@@ -331,42 +315,27 @@ export function PrepItemBlock({
         </SubSection>
       </div>
 
-      <Disclosure summary="예상 문의와 감시 항목 보기">
-        <div className="space-y-1 text-sm">
-          <h4 className="text-xs leading-[1.4] font-medium text-sub">
-            {SECTION_EXPECTED}
-          </h4>
-          {item.editable.expectedInquiries.length === 0 ? (
-            <p className="text-faint">{NO_EXPECTED}</p>
-          ) : (
-            <ul className="list-disc space-y-0.5 pl-5 text-ink">
-              {item.editable.expectedInquiries.map((text, i) => (
-                <li key={`${i}-${text}`}>{text}</li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="space-y-1 text-sm">
-          <h4 className="text-xs leading-[1.4] font-medium text-sub">
-            {SECTION_WATCH}
-          </h4>
-          <p className="text-ink">{item.editable.watchItem}</p>
-        </div>
-      </Disclosure>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="secondary"
-          aria-label={selectItemAria(change.title)}
-          aria-pressed={selected}
-          onClick={onSelect}
-        >
-          {SELECT_ITEM_LABEL}
-        </Button>
-        {selected && (
-          <span className="text-xs text-sub">{SELECTED_ITEM_LABEL}</span>
-        )}
-      </div>
+      {/* 결정할 수 있을 때는 아래 결정 구역의 입력란이 같은 글을 보여 주므로 여기서 되풀이하지 않는다 */}
+      {!canDecide(item) && (
+        <Disclosure summary="예상 문의와 감시 항목 보기">
+          <div className="space-y-1 text-sm">
+            <SectionLabel as="h3">{SECTION_EXPECTED}</SectionLabel>
+            {item.editable.expectedInquiries.length === 0 ? (
+              <p className="text-faint">{NO_EXPECTED}</p>
+            ) : (
+              <ul className="list-disc space-y-0.5 pl-5 text-ink">
+                {item.editable.expectedInquiries.map((text, i) => (
+                  <li key={`${i}-${text}`}>{text}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="space-y-1 text-sm">
+            <SectionLabel as="h3">{SECTION_WATCH}</SectionLabel>
+            <p className="text-ink">{item.editable.watchItem}</p>
+          </div>
+        </Disclosure>
+      )}
     </article>
   );
 }

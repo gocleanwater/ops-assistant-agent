@@ -1,9 +1,14 @@
 // 준비 카드 항목의 고칠 수 있는 칸을 다루는 순수 함수 (04-api 1.5)
 
-import type { PrepCardItemEditable } from '@/api/types'
+import type { PrepCardItem, PrepCardItemEditable } from '@/api/types'
 
 /** 입력란에서 쓰는 값. 예상 문의는 한 줄에 하나씩 쓴 글 하나로 다룬다 */
 export type EditableKey = keyof PrepCardItemEditable
+
+/** 아직 결정할 수 있는 항목(승인 대기, 반려됨). 이때 결정 구역에 고칠 수 있는 칸이 모두 입력란으로 나온다 */
+export function canDecide(item: PrepCardItem): boolean {
+  return item.status === 'PENDING' || item.status === 'REJECTED'
+}
 
 const LINE_BREAK = /\r?\n/
 

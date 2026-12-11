@@ -1,23 +1,21 @@
 // 근거 이슈 라우트 (SC-5 ④): 준비 카드가 근거로 인용한 이슈를 근거 기준 시각(고정 데이터)으로 본다.
-// 돌아갈 준비 카드는 ?from=<updateId>로 넘겨받는다. 없으면 돌아가기 링크를 그리지 않는다.
+// 돌아갈 준비 카드는 ?from=<updateId>로 넘겨받는다. 없으면 뒤로 링크는 준비 카드 목록으로 간다.
 
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { CenterPane, RightPane } from '@/app/panes'
+import { PageRegion } from '@/app/panes'
+import { Page } from '@/components/Page'
 import { Callout } from '@/components/Callout'
-import { issuePath, prepCardPath } from '@/app/paths'
+import { issuePath, prepCardPath, prepCardsPath } from '@/app/paths'
 import { IssueDetail } from '@/features/issue/IssueDetail'
 import {
   BACK_TO_PREP_CARD,
-  BASIS_DRAFTS_PANE,
+  BACK_TO_PREP_CARDS,
   BASIS_FIXED_NOTICE,
-  BASIS_ISSUE_PANE,
+  BASIS_ISSUE_REGION,
   BASIS_NO_DECISION,
   FROM_PARAM,
   VIEW_CURRENT_ISSUE,
 } from './text'
-
-const LINK_CLASSES =
-  'inline-flex min-h-9 items-center rounded border border-line-strong bg-bg px-3 text-sm font-medium text-accent hover:bg-hover xl:min-h-8'
 
 export function BasisIssueRoute() {
   const { packageId = '', issueId = '' } = useParams()
@@ -25,28 +23,29 @@ export function BasisIssueRoute() {
   const fromUpdateId = searchParams.get(FROM_PARAM)
 
   return (
-    <>
-      <CenterPane label={BASIS_ISSUE_PANE}>
-        <Callout role="note" className="min-w-0 space-y-2">
+    <Page
+      title={BASIS_ISSUE_REGION}
+      back={
+        fromUpdateId
+          ? { to: prepCardPath(packageId, fromUpdateId), label: BACK_TO_PREP_CARD }
+          : { to: prepCardsPath(packageId), label: BACK_TO_PREP_CARDS }
+      }
+    >
+      <PageRegion label={BASIS_ISSUE_REGION}>
+        <Callout role="note" className="min-w-0 space-y-1">
           <p>{BASIS_FIXED_NOTICE}</p>
-          <div className="flex flex-wrap gap-2">
-            {fromUpdateId && (
-              <Link to={prepCardPath(packageId, fromUpdateId)} className={LINK_CLASSES}>
-                {BACK_TO_PREP_CARD}
-              </Link>
-            )}
-            <Link to={issuePath(packageId, issueId)} className={LINK_CLASSES}>
+          <p>{BASIS_NO_DECISION}</p>
+          <p>
+            <Link
+              to={issuePath(packageId, issueId)}
+              className="font-medium text-accent underline underline-offset-2"
+            >
               {VIEW_CURRENT_ISSUE}
             </Link>
-          </div>
+          </p>
         </Callout>
         <IssueDetail packageId={packageId} issueId={issueId} basis />
-      </CenterPane>
-      <RightPane label={BASIS_DRAFTS_PANE}>
-        <p className="text-sm text-faint">
-          {BASIS_NO_DECISION}
-        </p>
-      </RightPane>
-    </>
+      </PageRegion>
+    </Page>
   )
 }

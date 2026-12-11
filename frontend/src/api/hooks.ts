@@ -94,6 +94,28 @@ export function useUngrouped(packageId: string, page = 0) {
   })
 }
 
+/**
+ * 지금 API 구현이 "묶지 않은 글" 목록(getNotGrouped)을 주는가.
+ * 계약에 없는 목록이라 가짜 응답 모드에서만 보인다. 실제 서버에서 쓰려면 04-api 변경이 먼저다.
+ */
+export function supportsNotGrouped(): boolean {
+  return typeof api.getNotGrouped === 'function'
+}
+
+export function useNotGrouped(packageId: string, page = 0) {
+  const enabled = !!packageId && supportsNotGrouped()
+  return useQuery({
+    queryKey: queryKeys.notGrouped(packageId, page),
+    queryFn: () => {
+      const getNotGrouped = api.getNotGrouped
+      if (!getNotGrouped) throw new Error('getNotGrouped is not supported')
+      return getNotGrouped(packageId, { page })
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+  })
+}
+
 /** "옮기기" 대화상자가 열릴 때만 불러오도록 enabled를 받는다 */
 export function useIssueOptions(packageId: string, enabled = true) {
   return useQuery({
@@ -141,6 +163,7 @@ export function invalidateAfterIssuesChanged(
     queryKeys.timeline(packageId),
     ['holds', packageId],
     ['ungrouped', packageId],
+    ['not-grouped', packageId],
     queryKeys.issueOptions(packageId),
     queryKeys.drafts,
     queryKeys.prepCards,
@@ -163,6 +186,7 @@ export function invalidateAfterUnknownIssuesChanged(
     queryKeys.timeline(packageId),
     ['holds', packageId],
     ['ungrouped', packageId],
+    ['not-grouped', packageId],
     queryKeys.issueOptions(packageId),
     queryKeys.issues,
     queryKeys.allIssuePosts,
@@ -204,6 +228,7 @@ export function useMovePost(packageId: string) {
         queryKeys.timeline(packageId),
         ['holds', packageId],
         ['ungrouped', packageId],
+        ['not-grouped', packageId],
         queryKeys.issueOptions(packageId),
         queryKeys.issues,
         queryKeys.allIssuePosts,

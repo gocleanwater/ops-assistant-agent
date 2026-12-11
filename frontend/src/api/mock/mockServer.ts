@@ -1226,6 +1226,25 @@ export class MockServer {
     return paginate(posts, query)
   }
 
+  /**
+   * 묶지 않은 글 전부(긴급도 무관, 그 외로 닫은 글 포함). 순서와 쪽 나누기는 getUngrouped와 같다.
+   * 계약에 없는 목록이라 가짜 응답 모드에서만 보인다. 실제 서버에서 쓰려면 04-api 변경이 먼저다.
+   */
+  getNotGrouped(
+    packageId: string,
+    query?: { page?: number; size?: number },
+  ): PostPage {
+    this.requireApp(packageId)
+    const { state } = this.session()
+    const posts = [...currentMembership(state).values()]
+      .filter(
+        (post) =>
+          post.fixture.packageId === packageId && post.result === 'NOT_GROUPED',
+      )
+      .sort(byUrgencyThenDate)
+    return paginate(posts, query)
+  }
+
   getIssueOptions(packageId: string): IssueOptions {
     this.requireApp(packageId)
     const { state } = this.session()

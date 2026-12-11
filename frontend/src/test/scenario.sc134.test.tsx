@@ -3,14 +3,14 @@
 
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ApiClient } from '@/api/client'
 import { CLAUSES, DRAFTS, PACKAGE_ID, type FixtureTicketDraft } from '@/api/mock/fixtures'
 import type { IssuePostsQuery, PostPage, Timeline } from '@/api/types'
 import { createMemoryStorage, renderApp, type RenderAppOptions } from './renderApp'
 
 /* 화면 이름 */
-const TIMELINE_REGION = '업데이트 타임라인'
+const MENU = '메뉴'
 const DETAIL_REGION = '이슈 상세'
 const DRAFTS_REGION = '초안과 승인'
 const UPDATE_310 = '업데이트 3.1.0'
@@ -48,6 +48,9 @@ const ticketFixture = DRAFTS.find(
   (d): d is FixtureTicketDraft => d.kind === 'TICKET' && d.id === 'DRF-ISS-001-TICKET',
 )!
 
+// 시나리오는 메뉴와 탭을 오가며 여러 화면을 순서대로 누르므로, 전체 테스트를 함께 돌려 느려질 때를 생각해 한도를 넉넉히 둔다
+vi.setConfig({ testTimeout: 30_000 })
+
 let restore: (() => void) | undefined
 afterEach(() => {
   restore?.()
@@ -64,7 +67,8 @@ function open(
   return result
 }
 
-const timeline = () => within(screen.getByRole('complementary', { name: TIMELINE_REGION }))
+const menuLink = (name: string) =>
+  within(screen.getByRole('navigation', { name: MENU })).getByRole('link', { name: new RegExp(`^${name}`) })
 const detail = () => within(screen.getByRole('region', { name: DETAIL_REGION }))
 const drafts = () => within(screen.getByRole('region', { name: DRAFTS_REGION }))
 
@@ -73,7 +77,14 @@ async function findIssueCard() {
   return within(update).getByRole('link', { name: new RegExp(ISSUE_TITLE) })
 }
 
-/** 구역 제목(h3)으로 이슈 상세의 한 구역을 찾는다 */
+/** 이슈 상세의 탭을 누르고 그 탭이 골라질 때까지 기다린다 */
+async function openTab(user: ReturnType<typeof userEvent.setup>, name: string) {
+  const tab = await screen.findByRole('tab', { name })
+  await user.click(tab)
+  await waitFor(() => expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'))
+}
+
+/** 구역 제목으로 이슈 상세의 한 구역을 찾는다 (골라진 탭 안에서만 찾힌다) */
 async function sectionOf(title: string | RegExp) {
   const heading = await detail().findByRole('heading', { name: title })
   return heading.closest('section') as HTMLElement
@@ -86,9 +97,9 @@ async function findDraftCard(name: string) {
   return card
 }
 
-/** 가운데 머리(이슈 제목이 있는 header)의 상태 배지 글자 */
+/** 화면 머리(이슈 제목 h1이 있는 header). 꼬리표는 그 안의 '이슈 속성' 묶음에 있다 */
 async function headerOf() {
-  const heading = await detail().findByRole('heading', { level: 2, name: ISSUE_TITLE })
+  const heading = await detail().findByRole('heading', { level: 1, name: ISSUE_TITLE })
   return heading.closest('header') as HTMLElement
 }
 
@@ -116,10 +127,15 @@ describe('시연 SC-1 → SC-3 → SC-4 (처음부터 순서대로)', () => {
     expect(lines[1]).toHaveTextContent(/^KR/)
     expect(lines[1]).toHaveTextContent(HELD_SMALL_SAMPLE)
     expect(lines[0]).not.toHaveTextContent(HELD_SMALL_SAMPLE)
+    // SC-4 ④ 준비: 승인 전 이슈 행의 상태는 "열림"
+    expect(within(card).getByText(STATUS_OPEN)).toBeInTheDocument()
 
     /* ---------------- SC-3 ---------------- */
+    // 이슈 행을 누르면 그 이슈 화면(제목 h1)이 열리고 메뉴의 "이슈"가 켜진다. 처음 탭은 개요
     await user.click(card)
-    await waitFor(() => expect(timeline().getByRole('link', { name: new RegExp(ISSUE_TITLE) })).toHaveAttribute('aria-current', 'page'))
+    expect(await headerOf()).toBeInTheDocument()
+    expect(menuLink('이슈')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('tab', { name: '개요' })).toHaveAttribute('aria-selected', 'true')
 
     // SC-3 ① 전후 건수(분모 포함)와 "증가", 기간 겹침
     const impact = await sectionOf('업데이트 영향')
@@ -136,15 +152,20 @@ describe('시연 SC-1 → SC-3 → SC-4 (처음부터 순서대로)', () => {
     expect(within(impact).queryByText(/원인/)).toBeNull()
 
     // SC-3 ③ 빠진 정보가 분모 있는 건수로 보이고 숫자를 누르면 그 글 목록이 그 건수로 열린다
-    expect(await detail().findByText(BOUND_ALL)).toBeInTheDocument()
+    await openTab(user, '묶인 글')
+    expect(await sectionOf(BOUND_ALL)).toBeInTheDocument()
+    await openTab(user, '다음 할 일')
     const missing = await sectionOf('빠진 정보')
     const row = within(missing).getByText(/기기 정보이\(가\) 필요한 제보/).closest('li') as HTMLElement
     expect(row).toHaveTextContent(MISSING_ROW)
     await user.click(within(row).getByRole('button', { name: MISSING_BUTTON }))
-    expect(await detail().findByText(BOUND_MISSING)).toBeInTheDocument()
-    expect(detail().getByText("'기기 정보' 미확인 글만 보는 중")).toBeInTheDocument()
+    // 숫자를 누르면 묶인 글 탭으로 넘어가 걸러진 목록이 보인다
+    await waitFor(() => expect(screen.getByRole('tab', { name: '묶인 글' })).toHaveAttribute('aria-selected', 'true'))
+    const filteredSection = await sectionOf(BOUND_MISSING)
+    expect(within(filteredSection).getByText("'기기 정보' 미확인 글만 보는 중")).toBeInTheDocument()
 
     // SC-3 ④ 다음 할 일과 조항 번호, 누르면 조항 원문, 닫기
+    await openTab(user, '다음 할 일')
     const actions = await sectionOf('다음 할 일')
     const clauseButton = within(actions).getByRole('button', { name: `조항 ${CLAUSE_NUMBER} 원문 보기` })
     expect(clauseButton).toHaveTextContent(/^M-\d{2}$/)
@@ -158,6 +179,7 @@ describe('시연 SC-1 → SC-3 → SC-4 (처음부터 순서대로)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     /* ---------------- SC-4 ---------------- */
+    await openTab(user, '초안')
     const ticket = await findDraftCard(TICKET_CARD)
     // SC-4 ① 티켓 초안의 아홉 칸 (심각도 제안은 근거 칸과 함께)
     for (const label of ['제목', '증상', '재현 단서', '심각도 제안', '심각도 근거']) {
@@ -172,9 +194,8 @@ describe('시연 SC-1 → SC-3 → SC-4 (처음부터 순서대로)', () => {
     expect(within(ticket).getByLabelText('심각도 제안')).toHaveValue('HIGH')
     expect(within(await headerOf()).getByText('긴급 높음')).toBeInTheDocument()
 
-    // SC-4 ④ 승인 전 이슈 상태는 가운데 머리와 타임라인 카드 모두 "열림"
+    // SC-4 ④ 승인 전 이슈 상태는 화면 머리에서 "열림" (이슈 목록 행도 "열림"인 것은 위에서 확인)
     expect(within(await headerOf()).getByText(STATUS_OPEN)).toBeInTheDocument()
-    expect(within(timeline().getByRole('link', { name: new RegExp(ISSUE_TITLE) })).getByText(STATUS_OPEN)).toBeInTheDocument()
     expect(screen.queryByText(RECORD_TICKET)).toBeNull()
     expect(screen.queryByText(STATUS_TICKET_APPROVED)).toBeNull()
     expect(screen.queryByText(RECORD_QUESTION)).toBeNull()
@@ -190,17 +211,19 @@ describe('시연 SC-1 → SC-3 → SC-4 (처음부터 순서대로)', () => {
     expect(within(ticketRecord).getByText(EDITED_SYMPTOM)).toBeInTheDocument()
     expect(within(ticketRecord).queryByText(ticketFixture.editable.symptom)).toBeNull()
 
-    // SC-4 ④ 티켓 승인 뒤 가운데 머리와 타임라인 카드 모두 "티켓 승인됨"
+    // SC-4 ④ 티켓 승인 뒤 화면 머리와 이슈 목록 행 모두 "티켓 승인됨"
     await waitFor(async () => expect(within(await headerOf()).getByText(STATUS_TICKET_APPROVED)).toBeInTheDocument())
-    await waitFor(() =>
-      expect(
-        within(timeline().getByRole('link', { name: new RegExp(ISSUE_TITLE) })).getByText(STATUS_TICKET_APPROVED),
-      ).toBeInTheDocument(),
-    )
     // 확인 질문은 아직 승인 전이므로 "기록됨"이 없다
     expect(screen.queryByText(RECORD_QUESTION)).toBeNull()
+    // 화면 머리의 뒤로 링크 "이슈"로 목록에 돌아간다
+    await user.click(detail().getByRole('link', { name: '이슈' }))
+    const cardAfter = await findIssueCard()
+    await waitFor(() => expect(within(cardAfter).getByText(STATUS_TICKET_APPROVED)).toBeInTheDocument())
 
-    // SC-4 ③ 확인 질문 초안도 보이고 승인하면 "기록됨"
+    // SC-4 ③ 확인 질문 초안도 보이고 승인하면 "기록됨" (이슈 행을 다시 열고 초안 탭으로)
+    await user.click(cardAfter)
+    await openTab(user, '초안')
+    expect(screen.queryByText(RECORD_QUESTION)).toBeNull()
     const question = await findDraftCard(QUESTION_CARD)
     expect(within(question).getByLabelText('본문')).toBeInTheDocument()
     await user.click(within(question).getByRole('button', { name: '승인' }))
@@ -211,6 +234,7 @@ describe('시연 SC-1 → SC-3 → SC-4 (처음부터 순서대로)', () => {
     cleanup()
     restore?.()
     open(`/apps/${PACKAGE_ID}/issues/${ISSUE_ID}`, undefined, { storage })
+    await openTab(user, '초안')
 
     const ticketAgain = await drafts().findByRole('article', { name: TICKET_CARD })
     const ticketRecordAgain = await within(ticketAgain).findByRole('group', { name: RECORD_TICKET })
@@ -218,10 +242,12 @@ describe('시연 SC-1 → SC-3 → SC-4 (처음부터 순서대로)', () => {
     const questionAgain = await drafts().findByRole('article', { name: QUESTION_CARD })
     expect(await within(questionAgain).findByRole('group', { name: RECORD_QUESTION })).toBeInTheDocument()
     expect(within(await headerOf()).getByText(STATUS_TICKET_APPROVED)).toBeInTheDocument()
-    const cardAgain = await findIssueCard()
-    expect(within(cardAgain).getByText(STATUS_TICKET_APPROVED)).toBeInTheDocument()
     // 승인 뒤에는 다시 결정할 버튼이 없다
     expect(within(ticketAgain).queryByRole('button', { name: /승인|반려/ })).toBeNull()
+    // 이슈 목록 행도 새로 고침 뒤 "티켓 승인됨"
+    await user.click(menuLink('이슈'))
+    const cardAgain = await findIssueCard()
+    expect(within(cardAgain).getByText(STATUS_TICKET_APPROVED)).toBeInTheDocument()
   })
 })
 
@@ -255,8 +281,9 @@ describe('SC-3 ③ 빠진 정보 숫자를 누르면 그 글 목록이 그 건�
     }
 
     // 처음: 전체 목록(필터 없음)
+    await openTab(user, '묶인 글')
     const all = await sectionOf(BOUND_ALL)
-    expect(search).toBe('')
+    expect(new URLSearchParams(search).has('missing')).toBe(false)
     expect(calls.at(-1)?.missingInfoKey).toBeUndefined()
     const allPage = lastPage!
     expect(allPage.total).toBe(14)
@@ -264,14 +291,17 @@ describe('SC-3 ③ 빠진 정보 숫자를 누르면 그 글 목록이 그 건�
     expect(within(all).getByText(`1–${allPage.items.length} / 전체 ${allPage.total}건`)).toBeInTheDocument()
 
     // 숫자 버튼 12(가짜 데이터 값)를 누른다
+    await openTab(user, '다음 할 일')
     const missing = await sectionOf('빠진 정보')
     const row = within(missing).getByText(/기기 정보이\(가\) 필요한 제보/).closest('li') as HTMLElement
     const button = within(row).getByRole('button', { name: MISSING_BUTTON })
     expect(button).toHaveTextContent(/^12건$/)
     await user.click(button)
 
-    // (b) 주소와 요청 인자
-    await waitFor(() => expect(search).toBe('?missing=DEVICE'))
+    // (b) 주소와 요청 인자. 묶인 글 탭으로 넘어가므로 주소에는 tab=posts도 함께 붙는다
+    await waitFor(() =>
+      expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ tab: 'posts', missing: 'DEVICE' }),
+    )
     await waitFor(() => expect(calls.at(-1)).toMatchObject({ missingInfoKey: 'DEVICE' }))
 
     // (a) 버튼 숫자 = total 표시 = 화면에 그려진 글 줄 수(첫 쪽)
@@ -286,7 +316,7 @@ describe('SC-3 ③ 빠진 정보 숫자를 누르면 그 글 목록이 그 건�
     // (c) 필터를 풀면 전체 목록으로 돌아온다
     await user.click(within(filtered).getByRole('button', { name: '전체 보기' }))
     const back = await sectionOf(BOUND_ALL)
-    expect(search).toBe('')
+    expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ tab: 'posts' })
     expect(calls.at(-1)?.missingInfoKey).toBeUndefined()
     expect(lastPage!.total).toBe(14)
     expect(renderedRows(back, lastPage!.items)).toBe(lastPage!.items.length)
@@ -302,7 +332,7 @@ describe('화면은 서버 순서를 지킨다 (다시 정렬하지 않음)', ()
       ...api,
       getTimeline: async (packageId: string): Promise<Timeline> => {
         const data = await api.getTimeline(packageId)
-        // 3.1.0에는 이슈가 하나뿐이라, 모든 업데이트의 이슈를 3.1.0 한 곳에 모은 뒤 뒤집는다
+        // 순서가 뒤집혔는지 잘 보이도록 모든 업데이트의 이슈를 3.1.0 한 곳에 모은 뒤 뒤집는다
         const all = data.updates.flatMap((u) => u.issues)
         natural = all.map((i) => i.title)
         const reversed = [...all].reverse()
@@ -323,7 +353,7 @@ describe('화면은 서버 순서를 지킨다 (다시 정렬하지 않음)', ()
   it('getIssuePosts 응답 순서를 뒤집어 주면 묶인 글 목록도 뒤집힌 순서', async () => {
     let natural: string[] = []
     let served: string[] = []
-    open(`/apps/${PACKAGE_ID}/issues/${ISSUE_ID}`, (api) => ({
+    open(`/apps/${PACKAGE_ID}/issues/${ISSUE_ID}?tab=posts`, (api) => ({
       ...api,
       getIssuePosts: async (issueId, query): Promise<PostPage> => {
         const data = await api.getIssuePosts(issueId, query)
