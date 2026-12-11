@@ -1,0 +1,34 @@
+// 준비 카드 항목 한 개의 화면: 근거와 세 구역을 읽고, 아래에서 사전 확인 요청·답변 템플릿을 결정한다.
+
+import { useState } from 'react'
+import type { PrepCardItem } from '@/api/types'
+import { PageRegion } from '@/app/panes'
+import { ClauseModal } from '@/features/issue/ClauseModal'
+import { PrepItemBlock } from './PrepItemBlock'
+import { PrepItemDecision } from './PrepItemDecision'
+import { PREP_CARD_REGION, PREP_ITEM_REGION } from './text'
+
+export function PrepItemScreen({
+  item,
+  packageId,
+  updateId,
+  refetching,
+}: {
+  item: PrepCardItem
+  packageId: string
+  updateId: string
+  refetching: boolean
+}) {
+  const [clauseId, setClauseId] = useState<string | null>(null)
+  return (
+    <>
+      <PageRegion label={PREP_CARD_REGION}>
+        <PrepItemBlock item={item} packageId={packageId} updateId={updateId} onOpenClause={setClauseId} />
+        <ClauseModal clauseId={clauseId} onClose={() => setClauseId(null)} />
+      </PageRegion>
+      <PageRegion label={PREP_ITEM_REGION} className="mt-8 space-y-6 border-t border-line pt-8">
+        <PrepItemDecision item={item} packageId={packageId} updateId={updateId} refetching={refetching} />
+      </PageRegion>
+    </>
+  )
+}

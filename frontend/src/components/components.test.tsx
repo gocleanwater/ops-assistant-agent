@@ -10,6 +10,13 @@ import { ClampedText, Disclosure } from './Disclosure'
 import { Modal } from './Modal'
 import { PostRow } from './PostRow'
 import { Pagination } from './Pagination'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { Button } from './Button'
+import { ListRow, RowList } from './ListRow'
+import { Page, PAGE_TITLE_ATTR } from './Page'
+import { StatRow } from './StatRow'
+import { TabPanel, Tabs } from './Tabs'
+import { useSearchTab } from './useSearchTab'
 
 describe('CountLines', () => {
   it('마켓마다 다른 줄', () => {
@@ -176,5 +183,185 @@ describe('Disclosure와 ClampedText', () => {
     expect(screen.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true')
     spy.mockRestore()
     vi.restoreAllMocks()
+  })
+})
+
+describe('Button', () => {
+  it('주 버튼은 먹색 면이고 파랑 면을 쓰지 않는다', () => {
+    render(<Button variant="primary">승인</Button>)
+    const button = screen.getByRole('button', { name: '승인' })
+    expect(button.className).toContain('bg-primary')
+    expect(button.className).not.toContain('bg-accent')
+    expect(button.className).toContain('rounded-md')
+  })
+})
+
+describe('Page', () => {
+  it('뒤로 링크, 초점을 받을 수 있는 h1 제목, 동작 자리, 본문', () => {
+    render(
+      <MemoryRouter>
+        <Page title="이슈 제목" back={{ to: '/apps/a', label: '이슈' }} actions={<button>초안 검토</button>}>
+          <p>본문</p>
+        </Page>
+      </MemoryRouter>,
+    )
+    const title = screen.getByRole('heading', { level: 1, name: '이슈 제목' })
+    expect(title).toHaveAttribute('tabindex', '-1')
+    expect(title).toHaveAttribute(PAGE_TITLE_ATTR)
+    expect(screen.getByRole('link', { name: '이슈' })).toHaveAttribute('href', '/apps/a')
+    expect(screen.getByRole('button', { name: '초안 검토' })).toBeInTheDocument()
+    expect(screen.getByText('본문')).toBeInTheDocument()
+  })
+  it('title이 없으면 제목 줄을 그리지 않는다', () => {
+    render(
+      <MemoryRouter>
+        <Page>
+          <p>본문</p>
+        </Page>
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('heading')).toBeNull()
+  })
+})
+
+describe('StatRow', () => {
+  it('이름과 값을 dt·dd로 그리고 값은 받은 그대로', () => {
+    render(
+      <StatRow
+        label="건수"
+        items={[
+          { label: '실제 리뷰', value: 12 },
+          { label: '가상 문의', value: 2 },
+        ]}
+      />,
+    )
+    const list = screen.getByLabelText('건수')
+    const terms = within(list).getAllByRole('term')
+    const values = within(list).getAllByRole('definition')
+    expect(terms.map((t) => t.textContent)).toEqual(['실제 리뷰', '가상 문의'])
+    expect(values.map((v) => v.textContent)).toEqual(['12', '2'])
+  })
+})
+
+describe('ListRow', () => {
+  it('to가 있으면 행 전체가 링크이고 current면 aria-current, trailing은 링크 밖', () => {
+    render(
+      <MemoryRouter>
+        <RowList label="목록">
+          <ListRow to="/x" title="타이틀 복귀 오류" meta="문의 2건" current trailing={<button>넣기</button>} />
+          <ListRow title="링크 없음" />
+        </RowList>
+      </MemoryRouter>,
+    )
+    const list = screen.getByRole('list', { name: '목록' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    const link = screen.getByRole('link', { name: /타이틀 복귀 오류/ })
+    expect(link).toHaveAttribute('href', '/x')
+    expect(link).toHaveAttribute('aria-current', 'page')
+    expect(link).toHaveTextContent('문의 2건')
+    expect(link).not.toContainElement(screen.getByRole('button', { name: '넣기' }))
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+  })
+})
+
+describe('Tabs', () => {
+  const IDS = ['overview', 'posts', 'drafts'] as const
+  const LABELS = { overview: '개요', posts: '묶인 글', drafts: '초안' }
+
+  function SearchTabs() {
+    const { current, toFor } = useSearchTab(IDS, 'overview')
+    const location = useLocation()
+    return (
+      <>
+        <Tabs
+          label="이슈 보기"
+          idBase="t"
+          value={current}
+          withPanels
+          items={IDS.map((id) => ({ id, label: LABELS[id], to: toFor(id) }))}
+        />
+        {IDS.map((id) => (
+          <TabPanel key={id} idBase="t" id={id} selected={current === id}>
+            {id === 'drafts' ? <input aria-label="초안 입력" /> : `${LABELS[id]} 내용`}
+          </TabPanel>
+        ))}
+        <p data-testid="search">{location.search}</p>
+      </>
+    )
+  }
+
+  function renderTabs(path = '/issue?x=1') {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/issue" element={<SearchTabs />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('?tab=이 없으면 기본 탭, 탭 역할과 aria-selected, 패널 연결', () => {
+    renderTabs()
+    const tablist = screen.getByRole('tablist', { name: '이슈 보기' })
+    const tabs = within(tablist).getAllByRole('tab')
+    expect(tabs.map((t) => t.textContent)).toEqual(['개요', '묶인 글', '초안'])
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    expect(tabs[1]).toHaveAttribute('aria-selected', 'false')
+    expect(tabs[0]).toHaveAttribute('tabindex', '0')
+    expect(tabs[1]).toHaveAttribute('tabindex', '-1')
+    const panel = screen.getByRole('tabpanel', { name: '개요' })
+    expect(tabs[0]).toHaveAttribute('aria-controls', panel.id)
+    expect(panel).toHaveTextContent('개요 내용')
+  })
+
+  it('누르면 ?tab=이 바뀌고 다른 쿼리는 남는다. 안 고른 패널도 DOM에 남아 입력이 사라지지 않는다', async () => {
+    const user = userEvent.setup()
+    renderTabs('/issue?x=1&tab=drafts')
+    const input = screen.getByRole('textbox', { name: '초안 입력' })
+    await user.type(input, '고친 글')
+    await user.click(screen.getByRole('tab', { name: '묶인 글' }))
+    expect(screen.getByTestId('search')).toHaveTextContent('?x=1&tab=posts')
+    expect(screen.getByRole('tab', { name: '묶인 글' })).toHaveAttribute('aria-selected', 'true')
+    // 숨긴 패널의 입력은 그대로 있다
+    expect(document.getElementById('t-panel-drafts')).not.toBeVisible()
+    await user.click(screen.getByRole('tab', { name: '초안' }))
+    expect(screen.getByRole('textbox', { name: '초안 입력' })).toHaveValue('고친 글')
+  })
+
+  it('좌우 화살표로 옆 탭을 열고 초점을 옮긴다(끝에서 처음으로 돈다)', async () => {
+    const user = userEvent.setup()
+    renderTabs()
+    screen.getByRole('tab', { name: '개요' }).focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: '묶인 글' })).toHaveAttribute('aria-selected', 'true')
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: '묶인 글' }))
+    await user.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(screen.getByRole('tab', { name: '초안' })).toHaveAttribute('aria-selected', 'true')
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: '초안' }))
+  })
+
+  it('모르는 tab 값이면 기본 탭', () => {
+    renderTabs('/issue?tab=zzz')
+    expect(screen.getByRole('tab', { name: '개요' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('경로식 탭: 지금 경로의 탭이 고른 탭이고 aria-controls는 없다', () => {
+    render(
+      <MemoryRouter initialEntries={['/holds']}>
+        <Tabs
+          label="보류함 목록"
+          idBase="h"
+          value="holds"
+          items={[
+            { id: 'holds', label: '보류', to: '/holds' },
+            { id: 'ungrouped', label: '긴급 높음(묶이지 않음)', to: '/ungrouped' },
+          ]}
+        />
+      </MemoryRouter>,
+    )
+    const tab = screen.getByRole('tab', { name: '긴급 높음(묶이지 않음)' })
+    expect(tab).toHaveAttribute('href', '/ungrouped')
+    expect(tab).not.toHaveAttribute('aria-controls')
+    expect(screen.getByRole('tab', { name: '보류' })).toHaveAttribute('aria-selected', 'true')
   })
 })

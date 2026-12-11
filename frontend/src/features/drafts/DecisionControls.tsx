@@ -17,9 +17,7 @@ import {
   SENDING_LABEL,
 } from './constants'
 import { rejectBlockReason } from './decision'
-
-const INPUT_CLASSES =
-  'block w-full min-w-0 rounded border border-line-strong bg-bg px-2 py-1.5 text-sm leading-[1.5] text-ink focus:border-accent'
+import { FIELD_LABEL_CLASSES, INPUT_CLASSES } from './fieldStyles'
 
 export type PendingAction = 'APPROVE' | 'REJECT' | null
 
@@ -73,14 +71,14 @@ export function DecisionControls({
       {rejectOpen && (
         <Callout tone="red" className="min-w-0 space-y-3">
           <div className="space-y-1">
-            <label htmlFor={selectId} className="block text-xs leading-[1.4] text-sub">
+            <label htmlFor={selectId} className={FIELD_LABEL_CLASSES}>
               {REJECT_REASON_FIELD}
             </label>
             <select
               id={selectId}
               value={reasonCode}
               onChange={(e) => onReasonCodeChange(e.target.value)}
-              className={INPUT_CLASSES}
+              className={`${INPUT_CLASSES} sm:max-w-72`}
             >
               <option value="">{REJECT_REASON_PLACEHOLDER}</option>
               {(rejectReasons ?? []).map((reason) => (
@@ -92,7 +90,7 @@ export function DecisionControls({
           </div>
           {reasonCode === OTHER_REJECT_CODE && (
             <div className="space-y-1">
-              <label htmlFor={textId} className="block text-xs leading-[1.4] text-sub">
+              <label htmlFor={textId} className={FIELD_LABEL_CLASSES}>
                 {REJECT_TEXT_FIELD}
               </label>
               <textarea

@@ -53,10 +53,10 @@ export function DraftCard({
   return (
     <article
       aria-label={title}
-      className="min-w-0 space-y-3 py-6 break-words first:pt-0 last:pb-0"
+      className="min-w-0 space-y-4 py-8 break-words first:pt-0 last:pb-0"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-body font-semibold leading-[1.4] text-ink">{title}</h3>
+      <header className="flex flex-wrap items-center gap-2">
+        <h2 className="text-base leading-[1.4] font-semibold text-ink">{title}</h2>
         <DraftStatusBadge status={draft?.status ?? draftRef.status} />
       </header>
       {query.isError && (
@@ -185,7 +185,7 @@ function DraftBody({
   }
 
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-5">
       {notice?.kind === 'countsChanged' && (
         <Callout tone="orange" role="alert" className="font-semibold">
           {notice.message}
@@ -213,20 +213,22 @@ function DraftBody({
             <QuestionFields draft={draft} value={value} onChange={onChange} disabled={decide.isPending} />
           )}
           {meta.isError && rejectOpen && <ErrorNotice error={meta.error} onRetry={() => void meta.refetch()} />}
-          <DecisionControls
-            edited={edited}
-            locked={locked}
-            pending={pending}
-            onApprove={approve}
-            rejectOpen={rejectOpen}
-            onRejectOpenChange={setRejectOpen}
-            rejectReasons={rejectReasons}
-            reasonCode={reasonCode}
-            onReasonCodeChange={setReasonCode}
-            reasonText={reasonText}
-            onReasonTextChange={setReasonText}
-            onRejectConfirm={reject}
-          />
+          <div className="border-t border-line pt-4">
+            <DecisionControls
+              edited={edited}
+              locked={locked}
+              pending={pending}
+              onApprove={approve}
+              rejectOpen={rejectOpen}
+              onRejectOpenChange={setRejectOpen}
+              rejectReasons={rejectReasons}
+              reasonCode={reasonCode}
+              onReasonCodeChange={setReasonCode}
+              reasonText={reasonText}
+              onReasonTextChange={setReasonText}
+              onRejectConfirm={reject}
+            />
+          </div>
         </>
       )}
     </div>

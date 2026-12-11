@@ -3,16 +3,16 @@
 export const HOLDS_TITLE = '보류함'
 export const HOLDS_DESCRIPTION = '에이전트가 유형이나 소속을 정하지 못해 사람에게 넘긴 글입니다.'
 export const HOLDS_EMPTY = '보류 글이 없습니다.'
-export const HOLDS_RIGHT_LABEL = '보류함 안내'
-export const HOLDS_RIGHT_TEXT =
+export const HOLDS_GUIDE_REGION = '보류함 안내'
+export const HOLDS_GUIDE =
   "글의 '옮기기'로 이슈에 넣거나, 새 이슈로 빼거나, 버그 제보가 아니면 그 외로 닫을 수 있습니다."
 
 export const UNGROUPED_TITLE = '긴급 높음(묶이지 않음)'
 export const UNGROUPED_NOTE =
   '버그 증상이 없어 이슈로 묶지 않은 글 중 긴급도가 높은 글입니다. 계정·결제 문의 처리는 이번 범위 밖입니다.'
 export const UNGROUPED_EMPTY = '묶이지 않은 긴급 높음 글이 없습니다.'
-export const UNGROUPED_RIGHT_LABEL = '묶이지 않은 글 안내'
-export const UNGROUPED_RIGHT_TEXT = '이 목록은 보기 전용입니다. 글을 옮기거나 닫을 수 없습니다.'
+export const UNGROUPED_GUIDE_REGION = '묶이지 않은 글 안내'
+export const UNGROUPED_GUIDE = '이 목록은 보기 전용입니다. 글을 옮기거나 닫을 수 없습니다.'
 
 export const MOVE_BUTTON_LABEL = '옮기기'
 export const MOVE_DIALOG_TITLE = '글 옮기기'
