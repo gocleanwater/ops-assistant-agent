@@ -1,0 +1,41 @@
+# develop으로 가는 PR과 develop push를 검사한다.
+# 서버 배포는 여기서 하지 않는다. 연구실 서버가 1분마다 develop을 확인해, 이 검사가 통과한 커밋만 스스로 받아 올린다(deploy/README.md).
+# 파일 이름(ci.yml)은 서버의 deploy/poll.sh 가 검사 결과를 찾을 때 쓰므로 바꾸면 그쪽도 고친다.
+name: 검사
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: frontend 폴더가 있는지 확인
+        id: has
+        run: |
+          if [ -f frontend/package-lock.json ]; then echo "frontend=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@v4
+        if: steps.has.outputs.frontend == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 린트·테스트·빌드
+        if: steps.has.outputs.frontend == 'true'
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm test
+          npm run build
