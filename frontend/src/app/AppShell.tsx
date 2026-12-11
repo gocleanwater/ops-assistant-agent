@@ -1,76 +1,99 @@
-import { useEffect, useRef } from 'react'
-import { Outlet, useLocation, useMatch, useParams } from 'react-router-dom'
-import { ProcessPanel } from '@/features/replay/ProcessPanel'
+import { useEffect, useRef, type RefObject } from 'react'
+import { Outlet, useLocation, useParams } from 'react-router-dom'
+import { useMeta } from '@/api/hooks'
+import { ErrorNotice } from '@/components/Feedback'
+import { PAGE_TITLE_ATTR } from '@/components/Page'
+import { KEEP_FOCUS_STATE, type KeepFocusState } from '@/components/tabIds'
+import { ITEM_PARAM } from '@/features/prepcard/text'
 import { ReplayProvider } from '@/features/replay/ReplayProvider'
-import { useReplay } from '@/features/replay/replayContext'
-import { TimelinePanel } from '@/features/timeline/TimelinePanel'
-import { ISSUE_PATTERN } from './paths'
-import { TopBar } from './TopBar'
+import { Sidebar } from './Sidebar'
+import { SiteBanner } from './SiteBanner'
 
-/** 세 단이 되는 최소 폭(Tailwind xl). 이보다 좁으면 위아래로 쌓는다 */
-const WIDE_QUERY = '(min-width: 1280px)'
-
-/** 왼쪽 단: 타임라인에 재생 동작과 처리 과정 영역을 잇는다 */
-function TimelineAside({ packageId, selectedIssueId }: { packageId: string; selectedIssueId?: string }) {
-  const replay = useReplay()
+/** meta를 못 불러오면 안내 문구 띠 아래에 오류를 보인다 */
+function MetaError() {
+  const meta = useMeta()
+  if (!meta.isError) return null
   return (
-    <TimelinePanel
-      packageId={packageId}
-      selectedIssueId={selectedIssueId}
-      onPlayPendingPost={replay.playPost}
-      onRegisterReleaseNote={replay.registerReleaseNote}
-      replayBusy={replay.busy}
-      processSlot={<ProcessPanel packageId={packageId} />}
-    />
+    <div className="border-b border-line px-4 py-3 lg:px-10">
+      <ErrorNotice error={meta.error} onRetry={() => void meta.refetch()} />
+    </div>
   )
 }
 
-/** 위쪽 띠: 되돌리기에 성공하면 재생 상태와 관계없이 처리 과정 영역을 비운다 (02-functional-spec 4.6) */
-function ReplayAwareTopBar({ packageId }: { packageId: string }) {
-  const replay = useReplay()
-  return <TopBar packageId={packageId} onReset={replay.dismiss} />
+/** 화면 전체를 바꾸는 쿼리 이름. 준비 카드의 ?item=은 목록과 항목 화면을 오가므로 경로가 바뀐 것과 같이 본다 */
+const SCREEN_QUERY_KEYS = [ITEM_PARAM]
+
+function screenKey(pathname: string, search: string): string {
+  const params = new URLSearchParams(search)
+  const parts = SCREEN_QUERY_KEYS.map((key) => `${key}=${params.get(key) ?? ''}`)
+  return `${pathname}?${parts.join('&')}`
 }
 
 /**
- * 위쪽 띠 + 본문. 왼쪽은 항상 타임라인이고 가운데·오른쪽은 라우트 element(Outlet)가
- * CenterPane / RightPane으로 내놓는다.
+ * 화면이 바뀌면(경로, 또는 ?item= 같은 화면을 바꾸는 쿼리) 본문 스크롤을 맨 위로 올리고 화면 제목(h1)에 초점을 옮긴다.
+ * 제목이 아직 없으면(불러오는 중) 본문(main)에 초점을 두고, 제목이 생기면 그때 제목으로 옮긴다. 처음 그릴 때와 ?tab= 같은 쿼리만 바뀔 때는 하지 않는다.
+ * 경로식 탭을 화살표 키로 옮긴 경우(location.state에 초점 둘 요소 id가 있음)에는 제목 대신 그 탭에 초점을 둔다.
+ */
+function useResetOnNavigate(mainRef: RefObject<HTMLElement | null>) {
+  const location = useLocation()
+  const key = screenKey(location.pathname, location.search)
+  const previousKey = useRef(key)
+  const keepFocusId = (location.state as KeepFocusState | null)?.[KEEP_FOCUS_STATE]
+  useEffect(() => {
+    if (previousKey.current === key) return
+    previousKey.current = key
+    const main = mainRef.current
+    if (!main) return
+    main.scrollTop = 0
+    if (document.documentElement) document.documentElement.scrollTop = 0
+    const kept = keepFocusId ? document.getElementById(keepFocusId) : null
+    if (kept) {
+      kept.focus({ preventScroll: true })
+      return
+    }
+    const findTitle = () => main.querySelector<HTMLElement>(`[${PAGE_TITLE_ATTR}]`)
+    const title = findTitle()
+    if (title) {
+      title.focus({ preventScroll: true })
+      return
+    }
+    main.focus({ preventScroll: true })
+    // 제목이 불러온 뒤에 생기면, 그동안 운영자가 초점을 옮기지 않았을 때만 제목으로 옮긴다
+    const observer = new MutationObserver(() => {
+      const late = findTitle()
+      if (!late) return
+      observer.disconnect()
+      if (document.activeElement === main) late.focus({ preventScroll: true })
+    })
+    observer.observe(main, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [key, keepFocusId, mainRef])
+}
+
+/**
+ * 화면 틀 (DESIGN 5장): 왼쪽 메뉴 단 + 오른쪽 본문. 본문 맨 위에 안내 문구 띠, 그 아래 화면 하나(Outlet).
+ * 넓은 화면(1024px 이상)에서는 화면 높이의 한 판이고 메뉴 단과 본문이 따로 스크롤한다.
+ * 좁은 화면에서는 메뉴 단이 위쪽 가로 메뉴 줄이 되고 문서 전체가 스크롤한다.
+ * 재생 상태(ReplayProvider)는 틀에 두어 화면을 옮겨도 이어진다.
  */
 export function AppShell() {
   const { packageId = '' } = useParams()
-  const issueMatch = useMatch(ISSUE_PATTERN)
-  const location = useLocation()
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const previousPath = useRef(location.pathname)
-
-  // 좁은 화면에서 경로가 바뀌면 가운데 단으로 스크롤한다. 넓은 화면에서는 하지 않는다.
-  useEffect(() => {
-    if (previousPath.current === location.pathname) return
-    previousPath.current = location.pathname
-    const wide = typeof window.matchMedia === 'function' && window.matchMedia(WIDE_QUERY).matches
-    if (wide) return
-    bodyRef.current
-      ?.querySelector('[data-pane="center"]')
-      ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-  }, [location.pathname])
+  const mainRef = useRef<HTMLElement>(null)
+  useResetOnNavigate(mainRef)
 
   return (
-    // 넓은 화면: 화면 높이의 한 판, 위쪽 띠는 고정이고 세 단이 따로 스크롤한다 (DESIGN 5장).
-    // 좁은 화면: 위에서 아래로 쌓고 문서 전체가 스크롤한다. 단 사이는 선으로 나눈다.
-    <div className="min-h-screen bg-bg text-ink xl:flex xl:h-screen xl:flex-col xl:overflow-hidden">
+    <div className="min-h-screen bg-bg text-ink lg:flex lg:h-screen lg:overflow-hidden">
       <ReplayProvider packageId={packageId}>
-        <ReplayAwareTopBar packageId={packageId} />
-        <div
-          ref={bodyRef}
-          className="grid grid-cols-1 divide-y divide-line xl:min-h-0 xl:flex-1 xl:grid-cols-[320px_minmax(0,1fr)_420px] xl:grid-rows-[minmax(0,1fr)] xl:divide-y-0"
+        <Sidebar packageId={packageId} />
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          className="min-w-0 flex-1 focus:outline-none lg:h-screen lg:overflow-y-auto"
         >
-          <aside
-            aria-label="업데이트 타임라인"
-            className="min-w-0 bg-side px-3 py-4 xl:overflow-y-auto xl:border-r xl:border-line"
-          >
-            <TimelineAside packageId={packageId} selectedIssueId={issueMatch?.params.issueId} />
-          </aside>
+          <SiteBanner />
+          <MetaError />
           <Outlet />
-        </div>
+        </main>
       </ReplayProvider>
     </div>
   )

@@ -5,7 +5,7 @@ import { PACKAGE_ID } from '@/api/mock/fixtures'
 import { DEFAULT_BANNER } from '@/lib/labels'
 import { renderApp } from '@/test/renderApp'
 import { SLOW_FETCH_MS } from './useServerWakeNotice'
-import { WAKE_NOTICE } from './TopBar'
+import { WAKE_NOTICE } from './Sidebar'
 
 let restore: (() => void) | undefined
 afterEach(() => {
@@ -14,13 +14,16 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const menuLink = (name: string) =>
+  within(screen.getByRole('navigation', { name: '메뉴' })).getByRole('link', { name: new RegExp(`^${name}`) })
+
 function open(path: string, override?: (api: ApiClient) => ApiClient) {
   const result = renderApp(path, override)
   restore = result.restore
   return result
 }
 
-describe('위쪽 띠와 틀', () => {
+describe('메뉴 단과 틀', () => {
   it('안내 문구, 데모 기준일, 가짜 응답 모드, 앱 선택', async () => {
     open(`/apps/${PACKAGE_ID}`)
     expect(await screen.findByText(/앱 리뷰만 실제 데이터이고/)).toBeInTheDocument()
@@ -30,20 +33,68 @@ describe('위쪽 띠와 틀', () => {
     expect(screen.getByText('업데이트 운영 에이전트')).toBeInTheDocument()
   })
 
-  it('"/"는 첫 앱으로 이동하고 가운데·오른쪽은 자리 표시', async () => {
+  it('"/"는 첫 앱의 이슈 목록 화면으로 간다', async () => {
     open('/')
-    expect(await screen.findByText('이슈를 고르면 여기에 상세가 보입니다')).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: '이슈 상세' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument()
+    expect(await screen.findByRole('article', { name: '업데이트 3.1.0' })).toBeInTheDocument()
+    expect(menuLink('이슈')).toHaveAttribute('aria-current', 'page')
   })
 
-  it('이슈 카드를 누르면 그 이슈 경로로 가고 강조된다', async () => {
+  it('메뉴 행 네 개와 지금 화면 표시, 보류함 아래 서버 건수', async () => {
+    open(`/apps/${PACKAGE_ID}/ungrouped`)
+    const nav = screen.getByRole('navigation', { name: '메뉴' })
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((l) => l.textContent?.replace(/리뷰.*$/, ''))).toEqual([
+      '이슈',
+      '보류함',
+      '준비 카드',
+      '새 글 넣기',
+    ])
+    expect(links[0]).toHaveAttribute('href', `/apps/${PACKAGE_ID}`)
+    expect(links[1]).toHaveAttribute('href', `/apps/${PACKAGE_ID}/holds`)
+    expect(links[2]).toHaveAttribute('href', `/apps/${PACKAGE_ID}/prep-cards`)
+    expect(links[3]).toHaveAttribute('href', `/apps/${PACKAGE_ID}/replay`)
+    // 보류함 메뉴는 보류·긴급 높음(묶이지 않음) 두 경로 모두에서 켜진다
+    expect(links[1]).toHaveAttribute('aria-current', 'page')
+    expect(links[0]).not.toHaveAttribute('aria-current')
+    await waitFor(() => expect(links[1]).toHaveTextContent(/^보류함리뷰 \d+ · 문의 \d+$/))
+  })
+
+  it('이슈 행을 누르면 그 이슈 화면으로 가고 메뉴의 "이슈"가 켜진 채 제목이 보인다', async () => {
     open(`/apps/${PACKAGE_ID}`)
-    const card = await screen.findByRole('link', { name: /타이틀 복귀 오류/ })
-    fireEvent.click(card)
-    await waitFor(() =>
-      expect(screen.getByRole('link', { name: /타이틀 복귀 오류/ })).toHaveAttribute('aria-current', 'page'),
-    )
-    expect(await screen.findByRole('heading', { level: 2, name: '타이틀 복귀 오류' })).toBeInTheDocument()
+    const row = await screen.findByRole('link', { name: /타이틀 복귀 오류/ })
+    fireEvent.click(row)
+    expect(await screen.findByRole('heading', { level: 1, name: '타이틀 복귀 오류' })).toBeInTheDocument()
+    expect(menuLink('이슈')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('경로가 바뀌면 화면 제목(h1)에 초점이 간다', async () => {
+    open(`/apps/${PACKAGE_ID}`)
+    await screen.findByRole('article', { name: '업데이트 3.1.0' })
+    fireEvent.click(menuLink('준비 카드'))
+    const title = await screen.findByRole('heading', { level: 1, name: '준비 카드' })
+    await waitFor(() => expect(document.activeElement).toBe(title))
+    expect(screen.getByRole('main')).toBeInTheDocument()
+  })
+
+  it('제목이 불러온 뒤에 생기는 화면(이슈 상세)도 제목이 그려지면 그 제목에 초점이 간다', async () => {
+    let releaseIssue: () => void = () => {}
+    const issueGate = new Promise<void>((resolve) => {
+      releaseIssue = resolve
+    })
+    open(`/apps/${PACKAGE_ID}`, (api) => ({
+      ...api,
+      getIssue: async (issueId) => {
+        await issueGate
+        return api.getIssue(issueId)
+      },
+    }))
+    fireEvent.click(await screen.findByRole('link', { name: /타이틀 복귀 오류/ }))
+    // 불러오는 동안은 본문(main)에 초점
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')))
+    releaseIssue()
+    const title = await screen.findByRole('heading', { level: 1, name: '타이틀 복귀 오류' })
+    await waitFor(() => expect(document.activeElement).toBe(title))
   })
 
   it('처음으로 되돌리기는 확인 창 뒤에 실행된다', async () => {
@@ -54,7 +105,7 @@ describe('위쪽 띠와 틀', () => {
     const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }))
     await waitFor(() => expect(resetVisitor).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.getByText('이슈를 고르면 여기에 상세가 보입니다')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument())
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -161,7 +212,7 @@ describe('처음으로 되돌리기 요청 중', () => {
     await act(async () => {
       pending.resolve()
     })
-    await waitFor(() => expect(screen.getByText('이슈를 고르면 여기에 상세가 보입니다')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument())
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -179,7 +230,7 @@ describe('처음으로 되돌리기 요청 중', () => {
     expect(retry).toBeEnabled()
     fireEvent.click(retry)
     await waitFor(() => expect(resetVisitor).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.getByText('이슈를 고르면 여기에 상세가 보입니다')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument())
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
