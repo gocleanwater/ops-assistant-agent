@@ -111,6 +111,9 @@ public class DevFixture {
 	// ----- 초안 -----
 	public static final String DRAFT_ISS_001_TICKET = "DRF-ISS-001-TICKET";
 	public static final String DRAFT_ISS_001_QUESTION = "DRF-ISS-001-QUESTION";
+	/** Q-022를 재생하면 보이는 PENDING_REPLAY 이슈의 초안(PendingPostStage가 만드는 모양). */
+	public static final String DRAFT_ISS_004_TICKET = "DRF-ISS-004-TICKET";
+	public static final String DRAFT_ISS_004_QUESTION = "DRF-ISS-004-QUESTION";
 
 	private static final String MODEL = "claude-opus-5-5";
 	private static final Instant CREATED_AT = Instant.parse("2026-11-30T00:00:00Z");
@@ -361,6 +364,10 @@ public class DevFixture {
 				new PostInfoCheck("R-0101", InfoKey.REPRO_STEPS, "bug-report#M-04", InfoStatus.CONFIRMED),
 				new PostInfoCheck("Q-001", InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.CONFIRMED),
 				new PostInfoCheck("Q-002", InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.MISSING),
+				new PostInfoCheck(Q_021, InfoKey.DEVICE, "bug-report#M-01", InfoStatus.MISSING),
+				new PostInfoCheck(Q_021, InfoKey.REPRO_STEPS, "bug-report#M-04", InfoStatus.CONFIRMED),
+				new PostInfoCheck(Q_022, InfoKey.DEVICE, "bug-report#M-01", InfoStatus.MISSING),
+				new PostInfoCheck(Q_022, InfoKey.REPRO_STEPS, "bug-report#M-04", InfoStatus.CONFIRMED),
 				new PostInfoCheck(Q_023_ATTACHED, InfoKey.DEVICE, "bug-report#M-01", InfoStatus.MISSING),
 				new PostInfoCheck(Q_023_ATTACHED, InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.CONFIRMED),
 				new PostInfoCheck(Q_023_ATTACHED, InfoKey.APP_VERSION, "bug-report#M-03", InfoStatus.MISSING),
@@ -408,7 +415,16 @@ public class DevFixture {
 		drafts.saveAllAndFlush(List.of(
 				new Draft(DRAFT_ISS_001_TICKET, DraftKind.TICKET, ISS_001, null, null, ticketNarrative()),
 				new Draft(DRAFT_ISS_001_QUESTION, DraftKind.QUESTION, ISS_001, null, null,
-						json.createObjectNode().put("body", "개발용 질문 초안: 사용하시는 기기와 OS 버전을 알려 주세요."))));
+						json.createObjectNode().put("body", "개발용 질문 초안: 사용하시는 기기와 OS 버전을 알려 주세요.")),
+				// Q-022가 만드는 PENDING_REPLAY 이슈의 이슈별 처리 결과(재생한 방문자에게만 보인다).
+				new Draft(DRAFT_ISS_004_TICKET, DraftKind.TICKET, ISS_004, null, null, json.createObjectNode()
+						.put("title", "개발용 티켓 제목: 상점 진입 시 화면 멈춤")
+						.put("symptom", "개발용 증상: 상점을 열면 화면이 멈춘다.")
+						.put("reproHints", "개발용 재현 단서: 상점 버튼을 누른 직후 발생한다.")
+						.put("severity", "MEDIUM")
+						.put("severityReason", "개발용 심각도 근거: 상점을 쓸 수 없지만 제보는 한 건이다.")),
+				new Draft(DRAFT_ISS_004_QUESTION, DraftKind.QUESTION, ISS_004, null, null,
+						json.createObjectNode().put("body", "개발용 질문 초안: 사용하시는 기기를 알려 주세요."))));
 	}
 
 	/** ERD 3.3 narrative의 TICKET 키. */
@@ -427,11 +443,25 @@ public class DevFixture {
 	/** PendingPostStage가 저장하는 모양: run 하나, run_step 다섯 개(보류면 뒤 단계는 SKIPPED). */
 	private void loadReplayRuns() {
 		runs.saveAllAndFlush(List.of(
+				new Run("RUN-post-" + Q_021, RunKind.POST, Q_021, null, MODEL, CREATED_AT, 1100, 280),
+				new Run("RUN-post-" + Q_022, RunKind.POST, Q_022, null, MODEL, CREATED_AT, 2400, 700),
 				new Run("RUN-post-" + Q_023_ATTACHED, RunKind.POST, Q_023_ATTACHED, null, MODEL, CREATED_AT, 1200, 300),
 				new Run("RUN-post-" + Q_024_HOLD, RunKind.POST, Q_024_HOLD, null, MODEL, CREATED_AT, 900, 200)));
+		String q21 = "RUN-post-" + Q_021;
+		String q22 = "RUN-post-" + Q_022;
 		String a = "RUN-post-" + Q_023_ATTACHED;
 		String h = "RUN-post-" + Q_024_HOLD;
 		runSteps.saveAllAndFlush(List.of(
+				step(q21, 1, StepName.TYPE, StepStatus.DONE, "버그 증상 있음: GLL 구역 입장 뒤 타이틀 복귀 · 긴급 보통", 410),
+				step(q21, 2, StepName.CANDIDATES, StepStatus.DONE, "후보 이슈 1개 (비슷한 글에서: '타이틀 복귀 오류')", 300),
+				step(q21, 3, StepName.GROUPING, StepStatus.DONE, "기존 이슈 '타이틀 복귀 오류'에 붙임", 500),
+				step(q21, 4, StepName.ISSUE_UPDATE, StepStatus.DONE, "이슈 요약을 다시 씀 · 문의 +1", 360),
+				step(q21, 5, StepName.IMPACT, StepStatus.DONE, "판정 그대로: 증가", 150),
+				step(q22, 1, StepName.TYPE, StepStatus.DONE, "버그 증상 있음: 상점을 열면 화면 멈춤 · 긴급 보통", 400),
+				step(q22, 2, StepName.CANDIDATES, StepStatus.DONE, "후보 이슈 0개", 280),
+				step(q22, 3, StepName.GROUPING, StepStatus.DONE, "새 이슈 '상점 화면 멈춤'을 만듦", 520),
+				step(q22, 4, StepName.ISSUE_UPDATE, StepStatus.DONE, "새 이슈 요약 · 티켓 초안 · 확인 질문 초안", 900),
+				step(q22, 5, StepName.IMPACT, StepStatus.DONE, "판단 보류(관련 변경 항목 없음)", 150),
 				step(a, 1, StepName.TYPE, StepStatus.DONE, "버그 증상 있음: 시간이 갱신되지 않음 · 긴급 보통", 420),
 				step(a, 2, StepName.CANDIDATES, StepStatus.DONE, "후보 이슈 1개 (비슷한 글에서: '시간 갱신 실패')", 310),
 				step(a, 3, StepName.GROUPING, StepStatus.DONE, "기존 이슈 '시간 갱신 실패'에 붙임", 520),

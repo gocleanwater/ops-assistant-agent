@@ -35,7 +35,8 @@ class DevFixtureStage4Tests {
 
 	static final String VISITOR = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 	static final JsonMapper JSON = JsonMapper.builder().build();
-	static final List<String> PENDING = List.of(DevFixture.Q_023_ATTACHED, DevFixture.Q_024_HOLD);
+	static final List<String> PENDING = List.of(DevFixture.Q_021, DevFixture.Q_022, DevFixture.Q_023_ATTACHED,
+			DevFixture.Q_024_HOLD);
 
 	@LocalServerPort
 	int port;
@@ -128,6 +129,23 @@ class DevFixtureStage4Tests {
 				DevFixture.Q_023_ATTACHED)).isPositive();
 		assertThat(jdbc.queryForObject("select result from post_judgment where post_id = ?", String.class,
 				DevFixture.Q_024_HOLD)).isEqualTo("HOLD");
+	}
+
+	@Test
+	void q022EndsAsNewPendingReplayIssueWithTicketDraft() {
+		Map<String, Object> created = jdbc.queryForMap("select result, issue_id from post_judgment where post_id = ?",
+				DevFixture.Q_022);
+		assertThat(created.get("result")).isEqualTo("NEW_ISSUE");
+		assertThat(created.get("issue_id")).isEqualTo(DevFixture.ISS_004);
+		assertThat(jdbc.queryForObject("select origin from issue where id = ?", String.class, DevFixture.ISS_004))
+				.isEqualTo("PENDING_REPLAY");
+		assertThat(jdbc.queryForObject("select count(*) from draft where id = ? and kind = 'TICKET' and issue_id = ?",
+				Integer.class, "DRF-" + DevFixture.ISS_004 + "-TICKET", DevFixture.ISS_004)).isEqualTo(1);
+		assertThat(jdbc.queryForList("select step || ':' || status from run_step where run_id = ? order by seq",
+				String.class, "RUN-post-" + DevFixture.Q_022)).containsExactly("TYPE:DONE", "CANDIDATES:DONE",
+						"GROUPING:DONE", "ISSUE_UPDATE:DONE", "IMPACT:DONE");
+		assertThat(jdbc.queryForObject("select count(*) from post_info_check where post_id = ?", Integer.class,
+				DevFixture.Q_021)).isPositive();
 	}
 
 	/** SeedVerifier ⑥과 같은 검사. */
