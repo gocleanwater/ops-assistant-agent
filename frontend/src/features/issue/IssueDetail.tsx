@@ -12,6 +12,7 @@ import {
 } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Callout } from '@/components/Callout'
+import { Disclosure } from '@/components/Disclosure'
 import { CountLines } from '@/components/CountLines'
 import { ErrorNotice, LoadingBlock, StaleNote } from '@/components/Feedback'
 import { Section } from '@/components/Section'
@@ -226,31 +227,16 @@ function SummaryBody({ issue }: { issue: IssueDetailData }) {
 function ImpactBody({ issue }: { issue: IssueDetailData }) {
   const { impact } = issue
   const related = impact.relatedChangeItem
+  const showReason = issue.origin !== 'VISITOR' && !!impact.reason
+  const hasFolded = impact.counts.length > 0 || impact.overlaps.length > 0 || showReason
   return (
     <div className="space-y-4">
       <div className="space-y-1">
         <CountLines counts={impact.counts} showVersionUnknown />
-        {impact.counts.length > 0 && (
-          <ul aria-label="비교 기간" className="space-y-0.5 text-xs text-sub">
-            {impact.counts.map((c) => (
-              <li key={c.market} className="break-words">
-                {c.market} 기간: 전 {period(c.before.from, c.before.to)} · 후{' '}
-                {period(c.after.from, c.after.to)}
-              </li>
-            ))}
-          </ul>
-        )}
         {impact.baseUpdate?.baseDateEstimated && (
           <p className="text-xs text-sub">{ESTIMATED_COMPARE_NOTE}</p>
         )}
       </div>
-      {impact.overlaps.length > 0 && (
-        <p className="break-words text-sm text-sub">
-          {overlapsText(
-            impact.overlaps.map((o) => ({ label: o.label, shortDate: formatShortDate(o.baseDate) })),
-          )}
-        </p>
-      )}
       <div className="space-y-2">
         {issue.origin === 'VISITOR' ? (
           <p className="text-sm text-faint">{NO_INTERPRETATION}</p>
@@ -267,11 +253,37 @@ function ImpactBody({ issue }: { issue: IssueDetailData }) {
               )}
               {impact.evidenceInsufficient && <Badge tone="warn">{EVIDENCE_INSUFFICIENT}</Badge>}
             </div>
-            {impact.reason && <p className="text-body break-words text-sub">{impact.reason}</p>}
             {impact.stale && <StaleNote />}
           </>
         )}
       </div>
+      {hasFolded && (
+        <Disclosure summary="기간과 이유 보기">
+          <div className="space-y-3">
+            {impact.counts.length > 0 && (
+              <ul aria-label="비교 기간" className="space-y-0.5 text-xs text-sub">
+                {impact.counts.map((c) => (
+                  <li key={c.market} className="break-words">
+                    {c.market} 기간: 전 {period(c.before.from, c.before.to)} · 후{' '}
+                    {period(c.after.from, c.after.to)}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {impact.overlaps.length > 0 && (
+              <p className="break-words text-sm text-sub">
+                {overlapsText(
+                  impact.overlaps.map((o) => ({
+                    label: o.label,
+                    shortDate: formatShortDate(o.baseDate),
+                  })),
+                )}
+              </p>
+            )}
+            {showReason && <p className="text-body break-words text-sub">{impact.reason}</p>}
+          </div>
+        </Disclosure>
+      )}
     </div>
   )
 }
@@ -303,6 +315,42 @@ function AffectedVersionsTable({ versions }: { versions: IssueDetailData['affect
   )
 }
 
+const ASSIGNMENT_LINE_CLASS = 'flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sub'
+
+/**
+ * 담당·기한·완료 여부 (DESIGN 8.2). 실제 값이 있는 칸은 항목 아래 한 줄로 보이고,
+ * 값이 없는 칸("확인된 정보 없음")은 "담당·기한 보기"로 접는다. 칸 순서는 담당 → 기한 → 완료 여부.
+ */
+function AssignmentLine({ action }: { action: IssueAction }) {
+  const fields: { key: string; filled: boolean; node: ReactNode }[] = [
+    { key: 'owner', filled: action.owner !== null, node: <>담당: {action.owner ?? NO_INFO}</> },
+    { key: 'due', filled: action.due !== null, node: <>기한: {action.due ?? NO_INFO}</> },
+    { key: 'done', filled: action.done !== null, node: <>완료 여부: {doneText(action.done)}</> },
+  ]
+  const filled = fields.filter((f) => f.filled)
+  const empty = fields.filter((f) => !f.filled)
+  return (
+    <>
+      {filled.length > 0 && (
+        <div className={ASSIGNMENT_LINE_CLASS}>
+          {filled.map((f) => (
+            <span key={f.key}>{f.node}</span>
+          ))}
+        </div>
+      )}
+      {empty.length > 0 && (
+        <Disclosure summary="담당·기한 보기">
+          <div className={ASSIGNMENT_LINE_CLASS}>
+            {empty.map((f) => (
+              <span key={f.key}>{f.node}</span>
+            ))}
+          </div>
+        </Disclosure>
+      )}
+    </>
+  )
+}
+
 function ActionsBody({
   issue,
   onOpenClause,
@@ -321,12 +369,8 @@ function ActionsBody({
       {issue.actions.map((action: IssueAction, i) => (
         <li key={`${action.kind}-${i}`} className="space-y-1 py-2 text-body text-ink">
           <p className="break-words">{action.text}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sub">
-            <ClauseButton clause={action.clause} onOpen={onOpenClause} />
-            <span>담당: {action.owner ?? NO_INFO}</span>
-            <span>기한: {action.due ?? NO_INFO}</span>
-            <span>완료 여부: {doneText(action.done)}</span>
-          </div>
+          <ClauseButton clause={action.clause} onOpen={onOpenClause} />
+          <AssignmentLine action={action} />
         </li>
       ))}
     </ul>

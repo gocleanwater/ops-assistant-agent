@@ -3,6 +3,7 @@
 import { useId, type ReactNode } from 'react'
 import type { ClauseRef } from '@/api/types'
 import { SyntheticBadge } from '@/components/Badge'
+import { Disclosure } from '@/components/Disclosure'
 import { LOCKED_FIELDS_NOTE, NO_CLAUSES } from './constants'
 
 const INPUT_CLASSES =
@@ -89,7 +90,11 @@ export function EditableSelect({
   )
 }
 
-/** Spring이 채우는 칸 묶음. 회색 바탕에 "자동으로 채워지는 칸" 표시 */
+/**
+ * Spring이 채우는 칸 묶음. 회색 바탕에 "자동으로 채워지는 칸" 표시.
+ * 묶음 전체를 접지 않는다: DESIGN 8.1의 "접지 않는 것"(영향 버전, 전후 건수와 판정, 빠진 정보 줄,
+ * 관련 가능성 항목의 제목과 가상 꼬리표)이 들어 있기 때문이다. 참고용 칸만 `LockedField`의 `folded`로 접는다.
+ */
 export function LockedGroup({ children }: { children: ReactNode }) {
   return (
     <div
@@ -103,12 +108,26 @@ export function LockedGroup({ children }: { children: ReactNode }) {
   )
 }
 
-/** 고정 칸 하나: 이름표 + 내용 */
-export function LockedField({ label, children }: { label: string; children: ReactNode }) {
+/** 고정 칸 하나: 이름표 + 내용. `folded`면 내용을 "{이름} 보기"로 접는다(DOM에는 그대로 있다) */
+export function LockedField({
+  label,
+  children,
+  folded = false,
+}: {
+  label: string
+  children: ReactNode
+  folded?: boolean
+}) {
   return (
     <div className="min-w-0 space-y-1 break-words">
       <p className="text-xs leading-[1.4] text-sub">{label}</p>
-      <div className="text-sm">{children}</div>
+      {folded ? (
+        <Disclosure summary={`${label} 보기`}>
+          <div className="text-sm">{children}</div>
+        </Disclosure>
+      ) : (
+        <div className="text-sm">{children}</div>
+      )}
     </div>
   )
 }

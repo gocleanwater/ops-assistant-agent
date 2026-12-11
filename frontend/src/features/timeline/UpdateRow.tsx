@@ -28,9 +28,11 @@ export function UpdateRow({
   locked?: boolean
 }) {
   const planned = update.status === 'PLANNED'
+  // 이슈가 없으면 머리 행에 "이슈 없음"까지 한 줄(좁으면 두 줄)로 둔다 (DESIGN 8.2)
+  const compact = update.issues.length === 0
   return (
     <article aria-label={`업데이트 ${update.label}`} className="min-w-0 space-y-1 border-b border-line px-2 py-2 last:border-b-0">
-      <div className="space-y-1">
+      <div className={compact ? 'flex flex-wrap items-center gap-x-2 gap-y-1' : 'space-y-1'}>
         <div className="flex flex-wrap items-center gap-1">
           <span className="text-sm font-semibold break-words text-ink">{update.label}</span>
           {update.synthetic && <SyntheticBadge />}
@@ -64,10 +66,9 @@ export function UpdateRow({
               {REGISTER_LABEL}
             </Button>
           ))}
+        {compact && <p className="text-xs text-faint">{NO_ISSUES_NOTE}</p>}
       </div>
-      {update.issues.length === 0 ? (
-        <p className="text-xs text-faint">{NO_ISSUES_NOTE}</p>
-      ) : (
+      {!compact && (
         <ul className="space-y-0.5">
           {update.issues.map((issue) => (
             <IssueCard

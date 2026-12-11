@@ -47,7 +47,7 @@ export function QuestionFields({
             </ul>
           )}
         </LockedField>
-        <LockedField label={L.clauses}>
+        <LockedField label={L.clauses} folded>
           <ClauseList clauses={locked.clauses} />
         </LockedField>
       </LockedGroup>

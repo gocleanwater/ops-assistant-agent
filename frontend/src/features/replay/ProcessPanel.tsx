@@ -1,6 +1,6 @@
 // 처리 과정 영역 (02-functional-spec 5.2 맨 아래, SC-2 ①⑤). TimelinePanel의 "처리 과정" section 안에 들어간다.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTimeline } from '@/api/hooks'
 import type { PostRunCompleted, StepCompleted, Timeline } from '@/api/types'
@@ -8,6 +8,7 @@ import { holdsPath, issuePath, prepCardPath } from '@/app/paths'
 import { Badge, ChannelBadge, SyntheticBadge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Callout } from '@/components/Callout'
+import { ClampedText } from '@/components/Disclosure'
 import { PROCESS_EMPTY_NOTE } from '@/features/timeline/TimelinePanel'
 import { holdReasonLabel } from '@/lib/labels'
 import {
@@ -65,12 +66,43 @@ function TargetLine({ target, timeline }: { target: ReplayTarget; timeline: Time
   )
 }
 
+/**
+ * 두 줄로 잘린(넘치는) 단계인지 잰다. 잘린 단계만 Tab으로 초점을 받게 해서 펼쳐 볼 수 있게 한다.
+ * 마우스가 올라가 있거나 초점이 있어 펼쳐진 동안에는 재지 않는다(재면 "안 넘침"이 되어 초점을 잃는다).
+ * ResizeObserver가 없는 환경(jsdom)에서는 처음 한 번만 잰다.
+ */
+function useClamped<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [clamped, setClamped] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      if (el.matches(':hover, :focus')) return
+      setClamped(el.scrollHeight > el.clientHeight)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, clamped] as const
+}
+
 /** 도착한 단계 한 줄: 서버 label·summary 그대로 */
 function ArrivedStep({ step }: { step: StepCompleted }) {
   const failed = step.status === 'FAILED'
   const skipped = step.status === 'SKIPPED'
+  const [ref, clamped] = useClamped<HTMLLIElement>()
   return (
-    <li className={`break-words ${failed ? 'font-medium text-danger' : 'text-ink'}`}>
+    // 요약이 길면 두 줄까지만 보이고, 마우스를 올리거나 초점이 가면 전부 보인다 (DESIGN 8.2).
+    // 잘리지 않은 단계는 Tab 정지점을 만들지 않는다
+    <li
+      ref={ref}
+      tabIndex={clamped ? 0 : undefined}
+      className={`line-clamp-2 rounded break-words hover:line-clamp-none focus:line-clamp-none ${failed ? 'font-medium text-danger' : 'text-ink'}`}
+    >
       {step.seq}. {step.label} —{' '}
       {skipped ? (
         <>
@@ -123,10 +155,13 @@ function PostResultSummary({
     <>
       {line}
       {post.reason && (
-        <p className="break-words text-sub">
-          {REASON_PREFIX}
-          {post.reason}
-        </p>
+        <ClampedText
+          text={post.reason}
+          prefix={REASON_PREFIX}
+          lines={3}
+          moreLabel="이유 더 보기"
+          className="break-words text-sub"
+        />
       )}
     </>
   )

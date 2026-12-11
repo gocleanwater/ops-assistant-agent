@@ -4,6 +4,7 @@
 import type { ChannelCounts, DraftApproval, DraftKind, RejectReason } from '@/api/types'
 import { Badge } from '@/components/Badge'
 import { Callout } from '@/components/Callout'
+import { Disclosure } from '@/components/Disclosure'
 import { CountLines } from '@/components/CountLines'
 import { formatDateTime } from '@/lib/format'
 import { severityLabel } from '@/lib/labels'
@@ -109,10 +110,12 @@ export function ApprovalRecord({
       <p className="text-xs">
         {DECIDED_AT_LABEL} {formatDateTime(approval.decidedAt)}
       </p>
-      <section className="space-y-2">
-        <h4 className="text-xs font-semibold">{RECORDED_BODY_LABEL}</h4>
-        <RecordedBody kind={kind} editable={approval.body.editable} />
-      </section>
+      <Disclosure summary="기록된 본문 보기">
+        <section className="space-y-2">
+          <h4 className="text-xs font-semibold">{RECORDED_BODY_LABEL}</h4>
+          <RecordedBody kind={kind} editable={approval.body.editable} />
+        </section>
+      </Disclosure>
       <section className="space-y-1">
         <h4 className="text-xs font-semibold">{COUNTS_AT_DECISION_LABEL}</h4>
         <CountLines counts={approval.countsAtDecision} showVersionUnknown />

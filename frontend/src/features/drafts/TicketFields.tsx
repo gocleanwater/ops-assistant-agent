@@ -109,7 +109,7 @@ export function TicketFields({
           {locked.baseDateNote && <p className="text-xs text-sub">{locked.baseDateNote}</p>}
         </LockedField>
 
-        <LockedField label={L.representativePosts}>
+        <LockedField label={L.representativePosts} folded>
           {locked.representativePosts.length === 0 ? (
             <p className="text-faint">{NO_REPRESENTATIVE_POSTS}</p>
           ) : (
@@ -132,7 +132,7 @@ export function TicketFields({
           )}
         </LockedField>
 
-        <LockedField label={L.clauses}>
+        <LockedField label={L.clauses} folded>
           <ClauseList clauses={locked.clauses} />
         </LockedField>
       </LockedGroup>
