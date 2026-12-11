@@ -54,10 +54,11 @@ class CommonWebTests {
 	}
 
 	@Test
-	void visitorIdAcceptedFromQueryParam() throws Exception {
+	void visitorIdQueryParamRejectedOutsideSseRoute() throws Exception {
+		// API 0.1: 쿼리 ?visitorId=는 SSE 경로(GET /runs/{runId}/events)에서만 받는다(작업 4-3).
 		mvc.perform(get("/test-support/visitor").param("visitorId", UUID_VALUE))
-				.andExpect(status().isOk())
-				.andExpect(content().string(UUID_VALUE.toLowerCase()));
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VISITOR_ID_REQUIRED"));
 	}
 
 	@Test

@@ -2,18 +2,26 @@ package com.opsassistant.visitor;
 
 import com.opsassistant.common.error.ApiException;
 import com.opsassistant.common.error.ErrorCode;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.core.MethodParameter;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
+/**
+ * 방문자 ID 해석 (API 0.1). X-Visitor-Id 헤더를 받는다. 헤더를 못 보내는 SSE 경로(GET /api/v1/runs/{runId}/events)에서만 쿼리
+ * ?visitorId=를 받는다. 그 밖의 경로에서 헤더 없이 쿼리만 오면 400 VISITOR_ID_REQUIRED.
+ */
 public class VisitorIdArgumentResolver implements HandlerMethodArgumentResolver {
 
 	public static final String HEADER = "X-Visitor-Id";
 	public static final String QUERY_PARAM = "visitorId";
+
+	private static final Pattern SSE_PATH = Pattern.compile("/api/v1/runs/[^/]+/events");
 
 	@Override
 	public boolean supportsParameter(MethodParameter parameter) {
@@ -24,10 +32,19 @@ public class VisitorIdArgumentResolver implements HandlerMethodArgumentResolver 
 	public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
 			NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
 		String raw = webRequest.getHeader(HEADER);
-		if (raw == null || raw.isBlank()) {
+		if ((raw == null || raw.isBlank()) && isSseRoute(webRequest)) {
 			raw = webRequest.getParameter(QUERY_PARAM);
 		}
 		return new VisitorId(normalize(raw));
+	}
+
+	static boolean isSseRoute(NativeWebRequest webRequest) {
+		HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
+		if (request == null || !"GET".equals(request.getMethod())) {
+			return false;
+		}
+		String path = request.getRequestURI().substring(request.getContextPath().length());
+		return SSE_PATH.matcher(path).matches();
 	}
 
 	static String normalize(String raw) {
