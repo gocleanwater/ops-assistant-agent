@@ -274,7 +274,8 @@ class TimelineApiTests {
 	@Test
 	void pendingPostPreviewIs40Chars() throws Exception {
 		JsonNode pending = timeline(A).get("pendingPosts");
-		assertThat(ids(pending)).containsExactly(DevFixture.Q_021, DevFixture.Q_022);
+		assertThat(ids(pending)).containsExactly(DevFixture.Q_021, DevFixture.Q_022,
+				DevFixture.Q_023_ATTACHED, DevFixture.Q_024_HOLD);
 		String body = DevFixture.Q_021_BODY;
 		assertThat(body.codePointCount(0, body.length())).isGreaterThan(40);
 		String expected = body.substring(0, body.offsetByCodePoints(0, 40));

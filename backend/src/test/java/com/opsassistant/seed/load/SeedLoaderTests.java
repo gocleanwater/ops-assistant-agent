@@ -493,7 +493,7 @@ class SeedLoaderTests {
 		fx.manual = SeedFixture.defaultManual() + "\n## M-03 [HANDOFF] 개발팀 전달\n대상: REVIEW, INQUIRY\n전달한다.\n";
 		Files.delete(fx.privateDir.resolve("post-ids.csv"));
 		com.opsassistant.seed.cli.SeedCommands commands = new com.opsassistant.seed.cli.SeedCommands(ops, jdbc, loader(500),
-				processor, issueStage, apps, rag.getObject(), llm, snapshots);
+				processor, issueStage, null, null, apps, rag.getObject(), llm, snapshots);
 
 		LoadReport report = commands.reload();
 

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.opsassistant.support.EmbeddedPostgresConfig;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,16 @@ class CommonWebTests {
 	}
 
 	@Test
+	void visitorHeaderMustBeCanonical8_4_4_4_12Hex() throws Exception {
+		for (String bad : List.of("+0000000-0000-0000-0000-000000000000", "000000000-000-0000-0000-000000000000",
+				"0000000g-0000-0000-0000-000000000000")) {
+			mvc.perform(get("/test-support/visitor").header("X-Visitor-Id", bad))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("VISITOR_ID_REQUIRED"));
+		}
+	}
+
+	@Test
 	void visitorHeaderIsLowercased() throws Exception {
 		mvc.perform(get("/test-support/visitor").header("X-Visitor-Id", UUID_VALUE))
 				.andExpect(status().isOk())
@@ -54,10 +65,11 @@ class CommonWebTests {
 	}
 
 	@Test
-	void visitorIdAcceptedFromQueryParam() throws Exception {
+	void visitorIdQueryParamRejectedOutsideSseRoute() throws Exception {
+		// API 0.1: 쿼리 ?visitorId=는 SSE 경로(GET /runs/{runId}/events)에서만 받는다(작업 4-3).
 		mvc.perform(get("/test-support/visitor").param("visitorId", UUID_VALUE))
-				.andExpect(status().isOk())
-				.andExpect(content().string(UUID_VALUE.toLowerCase()));
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("VISITOR_ID_REQUIRED"));
 	}
 
 	@Test

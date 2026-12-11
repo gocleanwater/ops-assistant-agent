@@ -315,6 +315,7 @@ erDiagram
 |---|---|---|
 | `id` | text PK | 브라우저가 만든 UUID |
 | `first_seen_at`, `last_seen_at` | timestamptz | 30일 동안 접속이 없으면 그 방문자의 상태를 지운다 |
+| `reset_count` | integer not null default 0 | 되돌리기(FR-37) 횟수. 재생 스트림은 열 때 읽은 값과 반영 직전 값이 다르면 반영하지 않는다(04-api.md 1.6) |
 
 **`visitor_replay`** — 재생 결과를 반영한 기록 (FR-20)
 | 열 | 형 | 설명 |

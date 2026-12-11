@@ -3,6 +3,7 @@ package com.opsassistant.visitor;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,10 +26,16 @@ public class VisitorService {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Visitor lock(String visitorId) {
 		Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
-		visitors.insertIfAbsent(visitorId, now);
-		Visitor visitor = visitors.lockById(visitorId)
+		Visitor visitor = insertAndLock(visitorId, now)
+				// 넣기와 잠금 사이에 정리 작업이 행을 지웠으면 한 번 더 넣는다.
+				.or(() -> insertAndLock(visitorId, now))
 				.orElseThrow(() -> new IllegalStateException("visitor row missing after insert"));
 		visitor.setLastSeenAt(now);
 		return visitor;
+	}
+
+	private Optional<Visitor> insertAndLock(String visitorId, Instant now) {
+		visitors.insertIfAbsent(visitorId, now);
+		return visitors.lockById(visitorId);
 	}
 }

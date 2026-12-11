@@ -1,6 +1,7 @@
 package com.opsassistant.update;
 
 import com.opsassistant.common.type.IssueStatus;
+import com.opsassistant.common.type.PrepCardStatus;
 import com.opsassistant.common.type.SeedRole;
 import com.opsassistant.common.type.TypeLabel;
 import com.opsassistant.common.type.UpdateStatus;
@@ -19,6 +20,7 @@ import com.opsassistant.counting.VisibleState;
 import com.opsassistant.issue.IssueStatusResolver;
 import com.opsassistant.post.Post;
 import com.opsassistant.post.PostRepository;
+import com.opsassistant.prepcard.PrepCardQueryService;
 import com.opsassistant.snapshot.FixedSnapshotProvider;
 import com.opsassistant.snapshot.VisibleStateService;
 import com.opsassistant.common.dto.ChannelCountsDto;
@@ -55,11 +57,13 @@ public class TimelineService {
 	private final VisitorReplayRepository replays;
 	private final VisitorReleaseNoteRepository releaseNotes;
 	private final IssueStatusResolver statusResolver;
+	private final PrepCardQueryService prepCards;
 	private final OpsProperties props;
 
 	public TimelineService(FixedSnapshotProvider snapshots, VisibleStateService visibleStates,
 			AppUpdateRepository updateRows, PostRepository posts, VisitorReplayRepository replays,
-			VisitorReleaseNoteRepository releaseNotes, IssueStatusResolver statusResolver, OpsProperties props) {
+			VisitorReleaseNoteRepository releaseNotes, IssueStatusResolver statusResolver, PrepCardQueryService prepCards,
+			OpsProperties props) {
 		this.snapshots = snapshots;
 		this.visibleStates = visibleStates;
 		this.updateRows = updateRows;
@@ -67,6 +71,7 @@ public class TimelineService {
 		this.replays = replays;
 		this.releaseNotes = releaseNotes;
 		this.statusResolver = statusResolver;
+		this.prepCards = prepCards;
 		this.props = props;
 	}
 
@@ -97,19 +102,25 @@ public class TimelineService {
 
 		Map<String, AppUpdate> rowById = updateRows.findByPackageId(packageId).stream()
 				.collect(Collectors.toMap(AppUpdate::getId, u -> u));
-		Set<String> registered = releaseNotes.findByIdVisitorId(visitorId).stream()
+		List<VisitorReleaseNote> registrations = releaseNotes.findByIdVisitorId(visitorId).stream()
+				.filter(r -> rowById.containsKey(r.getUpdateId()))
+				.toList();
+		Set<String> registered = registrations.stream()
 				.map(VisitorReleaseNote::getUpdateId)
 				.collect(Collectors.toSet());
+		Map<String, PrepCardStatus> cardStatuses = prepCards.statusesFor(visitorId, registrations);
 
 		List<TimelineUpdateDto> updates = orderedUpdates(snapshot.updates(), rules).stream()
 				.map(u -> {
 					AppUpdate row = rowById.get(u.id());
 					UpdateStatus status = UpdateStatusCalculator.status(u, rules);
 					Boolean noteRegistered = status == UpdateStatus.PLANNED ? registered.contains(u.id()) : null;
+					// 예정 업데이트에서 등록 뒤에만 카드 상태(API 1.2).
+					PrepCardStatus cardStatus = Boolean.TRUE.equals(noteRegistered) ? cardStatuses.get(u.id()) : null;
 					List<TimelineIssueDto> issues = issueDtos(byBaseUpdate.getOrDefault(u.id(), List.of()), titles,
 							statuses);
 					return new TimelineUpdateDto(u.id(), u.kind(), u.label(), u.baseDate(), u.baseDateEstimated(),
-							status, row.getSynthetic(), noteRegistered, null, issues);
+							status, row.getSynthetic(), noteRegistered, cardStatus, issues);
 				})
 				.toList();
 
