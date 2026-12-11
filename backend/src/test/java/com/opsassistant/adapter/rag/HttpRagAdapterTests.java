@@ -70,6 +70,25 @@ class HttpRagAdapterTests {
 		assertThat(mb.get("top_k").asInt()).isEqualTo(6);
 	}
 
+	/** uvicorn(httptools)은 본문이 있는 POST에 h2c 업그레이드 헤더가 붙으면 400을 돌려준다. HTTP/1.1로 고정됐는지 확인한다. */
+	@Test
+	void ragAdapterDoesNotSendH2cUpgradeHeaders() {
+		server.enqueue(200, "{\"results\":[]}");
+		server.enqueue(200, "{\"results\":[]}");
+		HttpRagAdapter rag = adapter(Duration.ofSeconds(5));
+
+		rag.searchPosts("t", "p", 8, null);
+		rag.searchManual("q", 6);
+
+		List<LocalHttpServer.Recorded> reqs = server.requests();
+		assertThat(reqs).hasSize(2);
+		for (LocalHttpServer.Recorded req : reqs) {
+			assertThat(req.header("Upgrade")).as("Upgrade 헤더").isNull();
+			assertThat(req.header("HTTP2-Settings")).as("HTTP2-Settings 헤더").isNull();
+			assertThat(String.valueOf(req.header("Connection"))).as("Connection 헤더").doesNotContain("Upgrade");
+		}
+	}
+
 	@Test
 	void ragAdapterOmitsExcludeWhenNullAndAcceptsEmptyResults() {
 		server.enqueue(200, "{\"results\":[]}");
