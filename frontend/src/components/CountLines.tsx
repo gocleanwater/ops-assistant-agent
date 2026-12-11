@@ -2,7 +2,10 @@ import type { Count } from '@/api/types'
 import { formatCountLine } from '@/lib/format'
 import { NO_BASE_UPDATE, verdictLabel } from '@/lib/labels'
 
-/** 마켓마다 한 줄씩 따로 그린다. counts가 비면 "기준 업데이트 없음". */
+/**
+ * 마켓마다 한 줄씩 따로 그린다. counts가 비면 "기준 업데이트 없음".
+ * 숫자는 줄을 맞추고(tabular-nums) 판정 글자만 굵게, "증가"만 위험색이다 (DESIGN 6.4).
+ */
 export function CountLines({
   counts,
   showVersionUnknown = false,
@@ -11,10 +14,10 @@ export function CountLines({
   showVersionUnknown?: boolean
 }) {
   if (counts.length === 0) {
-    return <p className="text-sm text-gray-500">{NO_BASE_UPDATE}</p>
+    return <p className="text-sm text-faint">{NO_BASE_UPDATE}</p>
   }
   return (
-    <ul className="space-y-1 text-sm text-gray-800">
+    <ul className="space-y-1 text-sm text-ink tabular-nums">
       {counts.map((count) => {
         const line = formatCountLine(count, { showVersionUnknown })
         const verdict = verdictLabel(count)
@@ -23,7 +26,11 @@ export function CountLines({
         return (
           <li key={count.market} className="break-words">
             {head}
-            <strong>{verdict}</strong>
+            <strong
+              className={`font-semibold ${count.verdict === 'INCREASE' ? 'text-danger' : 'text-ink'}`}
+            >
+              {verdict}
+            </strong>
           </li>
         )
       })}

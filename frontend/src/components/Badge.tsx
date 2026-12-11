@@ -10,23 +10,55 @@ import {
   urgencyLabel,
 } from '@/lib/labels'
 
-export type BadgeTone = 'neutral' | 'synthetic' | 'real' | 'danger' | 'warn' | 'info' | 'success'
+/** 색 이름 꼬리표 (DESIGN.md 2장 꼬리표 색 표) */
+export type BadgeColor = 'gray' | 'yellow' | 'green' | 'blue' | 'orange' | 'red' | 'purple'
 
-const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'bg-gray-100 text-gray-700 border-gray-300',
-  synthetic: 'bg-amber-50 text-amber-800 border-amber-300',
-  real: 'bg-emerald-50 text-emerald-800 border-emerald-300',
-  danger: 'bg-red-600 text-white border-red-700',
-  warn: 'bg-orange-50 text-orange-800 border-orange-300',
-  info: 'bg-indigo-50 text-indigo-800 border-indigo-300',
-  success: 'bg-green-50 text-green-800 border-green-300',
+/**
+ * 뜻 이름(neutral …)은 예전 이름을 그대로 둔 별칭이다.
+ * neutral=회색, synthetic=노랑, real=초록, danger=빨강(연한 빨강), warn=주황, info=파랑, success=초록
+ */
+export type BadgeTone =
+  | BadgeColor
+  | 'neutral'
+  | 'synthetic'
+  | 'real'
+  | 'danger'
+  | 'warn'
+  | 'info'
+  | 'success'
+
+export const COLOR_CLASSES: Record<BadgeColor, string> = {
+  gray: 'bg-tag-gray-bg text-tag-gray-fg',
+  yellow: 'bg-tag-yellow-bg text-tag-yellow-fg',
+  green: 'bg-tag-green-bg text-tag-green-fg',
+  blue: 'bg-tag-blue-bg text-tag-blue-fg',
+  orange: 'bg-tag-orange-bg text-tag-orange-fg',
+  red: 'bg-tag-red-bg text-tag-red-fg',
+  purple: 'bg-tag-purple-bg text-tag-purple-fg',
 }
 
-/** 작은 둥근 꼬리표. 색만으로 뜻을 전하지 않도록 글자를 항상 둔다. */
+const TONE_COLOR: Record<BadgeTone, BadgeColor> = {
+  gray: 'gray',
+  yellow: 'yellow',
+  green: 'green',
+  blue: 'blue',
+  orange: 'orange',
+  red: 'red',
+  purple: 'purple',
+  neutral: 'gray',
+  synthetic: 'yellow',
+  real: 'green',
+  danger: 'red',
+  warn: 'orange',
+  info: 'blue',
+  success: 'green',
+}
+
+/** 작은 꼬리표: 연한 바탕 + 진한 글자, 테두리 없음. 색만으로 뜻을 전하지 않도록 글자를 항상 둔다. */
 export function Badge({ tone = 'neutral', children }: { tone?: BadgeTone; children: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium break-words ${TONE_CLASSES[tone]}`}
+      className={`inline-flex min-h-5 max-w-full items-center rounded px-1.5 text-xs leading-[1.4] font-medium break-words whitespace-normal ${COLOR_CLASSES[TONE_COLOR[tone]]}`}
     >
       {children}
     </span>
@@ -45,23 +77,36 @@ export function ChannelBadge({ post }: { post: Pick<Post, 'channel' | 'synthetic
 
 export function UrgencyBadge({ urgency }: { urgency: Urgency | null }) {
   if (urgency === null) {
-    return <span className="text-xs text-gray-400">{NO_URGENCY}</span>
+    return <span className="text-xs text-faint">{NO_URGENCY}</span>
   }
   const tone: BadgeTone = urgency === 'HIGH' ? 'danger' : urgency === 'NORMAL' ? 'warn' : 'neutral'
   return <Badge tone={tone}>{urgencyLabel(urgency)}</Badge>
 }
 
+/** 값이 없으면("유형 없음") 꼬리표가 아니라 옅은 글자다 (DESIGN 6.1) */
 export function TypeBadge({ type }: { type: TypeLabelValue | null }) {
-  return <Badge tone={type === null ? 'neutral' : 'info'}>{typeLabel(type)}</Badge>
+  if (type === null) {
+    return <span className="text-xs text-faint">{typeLabel(type)}</span>
+  }
+  return <Badge tone="blue">{typeLabel(type)}</Badge>
 }
 
+/** 열림=주황, 티켓 승인=초록, 해결·답변(닫힘 계열)=회색 */
 export function IssueStatusBadge({ status }: { status: IssueStatus }) {
-  const tone: BadgeTone = status === 'OPEN' ? 'warn' : 'success'
+  const tone: BadgeTone =
+    status === 'OPEN' ? 'orange' : status === 'TICKET_APPROVED' ? 'green' : 'gray'
   return <Badge tone={tone}>{issueStatusLabel(status)}</Badge>
 }
 
+/** 승인 대기=주황, 승인됨=초록, 반려됨=빨강, 취소=회색. 승인 전 상태에는 초록을 쓰지 않는다 */
 export function DraftStatusBadge({ status }: { status: DraftStatus }) {
   const tone: BadgeTone =
-    status === 'APPROVED' ? 'success' : status === 'PENDING' ? 'warn' : 'neutral'
+    status === 'APPROVED'
+      ? 'green'
+      : status === 'PENDING'
+        ? 'orange'
+        : status === 'REJECTED'
+          ? 'red'
+          : 'gray'
   return <Badge tone={tone}>{draftStatusLabel(status)}</Badge>
 }

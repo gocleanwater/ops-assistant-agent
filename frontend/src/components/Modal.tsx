@@ -77,7 +77,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
       onClick={dismissible ? onClose : undefined}
       data-testid="modal-backdrop"
     >
@@ -87,12 +87,12 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg bg-white p-4 shadow-xl break-words focus:outline-none"
+        className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-lg bg-bg p-6 text-sm text-ink shadow-dialog break-words focus:outline-none"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onDialogKeyDown}
       >
-        <div className="mb-3 flex items-start justify-between gap-2">
-          <h2 id={titleId} className="text-base font-semibold text-gray-900">
+        <div className="mb-4 flex items-start justify-between gap-2">
+          <h2 id={titleId} className="pt-1 text-base leading-snug font-semibold text-ink">
             {title}
           </h2>
           <button
@@ -100,7 +100,7 @@ export function Modal({
             aria-label="닫기"
             disabled={!dismissible}
             onClick={onClose}
-            className="min-h-10 min-w-10 rounded-md text-gray-600 hover:bg-gray-100 disabled:opacity-50"
+            className="-mt-1 -mr-2 inline-flex min-h-9 min-w-9 items-center justify-center rounded text-sub transition-colors duration-100 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 xl:min-h-8 xl:min-w-8"
           >
             ✕
           </button>
