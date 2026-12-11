@@ -49,9 +49,16 @@ public record OpsProperties(
 		@NotBlank String seedDir,
 		@NotBlank String privateDir,
 		@NotBlank String seedPlanFile,
-		@NotNull List<String> measurePostIds) {
+		@NotNull List<String> measurePostIds,
+		@NotNull LlmProvider llmProvider,
+		@NotBlank String claudeCliCommand) {
 
 	public enum AdapterMode {
 		FORBIDDEN, FAKE, REAL
+	}
+
+	/** adapters=REAL일 때 Claude를 부르는 방법. API는 Anthropic API(키 필요), CLI는 설치된 Claude CLI(로그인 필요). */
+	public enum LlmProvider {
+		API, CLI
 	}
 }

@@ -22,6 +22,10 @@ spring:
 ops:
   adapters: forbidden
   model: claude-opus-5-5
+  # adapters=real일 때 Claude를 부르는 방법. api: Anthropic API(ANTHROPIC_API_KEY 필요), cli: 이 컴퓨터의 Claude CLI(로그인 필요, 키 불필요).
+  llm-provider: ${LLM_PROVIDER:api}
+  # llm-provider=cli일 때 실행할 명령. PATH에 없으면 전체 경로를 준다.
+  claude-cli-command: ${CLAUDE_CLI_COMMAND:claude}
   demo-date: 2026-12-04
   window-days: 14
   min-denominator: 10

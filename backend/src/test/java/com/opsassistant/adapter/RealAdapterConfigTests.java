@@ -80,4 +80,20 @@ class RealAdapterConfigTests {
 			assertThat(guard.usage().limitReached()).isFalse();
 		}
 	}
+
+	@Nested
+	@SpringBootTest(properties = {"ops.adapters=real", "ops.llm-provider=cli"})
+	@Import({EmbeddedPostgresConfig.class, NoSecrets.class})
+	class RealModeWithCliProvider {
+		@Autowired OpsProperties ops;
+		@Autowired ApplicationContext context;
+
+		@Test
+		void cliProviderNeedsNoApiKeyAndKeepsGuards() {
+			// CLI 어댑터는 만들 때 CLI를 부르지 않고 키도 읽지 않는다. 재시도·예산 가드는 API와 같다.
+			assertThat(ops.llmProvider()).isEqualTo(OpsProperties.LlmProvider.CLI);
+			assertThat(context.getBean(LlmPort.class)).isInstanceOf(GuardedLlm.class);
+			assertThat(((UsageSource) context.getBean(LlmPort.class)).usage().totalCalls()).isZero();
+		}
+	}
 }
