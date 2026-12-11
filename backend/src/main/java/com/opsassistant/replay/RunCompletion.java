@@ -24,4 +24,10 @@ public interface RunCompletion {
 	 * data로 그대로 JSON 직렬화된다(글: runId·applied·affectedIssueIds·post, 준비 카드: runId·applied·prepCardId).
 	 */
 	Object complete(Run run, String visitorId);
+
+	/**
+	 * 스트림을 연 뒤 그 방문자가 되돌리기를 해서(FR-37) 반영하지 않을 때 {@link #complete} 대신 부른다. 같은 잠금·트랜잭션 안이다. 방문자 상태를
+	 * 바꾸지 않고 applied=false인 run.completed data를 돌려준다.
+	 */
+	Object notApplied(Run run, String visitorId);
 }

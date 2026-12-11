@@ -12,6 +12,7 @@ import com.opsassistant.seed.port.RagSearchPort;
 import com.opsassistant.snapshot.FixedSnapshotProvider;
 import com.opsassistant.support.EmbeddedPostgresConfig;
 import com.opsassistant.support.TestData;
+import com.opsassistant.visitor.ResetService;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -27,6 +28,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,6 +44,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -84,6 +88,10 @@ class ReplayApiTests {
 	LlmPort llm;
 	@Autowired
 	RagSearchPort rag;
+	@Autowired
+	ResetService resetService;
+	@Autowired
+	TransactionTemplate tx;
 
 	final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
 			.connectTimeout(Duration.ofSeconds(5)).build();
@@ -103,6 +111,9 @@ class ReplayApiTests {
 	/** steps: "STEP:STATUS:summary". 모든 단계의 gap_ms는 gapMs. */
 	void insertPostRun(String postId, int gapMs, String... steps) {
 		String runId = "RUN-post-" + postId;
+		// 개발용 고정 데이터에 같은 ID의 실행이 있으면 지우고, 이 테스트가 값을 아는 실행을 넣는다.
+		jdbc.update("delete from run_step where run_id = ?", runId);
+		jdbc.update("delete from run where id = ?", runId);
 		jdbc.update("""
 				insert into run (id, kind, post_id, prep_card_id, model, executed_at, input_tokens, output_tokens)
 				values (?, 'POST', ?, null, 'claude-opus-5-5', now(), 10, 20)""", runId, postId);
@@ -166,6 +177,44 @@ class ReplayApiTests {
 	CompletableFuture<SseResult> streamAsync(String runId, String visitor) {
 		return http.sendAsync(eventsRequest(runId, visitor), HttpResponse.BodyHandlers.ofString())
 				.thenApply(ReplayApiTests::parse);
+	}
+
+	/**
+	 * 되돌리기가 스트림 도중에 커밋되게 한다: 방문자 잠금을 쥔 트랜잭션에서 되돌린 뒤(아직 커밋 전) 스트림을 열고, 커밋한 다음 끝까지 읽는다.
+	 * 스트림의 반영 트랜잭션은 이 잠금이 풀릴 때까지 기다리므로 시간에 기대지 않는다.
+	 */
+	SseResult streamWithResetMidway(String runId, String visitor) {
+		AtomicReference<HttpResponse<Stream<String>>> opened = new AtomicReference<>();
+		tx.executeWithoutResult(status -> {
+			resetService.reset(visitor);
+			try {
+				opened.set(http.send(eventsRequest(runId, visitor), HttpResponse.BodyHandlers.ofLines()));
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		HttpResponse<Stream<String>> res = opened.get();
+		String body;
+		try (Stream<String> lines = res.body()) {
+			body = String.join("\n", lines.toList()) + "\n";
+		}
+		List<SseEvent> events = new ArrayList<>();
+		String name = null;
+		StringBuilder data = new StringBuilder();
+		for (String line : body.split("\n", -1)) {
+			if (line.isEmpty()) {
+				if (name != null) {
+					events.add(new SseEvent(name, JSON.readTree(data.toString())));
+				}
+				name = null;
+				data.setLength(0);
+			} else if (line.startsWith("event:")) {
+				name = line.substring("event:".length()).strip();
+			} else if (line.startsWith("data:")) {
+				data.append(line.substring("data:".length()));
+			}
+		}
+		return new SseResult(res.statusCode(), res.headers().firstValue("Content-Type").orElse(""), body, events);
 	}
 
 	MockHttpServletResponse play(String postId, String visitor) throws Exception {
@@ -455,6 +504,36 @@ class ReplayApiTests {
 		assertThat(output.getAll()).doesNotContain(DevFixture.Q_021_BODY);
 		assertThat(replayRows(A)).isZero();
 		assertThat(pendingPost(Q_021, A).get("played").asBoolean()).isFalse();
+	}
+
+	@Test
+	void pingCommentSentBeforeRunCompleted() throws Exception {
+		SseResult res = replay(Q_021, A);
+		int ping = res.body().indexOf(":ping\n");
+		assertThat(ping).isPositive();
+		assertThat(ping).isGreaterThan(res.body().lastIndexOf("event:step.completed"))
+				.isLessThan(res.body().indexOf("event:run.completed"));
+	}
+
+	@Test
+	void fr37_resetDuringStreamDoesNotApply() throws Exception {
+		playOk(Q_021, A);
+
+		SseResult res = streamWithResetMidway(RUN_Q_021, A);
+
+		assertThat(res.names().getLast()).isEqualTo("run.completed");
+		assertThat(res.named("step.completed")).hasSize(5);
+		JsonNode completed = res.last().data();
+		assertThat(completed.get("applied").asBoolean()).isFalse();
+		assertThat(completed.get("post").isNull()).isTrue();
+		assertThat(completed.get("affectedIssueIds").size()).isZero();
+		assertThat(replayRows(A)).isZero();
+		assertThat(pendingPost(Q_021, A).get("played").asBoolean()).isFalse();
+		assertThat(jdbc.queryForObject("select reset_count from visitor where id = ?", Integer.class, A)).isEqualTo(1);
+
+		// 되돌린 뒤 새로 연 스트림은 반영한다.
+		assertThat(stream(RUN_Q_021, A).last().data().get("applied").asBoolean()).isTrue();
+		assertThat(pendingPost(Q_021, A).get("played").asBoolean()).isTrue();
 	}
 
 	@Test

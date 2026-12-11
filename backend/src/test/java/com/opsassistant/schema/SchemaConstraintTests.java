@@ -353,7 +353,7 @@ class SchemaConstraintTests {
 		expected.put("run", Set.of("id", "kind", "post_id", "prep_card_id", "model", "executed_at", "input_tokens",
 				"output_tokens"));
 		expected.put("run_step", Set.of("run_id", "seq", "step", "status", "summary", "gap_ms"));
-		expected.put("visitor", Set.of("id", "first_seen_at", "last_seen_at"));
+		expected.put("visitor", Set.of("id", "first_seen_at", "last_seen_at", "reset_count"));
 		expected.put("visitor_replay", Set.of("visitor_id", "post_id", "applied_at"));
 		expected.put("visitor_post_move", Set.of("id", "visitor_id", "post_id", "from_issue_id", "to_issue_id",
 				"to_state", "moved_at"));

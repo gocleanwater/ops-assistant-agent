@@ -20,6 +20,10 @@ public interface VisitorRepository extends JpaRepository<Visitor, String> {
 	@Query("select v.id from Visitor v where v.lastSeenAt < :cutoff")
 	java.util.List<String> findIdsLastSeenBefore(Instant cutoff);
 
+	/** 되돌리기 횟수. 행이 없으면 빈 값(잠그지 않는다). */
+	@Query("select v.resetCount from Visitor v where v.id = :id")
+	Optional<Integer> findResetCountById(String id);
+
 	/** SELECT … FOR UPDATE. 트랜잭션이 끝날 때까지 같은 방문자의 다른 쓰기 요청이 기다린다. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select v from Visitor v where v.id = :id")

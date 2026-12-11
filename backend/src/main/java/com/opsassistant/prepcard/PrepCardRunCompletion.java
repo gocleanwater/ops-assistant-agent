@@ -66,4 +66,10 @@ public class PrepCardRunCompletion implements RunCompletion {
 		}
 		return new PrepCardRunCompletedEvent(run.getId(), applied, card.getId());
 	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public PrepCardRunCompletedEvent notApplied(Run run, String visitorId) {
+		return new PrepCardRunCompletedEvent(run.getId(), false, run.getPrepCardId());
+	}
 }

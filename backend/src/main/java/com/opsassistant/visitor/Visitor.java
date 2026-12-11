@@ -16,6 +16,9 @@ public class Visitor {
 
 	private Instant lastSeenAt;
 
+	/** 되돌리기 횟수(FR-37). 재생 스트림이 반영 직전에 비교한다. */
+	private int resetCount;
+
 	protected Visitor() {
 	}
 
@@ -39,6 +42,14 @@ public class Visitor {
 
 	public void setLastSeenAt(Instant lastSeenAt) {
 		this.lastSeenAt = lastSeenAt;
+	}
+
+	public int getResetCount() {
+		return resetCount;
+	}
+
+	public void incrementResetCount() {
+		this.resetCount++;
 	}
 
 }

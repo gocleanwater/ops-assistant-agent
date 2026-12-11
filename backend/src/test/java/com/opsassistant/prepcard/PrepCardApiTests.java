@@ -19,6 +19,7 @@ import com.opsassistant.snapshot.FixedSnapshotProvider;
 import com.opsassistant.snapshot.VisibleStateService;
 import com.opsassistant.support.EmbeddedPostgresConfig;
 import com.opsassistant.support.TestData;
+import com.opsassistant.visitor.ResetService;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -33,6 +34,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,6 +50,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -100,6 +104,10 @@ class PrepCardApiTests {
 	LlmPort llm;
 	@Autowired
 	RagSearchPort rag;
+	@Autowired
+	ResetService resetService;
+	@Autowired
+	TransactionTemplate tx;
 
 	final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
 			.connectTimeout(Duration.ofSeconds(5)).build();
@@ -181,15 +189,42 @@ class PrepCardApiTests {
 	}
 
 	List<SseEvent> stream(String runId, String visitor) throws Exception {
-		HttpRequest req = HttpRequest.newBuilder(
+		HttpResponse<String> res = http.send(eventsRequest(runId, visitor), HttpResponse.BodyHandlers.ofString());
+		assertThat(res.statusCode()).as(res.body()).isEqualTo(200);
+		return parseEvents(res.body());
+	}
+
+	HttpRequest eventsRequest(String runId, String visitor) {
+		return HttpRequest.newBuilder(
 				URI.create("http://localhost:" + port + "/api/v1/runs/" + runId + "/events?visitorId=" + visitor))
 				.header("Accept", "text/event-stream").timeout(Duration.ofSeconds(20)).GET().build();
-		HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
-		assertThat(res.statusCode()).as(res.body()).isEqualTo(200);
+	}
+
+	/**
+	 * 되돌리기가 스트림 도중에 커밋되게 한다: 방문자 잠금을 쥔 트랜잭션에서 되돌린 뒤(아직 커밋 전) 스트림을 열고, 커밋한 다음 끝까지 읽는다.
+	 * 스트림의 반영 트랜잭션은 이 잠금이 풀릴 때까지 기다리므로 시간에 기대지 않는다.
+	 */
+	List<SseEvent> streamWithResetMidway(String runId, String visitor) {
+		AtomicReference<HttpResponse<Stream<String>>> opened = new AtomicReference<>();
+		tx.executeWithoutResult(status -> {
+			resetService.reset(visitor);
+			try {
+				opened.set(http.send(eventsRequest(runId, visitor), HttpResponse.BodyHandlers.ofLines()));
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		assertThat(opened.get().statusCode()).isEqualTo(200);
+		try (Stream<String> lines = opened.get().body()) {
+			return parseEvents(String.join("\n", lines.toList()) + "\n");
+		}
+	}
+
+	static List<SseEvent> parseEvents(String body) {
 		List<SseEvent> events = new ArrayList<>();
 		String name = null;
 		StringBuilder data = new StringBuilder();
-		for (String line : res.body().split("\n", -1)) {
+		for (String line : body.split("\n", -1)) {
 			if (line.isEmpty()) {
 				if (name != null) {
 					events.add(new SseEvent(name, JSON.readTree(data.toString())));
@@ -340,6 +375,21 @@ class PrepCardApiTests {
 		stream(RUN, A);
 		assertThat(card(A).get("registered").asBoolean()).isTrue();
 		assertThat(card(B).get("registered").asBoolean()).isFalse();
+	}
+
+	@Test
+	void fr37_resetDuringRegisterStreamDoesNotRegister() throws Exception {
+		registerOk(A);
+
+		List<SseEvent> events = streamWithResetMidway(RUN, A);
+
+		assertThat(events.getLast().name()).isEqualTo("run.completed");
+		JsonNode completed = events.getLast().data();
+		assertThat(keys(completed)).isEqualTo(Set.of("runId", "applied", "prepCardId"));
+		assertThat(completed.get("applied").asBoolean()).isFalse();
+		assertThat(count("select count(*) from visitor_release_note where visitor_id = ?", A)).isZero();
+		assertThat(card(A).get("registered").asBoolean()).isFalse();
+		assertThat(timelineUpdate(UPD, A).get("releaseNoteRegistered").asBoolean()).isFalse();
 	}
 
 	@Test

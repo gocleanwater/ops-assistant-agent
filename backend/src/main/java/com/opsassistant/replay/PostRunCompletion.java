@@ -65,6 +65,17 @@ public class PostRunCompletion implements RunCompletion {
 			replays.saveAndFlush(new VisitorReplay(visitorId, post.getId(),
 					Instant.now(clock).truncatedTo(ChronoUnit.MICROS)));
 		}
+		return event(run, post, visitorId, applied);
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public PostRunCompletedEvent notApplied(Run run, String visitorId) {
+		// 되돌린 방문자에게 이 글은 재생 전 상태라 보이는 글 모양이 없다. post는 null, 바뀐 이슈도 없다.
+		return new PostRunCompletedEvent(run.getId(), false, List.of(), null);
+	}
+
+	private PostRunCompletedEvent event(Run run, Post post, String visitorId, boolean applied) {
 		VisibleState state = visibleStates.forVisitor(post.getPackageId(), visitorId);
 		PostDto view = postViews.views(List.of(post.getId()), state).getFirst();
 		List<String> affected = view.issueId() == null ? List.of() : List.of(view.issueId());
