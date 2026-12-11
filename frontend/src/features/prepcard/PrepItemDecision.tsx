@@ -1,18 +1,17 @@
-// 오른쪽 단: 고른 준비 카드 항목의 사전 확인 요청·답변 템플릿과 결정 (04-api 1.5, 기능명세서 5.4).
+// 준비 카드 항목 화면의 결정 구역: 사전 확인 요청·답변 템플릿 입력과 승인·반려 (04-api 1.5, 기능명세서 5.4).
 // 결정 UI 구조(반려 사유 검증, 즉시 잠금, 결정 상태가 바뀌면 입력 초기화)는 features/drafts를 본보기로 삼았다.
 
 import { useEffect, useRef, useState } from 'react'
 import { isApiError } from '@/api/client'
 import { useDecidePrepCardItem, useMeta } from '@/api/hooks'
 import type { PrepCardItem, PrepCardItemDecisionRequest } from '@/api/types'
-import { DraftStatusBadge } from '@/components/Badge'
 import { Callout } from '@/components/Callout'
 import { ErrorNotice } from '@/components/Feedback'
 import { DecisionControls, type PendingAction } from '@/features/drafts/DecisionControls'
 import { OTHER_REJECT_CODE } from '@/features/drafts/constants'
 import { rejectBlockReason } from '@/features/drafts/decision'
 import { EditableText } from '@/features/drafts/fields'
-import { changedEditable, fieldText, type EditableKey } from './editable'
+import { canDecide, changedEditable, fieldText, type EditableKey } from './editable'
 import { PrepItemRecord } from './PrepItemRecord'
 import {
   ALREADY_DECIDED_CODE,
@@ -30,10 +29,6 @@ type Notice =
 /** 서버가 정한 결정 상태. 바뀌면 화면의 입력 상태를 새로 시작한다 */
 function decisionKeyOf(item: PrepCardItem): string {
   return `${item.status}|${item.approval?.decidedAt ?? ''}`
-}
-
-function canDecide(item: PrepCardItem): boolean {
-  return item.status === 'PENDING' || item.status === 'REJECTED'
 }
 
 /** 여러 줄로 쓰는 칸. 감시 항목만 한 줄 입력란이다 */
@@ -136,11 +131,6 @@ export function PrepItemDecision({
       aria-label={item.changeItem.title}
       className="min-w-0 space-y-4 break-words"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-body font-semibold leading-[1.4] text-ink">{item.changeItem.title}</h3>
-        <DraftStatusBadge status={item.status} />
-      </header>
-
       {notice?.kind === 'alreadyDecided' && (
         <Callout role="alert">{ALREADY_DECIDED_ITEM_MESSAGE}</Callout>
       )}
@@ -164,7 +154,7 @@ export function PrepItemDecision({
                 onChange={(next) => onChange(key, next)}
                 disabled={decide.isPending}
                 multiline={!SINGLE_LINE_KEYS.includes(key)}
-                rows={6}
+                rows={4}
               />
             ))}
           </div>

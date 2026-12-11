@@ -4,11 +4,10 @@
 
 import type { PrepCardItemEditable } from '@/api/types'
 
-/* 화면 단 이름 */
-export const PREP_CARD_PANE = '준비 카드'
-export const PREP_ITEM_PANE = '사전 확인 요청과 답변 템플릿'
-export const BASIS_ISSUE_PANE = '근거 이슈'
-export const BASIS_DRAFTS_PANE = '초안과 승인'
+/* 화면 안 영역 이름(aria-label)과 근거 이슈 화면 제목 */
+export const PREP_CARD_REGION = '준비 카드'
+export const PREP_ITEM_REGION = '사전 확인 요청과 답변 템플릿'
+export const BASIS_ISSUE_REGION = '근거 이슈'
 
 /** 고른 항목을 담는 주소 쿼리 이름 (예: ?item=PCI-001) */
 export const ITEM_PARAM = 'item'
@@ -17,8 +16,7 @@ export const FROM_PARAM = 'from'
 
 /* 등록 전 */
 export const NOT_REGISTERED_NOTICE =
-  "아직 릴리스 노트를 등록하지 않았습니다. 왼쪽 타임라인의 '릴리스 노트 등록'을 눌러 주세요."
-export const NOT_REGISTERED_RIGHT = '릴리스 노트를 등록하면 여기에서 항목을 결정할 수 있습니다.'
+  "아직 릴리스 노트를 등록하지 않았습니다. 준비 카드 목록에서 '릴리스 노트 등록'을 눌러 주세요."
 export const NO_ITEMS = '변경 항목이 없습니다.'
 
 /* 카드 머리 */
@@ -50,15 +48,11 @@ export const BASE_UPDATE_PREFIX = '기준 업데이트'
 export const BASE_DATE_PREFIX = '기준일'
 export const PRE_CHECK_PREFIX = '사전 확인 요청'
 export const TEMPLATES_READY_TEXT = '답변 템플릿: 한국어 · 일본어(한국어 번역 함께)'
-export const FULL_TEXT_NOTE = '전문은 오른쪽 단에서 봅니다.'
+export const FULL_TEXT_NOTE = '전문은 아래 결정 영역에서 봅니다.'
 export const RECORD_PREFIX = '승인 기록'
 export const NO_EXPECTED = '예상 문의 없음'
-export const SELECT_ITEM_LABEL = '이 항목 보기/결정'
-export const SELECTED_ITEM_LABEL = '오른쪽 단에서 보는 중'
-
-export function selectItemAria(title: string): string {
-  return `'${title}' 항목 보기/결정`
-}
+export const BACK_TO_ITEM_LIST = '목록으로'
+export const BACK_TO_PREP_CARDS = '준비 카드'
 
 export function linkedChangeText(updateLabel: string, title: string): string {
   return `${updateLabel}의 ${title}`
@@ -115,7 +109,6 @@ export const EDITABLE_KEYS: readonly (keyof PrepCardItemEditable)[] = [
 export const ALREADY_DECIDED_CODE = 'ALREADY_DECIDED'
 export const NOT_REGISTERED_CODE = 'NOT_REGISTERED'
 export const ALREADY_DECIDED_ITEM_MESSAGE = '이미 승인된 항목입니다.'
-export const SELECT_ITEM_HINT = '가운데에서 항목을 고르면 여기에 보입니다.'
 
 /* 승인·반려 기록 */
 export const APPROVED_PLAIN = '승인'
