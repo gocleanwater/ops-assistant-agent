@@ -46,7 +46,7 @@
 {
   "market": "JP",
   "before": { "related": 0, "total": 23, "versionUnknown": 0, "from": "2026-11-03", "to": "2026-11-16" },
-  "after":  { "related": 10, "total": 28, "versionUnknown": 1, "from": "2026-11-17", "to": "2026-11-30" },
+  "after":  { "related": 7, "total": 28, "versionUnknown": 1, "from": "2026-11-17", "to": "2026-11-30" },
   "verdict": "INCREASE",
   "outOfRangeReason": null
 }

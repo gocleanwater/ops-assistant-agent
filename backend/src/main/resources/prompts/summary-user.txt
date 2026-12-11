@@ -1,0 +1,5 @@
+기존 요약
+{{summary}}
+
+새 글의 증상: {{symptomKo}}
+새 글의 발생 단계: {{stage}}

@@ -1,0 +1,11 @@
+새 글
+날짜: {{postedOn}}
+앱 버전: {{appVersion}}
+마켓: {{market}}
+언어: {{lang}}
+증상(유형 판단 결과): {{symptomKo}}
+
+{{post}}
+
+후보 이슈
+{{candidates}}
