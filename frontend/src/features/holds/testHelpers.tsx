@@ -1,4 +1,4 @@
-// 보류함·옮기기 테스트용: routes.tsx 없이 틀(왼쪽 메뉴)과 이슈 목록, 이슈 상세, 보류함 두 화면만 그린다.
+// 보류함·옮기기 테스트용: routes.tsx 없이 틀(왼쪽 메뉴)과 이슈 목록, 이슈 상세, 보류함 세 화면만 그린다.
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
@@ -11,12 +11,14 @@ import {
   APP_PATTERN,
   HOLDS_SEGMENT,
   ISSUE_SEGMENT,
+  NOT_GROUPED_SEGMENT,
   UNGROUPED_SEGMENT,
 } from '@/app/paths'
 import { IssueRoute } from '@/features/issue/IssueRoute'
 import { IssueListRoute } from '@/features/timeline/IssueListRoute'
 import { createMemoryStorage } from '@/test/renderApp'
 import { HoldsRoute } from './HoldsRoute'
+import { NotGroupedRoute } from './NotGroupedRoute'
 import { UngroupedRoute } from './UngroupedRoute'
 
 /** 가짜 서버는 UUID 형식의 방문자 ID만 받는다 */
@@ -40,6 +42,7 @@ export function renderHolds(
             <Route path={ISSUE_SEGMENT} element={<IssueRoute />} />
             <Route path={HOLDS_SEGMENT} element={<HoldsRoute />} />
             <Route path={UNGROUPED_SEGMENT} element={<UngroupedRoute />} />
+            <Route path={NOT_GROUPED_SEGMENT} element={<NotGroupedRoute />} />
           </Route>
         </Routes>
       </MemoryRouter>
