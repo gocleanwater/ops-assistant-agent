@@ -7,6 +7,8 @@ export const APP_PATTERN = '/apps/:packageId'
 export const ISSUE_SEGMENT = 'issues/:issueId'
 export const HOLDS_SEGMENT = 'holds'
 export const UNGROUPED_SEGMENT = 'ungrouped'
+/** 묶지 않은 글 전부. 가짜 응답 모드에서만 있는 화면이다(ApiClient.getNotGrouped) */
+export const NOT_GROUPED_SEGMENT = 'not-grouped'
 export const PREP_CARD_SEGMENT = 'updates/:updateId/prep-card'
 export const BASIS_ISSUE_SEGMENT = 'basis-issues/:issueId'
 export const PREP_CARDS_SEGMENT = 'prep-cards'
@@ -28,6 +30,10 @@ export function holdsPath(packageId: string): string {
 
 export function ungroupedPath(packageId: string): string {
   return `${appPath(packageId)}/${UNGROUPED_SEGMENT}`
+}
+
+export function notGroupedPath(packageId: string): string {
+  return `${appPath(packageId)}/${NOT_GROUPED_SEGMENT}`
 }
 
 export function prepCardPath(packageId: string, updateId: string): string {

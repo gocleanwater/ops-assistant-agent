@@ -154,6 +154,9 @@ export function createMockApi(options: MockApiOptions = {}): ApiClient {
       respond(() => server.getHolds(packageId, query)),
     getUngrouped: (packageId, query) =>
       respond(() => server.getUngrouped(packageId, query)),
+    // 계약에 없는 목록이라 가짜 응답 모드에서만 보인다. 실제 서버에서 쓰려면 04-api 변경이 먼저다.
+    getNotGrouped: (packageId, query) =>
+      respond(() => server.getNotGrouped(packageId, query)),
     getIssueOptions: (packageId) =>
       respond(() => server.getIssueOptions(packageId)),
     movePost: (postId, request) =>

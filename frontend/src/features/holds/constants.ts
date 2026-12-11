@@ -14,6 +14,15 @@ export const UNGROUPED_EMPTY = '묶이지 않은 긴급 높음 글이 없습니�
 export const UNGROUPED_GUIDE_REGION = '묶이지 않은 글 안내'
 export const UNGROUPED_GUIDE = '이 목록은 보기 전용입니다. 글을 옮기거나 닫을 수 없습니다.'
 
+// 묶지 않은 글 전부. 계약에 없는 목록이라 가짜 응답 모드에서만 보인다(ApiClient.getNotGrouped)
+export const NOT_GROUPED_TITLE = '묶지 않은 글'
+export const NOT_GROUPED_NOTE =
+  '이슈에 묶지 않고 유형만 기록한 글입니다. 칭찬, 요청, 과금 의견, 계정 문의와 보류함에서 그 외로 닫은 글이 여기에 모입니다.'
+export const NOT_GROUPED_EMPTY = '묶지 않은 글이 없습니다.'
+export const NOT_GROUPED_GUIDE_REGION = '묶지 않은 글 안내'
+export const NOT_GROUPED_GUIDE =
+  "이 목록은 보기 전용입니다. 보류함에서 '그 외로 닫기' 한 글도 여기에 나옵니다."
+
 export const MOVE_BUTTON_LABEL = '옮기기'
 export const MOVE_DIALOG_TITLE = '글 옮기기'
 export const ISSUE_LIST_LABEL = '옮길 이슈'
