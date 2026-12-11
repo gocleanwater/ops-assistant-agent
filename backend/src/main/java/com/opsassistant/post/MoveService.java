@@ -2,7 +2,6 @@ package com.opsassistant.post;
 
 import com.opsassistant.common.error.ApiException;
 import com.opsassistant.common.error.ErrorCode;
-import com.opsassistant.common.type.IssueOrigin;
 import com.opsassistant.common.type.MoveState;
 import com.opsassistant.common.type.PostResult;
 import com.opsassistant.counting.PostState;
@@ -19,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +47,7 @@ public class MoveService {
 	private final VisibleStateService visibleStates;
 	private final PostViewAssembler postViews;
 	private final Clock clock;
+	private volatile Supplier<String> idSuffixes = MoveService::randomSuffix;
 
 	public MoveService(VisitorService visitors, PostRepository posts, IssueRepository issues,
 			VisitorPostMoveRepository moves, VisibleStateService visibleStates, PostViewAssembler postViews,
@@ -99,9 +100,7 @@ public class MoveService {
 			}
 			case NEW_ISSUE -> {
 				// ⑤-1 방문자가 만든 이슈(origin VISITOR). 요약·해석·초안은 만들지 않는다(FR-19, FR-30).
-				Issue created = issues.saveAndFlush(new Issue(newVisitorIssueId(), packageId, title, null,
-						IssueOrigin.VISITOR, visitorId, now));
-				toIssueId = created.getId();
+				toIssueId = insertVisitorIssue(packageId, title, visitorId, now);
 				toState = MoveState.ISSUE;
 			}
 			default -> {
@@ -145,13 +144,26 @@ public class MoveService {
 		throw new ApiException(ErrorCode.INVALID_MOVE);
 	}
 
-	private String newVisitorIssueId() {
-		String id;
-		do {
-			id = VISITOR_ISSUE_PREFIX
-					+ UUID.randomUUID().toString().replace("-", "").substring(0, VISITOR_ISSUE_SUFFIX_CHARS);
-		} while (issues.existsById(id));
-		return id;
+	/**
+	 * 새 ID를 뽑아 같은 ID가 없을 때만 넣는다(insert … on conflict do nothing). 이미 있으면(다른 요청과 겹침) 덮어쓰지 않고 ID를 다시
+	 * 뽑는다.
+	 */
+	private String insertVisitorIssue(String packageId, String title, String visitorId, Instant now) {
+		while (true) {
+			String id = VISITOR_ISSUE_PREFIX + idSuffixes.get();
+			if (issues.insertVisitorIssueIfAbsent(id, packageId, title, visitorId, now) == 1) {
+				return id;
+			}
+		}
+	}
+
+	private static String randomSuffix() {
+		return UUID.randomUUID().toString().replace("-", "").substring(0, VISITOR_ISSUE_SUFFIX_CHARS);
+	}
+
+	/** 테스트용: 방문자 이슈 ID 뒷부분을 뽑는 곳을 바꾼다. null이면 무작위로 되돌린다. */
+	void useIdSuffixes(Supplier<String> source) {
+		this.idSuffixes = source == null ? MoveService::randomSuffix : source;
 	}
 
 	private static Target parseTarget(MoveRequest request) {

@@ -62,6 +62,8 @@ class HoldsAndMoveApiTests {
 	LlmPort llm;
 	@Autowired
 	RagSearchPort rag;
+	@Autowired
+	MoveService moveService;
 
 	@BeforeEach
 	void reset() {
@@ -347,6 +349,24 @@ class HoldsAndMoveApiTests {
 		moveOk(HIGH_HOLD_REVIEW, A, OTHER);
 		expectError(HIGH_HOLD_REVIEW, A, toIssue(ISS_001), 404, "NOT_FOUND");
 		assertThat(moveRows()).isEqualTo(1);
+	}
+
+	@Test
+	void newIssueIdCollisionDrawsAgainWithoutOverwriting() throws Exception {
+		moveOk("R-0302", B, newIssue("B의 이슈"));
+		String taken = jdbc.queryForObject("select id from issue where visitor_id = ?", String.class, B);
+		String suffix = taken.substring(MoveService.VISITOR_ISSUE_PREFIX.length());
+		java.util.Iterator<String> draws = List.of(suffix, "0000beef").iterator();
+		moveService.useIdSuffixes(draws::next);
+		try {
+			JsonNode res = moveOk(HIGH_HOLD_REVIEW, A, newIssue("A의 이슈"));
+
+			assertThat(res.get("toIssueId").asString()).isEqualTo(MoveService.VISITOR_ISSUE_PREFIX + "0000beef");
+			assertThat(jdbc.queryForMap("select title, visitor_id from issue where id = ?", taken))
+					.containsEntry("title", "B의 이슈").containsEntry("visitor_id", B);
+		} finally {
+			moveService.useIdSuffixes(null);
+		}
 	}
 
 	@Test
