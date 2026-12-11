@@ -3,12 +3,9 @@
 import type { ReactNode } from 'react'
 import { CenterPane, RightPane } from './panes'
 
+/** 비어 있음: 옅은 글자 한 줄 (DESIGN 6.10) */
 function Empty({ children }: { children: ReactNode }) {
-  return (
-    <p className="rounded-lg border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-500">
-      {children}
-    </p>
-  )
+  return <p className="py-2 text-sm text-faint">{children}</p>
 }
 
 function Placeholder({

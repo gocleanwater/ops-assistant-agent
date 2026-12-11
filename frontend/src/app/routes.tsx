@@ -29,9 +29,9 @@ function RedirectToFirstApp() {
   const first = meta.data?.apps[0]
   if (!meta.isError && first) return <Navigate to={appPath(first.packageId)} replace />
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
+    <div className="min-h-screen bg-bg text-ink">
       <SiteBanner />
-      <div className="p-3">
+      <div className="mx-auto max-w-[760px] px-4 py-8">
         {meta.isError ? (
           <ErrorNotice error={meta.error} onRetry={() => void meta.refetch()} />
         ) : !meta.data ? (

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { isMockMode } from '@/api'
 import { useMeta, useResetVisitor } from '@/api/hooks'
+import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ErrorNotice } from '@/components/Feedback'
 import { Modal } from '@/components/Modal'
@@ -25,7 +26,7 @@ const CANCEL_LABEL = '취소'
 export function SiteBanner() {
   const meta = useMeta()
   return (
-    <p className="border-t border-amber-200 bg-amber-50 px-3 py-1.5 text-xs break-words text-amber-900">
+    <p className="border-b border-line bg-tag-yellow-bg px-4 py-1.5 text-xs leading-[1.4] break-words text-tag-yellow-fg">
       {meta.data?.banner ?? DEFAULT_BANNER}
     </p>
   )
@@ -62,18 +63,18 @@ export function TopBar({ packageId, onReset }: { packageId: string; onReset?: ()
   }
 
   return (
-    <header className="border-b border-gray-200 bg-white">
-      <div className="mx-auto flex max-w-[1800px] flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2">
-        <h1 className="text-base font-bold text-gray-900">{APP_TITLE}</h1>
+    <header className="shrink-0 bg-side">
+      <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-4 py-1.5">
+        <h1 className="text-sm leading-[1.5] font-semibold text-ink">{APP_TITLE}</h1>
         {meta.data && (
           <>
-            <label className="flex min-w-0 items-center gap-1 text-sm text-gray-700">
+            <label className="flex min-w-0 items-center gap-1 text-sm text-ink">
               <span className="sr-only">앱 선택</span>
               <select
                 aria-label="앱 선택"
                 value={packageId}
                 onChange={(e) => navigate(appPath(e.target.value))}
-                className="min-h-10 max-w-full rounded-md border border-gray-300 bg-white px-2"
+                className="min-h-9 max-w-full rounded border border-line-strong bg-bg px-2 text-sm text-ink transition-colors duration-100 hover:bg-hover xl:min-h-8"
               >
                 {meta.data.apps.map((app) => (
                   <option key={app.packageId} value={app.packageId}>
@@ -82,24 +83,27 @@ export function TopBar({ packageId, onReset }: { packageId: string; onReset?: ()
                 ))}
               </select>
             </label>
-            <span className="text-sm text-gray-700">데모 기준일 {meta.data.demoDate}</span>
+            <span className="text-sm text-sub tabular-nums">데모 기준일 {meta.data.demoDate}</span>
           </>
         )}
-        <Button onClick={() => setConfirmOpen(true)}>{RESET_LABEL}</Button>
-        {isMockMode && <span className="text-xs text-amber-800">{MOCK_MODE_NOTE}</span>}
+        {/* 되돌리기 버튼부터 오른쪽 끝으로 민다. DOM 순서(초점 순서)는 그대로다 */}
+        <Button className="ml-auto" onClick={() => setConfirmOpen(true)}>
+          {RESET_LABEL}
+        </Button>
+        {isMockMode && <Badge tone="orange">{MOCK_MODE_NOTE}</Badge>}
         {/* 화면 낭독기가 읽도록 영역은 늘 두고 글자만 넣고 뺀다 */}
         <span
           role="status"
           aria-live="polite"
           data-testid="wake-notice"
-          className="text-sm font-medium text-indigo-700"
+          className="text-sm font-medium text-accent"
         >
           {slow && WAKE_NOTICE}
         </span>
       </div>
       <SiteBanner />
       {meta.isError && (
-        <div className="px-3 pb-2">
+        <div className="border-b border-line bg-bg px-4 py-3">
           <ErrorNotice error={meta.error} onRetry={() => void meta.refetch()} />
         </div>
       )}
@@ -110,7 +114,7 @@ export function TopBar({ packageId, onReset }: { packageId: string; onReset?: ()
         dismissible={!reset.isPending}
       >
         <div className="space-y-3">
-          <p className="text-sm text-gray-800">{RESET_CONFIRM_TEXT}</p>
+          <p className="text-sm text-ink">{RESET_CONFIRM_TEXT}</p>
           {reset.isError && <ErrorNotice error={reset.error} />}
           <div className="flex justify-end gap-2">
             <Button disabled={reset.isPending} onClick={closeConfirm}>

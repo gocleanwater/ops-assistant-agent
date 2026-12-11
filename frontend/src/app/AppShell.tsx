@@ -54,14 +54,19 @@ export function AppShell() {
   }, [location.pathname])
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
+    // 넓은 화면: 화면 높이의 한 판, 위쪽 띠는 고정이고 세 단이 따로 스크롤한다 (DESIGN 5장).
+    // 좁은 화면: 위에서 아래로 쌓고 문서 전체가 스크롤한다. 단 사이는 선으로 나눈다.
+    <div className="min-h-screen bg-bg text-ink xl:flex xl:h-screen xl:flex-col xl:overflow-hidden">
       <ReplayProvider packageId={packageId}>
         <ReplayAwareTopBar packageId={packageId} />
         <div
           ref={bodyRef}
-          className="mx-auto grid max-w-[1800px] grid-cols-1 gap-4 p-3 xl:grid-cols-[340px_minmax(0,1fr)_400px]"
+          className="grid grid-cols-1 divide-y divide-line xl:min-h-0 xl:flex-1 xl:grid-cols-[320px_minmax(0,1fr)_420px] xl:grid-rows-[minmax(0,1fr)] xl:divide-y-0"
         >
-          <aside aria-label="업데이트 타임라인" className="min-w-0">
+          <aside
+            aria-label="업데이트 타임라인"
+            className="min-w-0 bg-side px-3 py-4 xl:overflow-y-auto xl:border-r xl:border-line"
+          >
             <TimelineAside packageId={packageId} selectedIssueId={issueMatch?.params.issueId} />
           </aside>
           <Outlet />
