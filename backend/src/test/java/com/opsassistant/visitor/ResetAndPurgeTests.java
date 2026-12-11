@@ -46,7 +46,11 @@ class ResetAndPurgeTests {
 	static final List<Function<String, MockHttpServletRequestBuilder>> WRITE_ENDPOINTS = List.of(
 			v -> post("/api/v1/visitor/reset").header("X-Visitor-Id", v),
 			v -> post("/api/v1/drafts/" + DevFixture.DRAFT_ISS_001_TICKET + "/decision").header("X-Visitor-Id", v)
-					.contentType(MediaType.APPLICATION_JSON).content("{}"));
+					.contentType(MediaType.APPLICATION_JSON).content("{}"),
+			v -> post("/api/v1/updates/" + DevFixture.UPD_3_3_0 + "/release-note/register").header("X-Visitor-Id", v),
+			v -> post("/api/v1/prep-card-items/PCI-livly-3.3.0-r1-01/decision").header("X-Visitor-Id", v)
+					.contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"APPROVE\"}"),
+			v -> post("/api/v1/prep-cards/PRC-livly-3.3.0-r1/approve-all").header("X-Visitor-Id", v));
 
 	@Autowired
 	MockMvc mvc;
