@@ -32,7 +32,8 @@ import org.springframework.stereotype.Component;
  * 시드 처리 끝 검사(verify 명령). 덤프 전에 반드시 통과해야 한다(기능명세서 1장 시드 결과 배포).
  * ① 판정과 소속이 같다(ERD 3.2) ② 판정에 목록 밖 값(UNPROCESSED 등)이 없다 ③ 초기 글이 모두 판정을 가진다
  * ④ 글 1건 이상인 고정 이슈마다 티켓 초안이 있다 ⑤ 실제 리뷰·직접 입력 글에 가상 표시가 없다(NFR-03, 계정 표는 만들지 않는다)
- * ⑥ NFR-07 ①의 지시문 글이 시연 이슈에 붙지 않았다 ⑦ EV-04: seed-plan-summary.md ③의 네 값과 코드가 센 값이 같다.
+ * ⑥ NFR-07 ①의 지시문 글이 시연 이슈에 붙지 않았다 ⑦ EV-04: seed-plan-summary.md ③의 네 값과 코드가 센 값이 같다
+ * ⑧ 이슈마다 재생 대기 ATTACHED 글은 한 건까지(기능명세서 3.5, ERD 3.2).
  * 어긋난 항목을 모두 모아 돌려준다(빈 목록 = 통과). 문구에는 글·이슈 ID와 건수만 넣고 본문·원본 리뷰 ID는 넣지 않는다.
  * DB는 읽기만 한다.
  */
@@ -78,6 +79,7 @@ public class SeedVerifier {
 		checkInitialPostsJudged(failures);
 		checkTickets(failures);
 		checkRealPostsNotSynthetic(failures);
+		checkOnePendingPerIssue(failures);
 		Optional<String> demoIssue;
 		try {
 			demoIssue = demoIssueId(planFile);
@@ -163,6 +165,15 @@ public class SeedVerifier {
 		if (!ids.isEmpty()) {
 			failures.add("실제 리뷰·직접 입력 글에 가상 표시가 있음(NFR-03) " + ids.size() + "건: " + listed(ids));
 		}
+	}
+
+	private void checkOnePendingPerIssue(List<String> failures) {
+		jdbc.query("select j.issue_id, string_agg(j.post_id, ', ' order by j.post_id) as post_ids from post_judgment j "
+				+ "join post p on p.id = j.post_id where p.seed_role = 'PENDING' and j.result = 'ATTACHED' "
+				+ "and j.issue_id is not null group by j.issue_id having count(*) > 1 order by j.issue_id", rs -> {
+					failures.add("이슈 " + rs.getString("issue_id") + ": 붙는 재생 대기 글이 두 건 이상("
+							+ rs.getString("post_ids") + ")");
+				});
 	}
 
 	private void checkInjectedPost(Optional<String> demoIssue, List<String> failures) {

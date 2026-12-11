@@ -18,6 +18,7 @@ import com.opsassistant.counting.IssueAggregate;
 import com.opsassistant.counting.IssueAggregator;
 import com.opsassistant.counting.IssueFact;
 import com.opsassistant.counting.JudgmentFact;
+import com.opsassistant.counting.ReplayFact;
 import com.opsassistant.counting.VisibleState;
 import com.opsassistant.issue.Issue;
 import com.opsassistant.issue.IssueMembership;
@@ -126,6 +127,18 @@ public class PostProcessor {
 
 	/** 다섯 단계를 계산한다. DB에는 쓰지 않는다. */
 	public ProcessedPost compute(Post post) {
+		return compute(post, false);
+	}
+
+	/**
+	 * 재생 대기 글의 다섯 단계를 계산한다(기능명세서 3.5). 초기 글과 다른 점: 새 이슈는 PENDING_REPLAY, 고정 이슈의 요약은 바꾸지 않고
+	 * 재생 뒤의 요약을 판정의 issue_summary_after에 둔다, 이슈 갱신·영향 판단 줄은 그 글을 재생한 방문자 기준으로 센다.
+	 */
+	public ProcessedPost computePending(Post post) {
+		return compute(post, true);
+	}
+
+	private ProcessedPost compute(Post post, boolean pending) {
 		Instant executedAt = clock.instant();
 		LlmUsage usage = new LlmUsage();
 		Steps steps = new Steps();
@@ -166,21 +179,26 @@ public class PostProcessor {
 			}
 			String issueId = existing != null ? existing.getId() : nextIssueId();
 			Issue newIssue = existing != null ? null
-					: new Issue(issueId, post.getPackageId(), g.newIssueTitle(), summary, IssueOrigin.FIXED, null,
-							executedAt);
-			PostJudgment j = judgment(post, t, g.stage(), g.reason(), g.result(), null, issueId);
+					: new Issue(issueId, post.getPackageId(), g.newIssueTitle(), summary,
+							pending ? IssueOrigin.PENDING_REPLAY : IssueOrigin.FIXED, null, executedAt);
+			PostJudgment j = judgment(post, t, g.stage(), g.reason(), g.result(), null, issueId,
+					pending ? summary : null);
 
 			FixedSnapshot before = snapshotWith(post);
 			FixedSnapshot after = withJudgment(before, j, newIssue);
-			IssueAggregate aggBefore = existing == null ? null : aggregate(issueId, before);
-			IssueAggregate aggAfter = aggregate(issueId, after);
+			IssueAggregate aggBefore = existing == null ? null : aggregate(issueId, VisibleState.basis(before), before);
+			VisibleState afterState = pending
+					? VisibleState.of(after, List.of(new ReplayFact(post.getId())), List.of(), List.of())
+					: VisibleState.basis(after);
+			IssueAggregate aggAfter = aggregate(issueId, afterState, after);
 			steps.done(issueUpdateLine(post.getChannel(), aggBefore, aggAfter));
 
 			// 5단계 영향 판단(코드로 센 판정만)
 			steps.done(impactLine(aggBefore, aggAfter));
 
-			return result(post, executedAt, usage, steps, j, newIssue, existing == null ? null : issueId,
-					existing == null ? null : summary);
+			boolean updatesFixed = existing != null && !pending;
+			return result(post, executedAt, usage, steps, j, newIssue, updatesFixed ? issueId : null,
+					updatesFixed ? summary : null);
 		} catch (PortCallException e) {
 			steps.failed();
 			return result(post, executedAt, usage, steps, new PostJudgment(post.getId(), null, null, null, null, null,
@@ -191,6 +209,11 @@ public class PostProcessor {
 	// ---- 저장 ----
 
 	private void save(ProcessedPost p) {
+		store(p, true);
+	}
+
+	/** 계산 결과를 저장한다. 트랜잭션 안에서 부른다. withMembership이 거짓이면(재생 대기 글) 고정 소속을 만들지 않는다. */
+	void store(ProcessedPost p, boolean withMembership) {
 		if (p.newIssue() != null) {
 			issues.save(p.newIssue());
 		}
@@ -201,7 +224,7 @@ public class PostProcessor {
 		}
 		PostJudgment j = p.judgment();
 		judgments.save(j);
-		if (j.getResult() == PostResult.ATTACHED || j.getResult() == PostResult.NEW_ISSUE) {
+		if (withMembership && (j.getResult() == PostResult.ATTACHED || j.getResult() == PostResult.NEW_ISSUE)) {
 			memberships.save(new IssueMembership(j.getPostId(), j.getIssueId()));
 		}
 		String runId = runId(p.postId());
@@ -227,8 +250,13 @@ public class PostProcessor {
 	/** 1단계 값은 목록 안의 값만(TypeJudgment가 이미 걸렀다). */
 	private static PostJudgment judgment(Post post, TypeJudgment t, String stage, String reason, PostResult result,
 			HoldReason hold, String issueId) {
+		return judgment(post, t, stage, reason, result, hold, issueId, null);
+	}
+
+	private static PostJudgment judgment(Post post, TypeJudgment t, String stage, String reason, PostResult result,
+			HoldReason hold, String issueId, String issueSummaryAfter) {
 		return new PostJudgment(post.getId(), t.typeLabel(), t.bugSymptom(), t.symptomKo(), t.urgency(),
-				t.urgencyReason(), stage, result, hold, issueId, reason, null);
+				t.urgencyReason(), stage, result, hold, issueId, reason, issueSummaryAfter);
 	}
 
 	/** 고정 데이터에서 가장 큰 ISS-nnn 번호 + 1 (세 자리). 방문자 이슈(ISS-V-…)는 보지 않는다. */
@@ -268,8 +296,8 @@ public class PostProcessor {
 				s.requiredInfoRules());
 	}
 
-	private IssueAggregate aggregate(String issueId, FixedSnapshot s) {
-		return IssueAggregator.aggregate(issueId, VisibleState.basis(s), s, visibleStates.rules());
+	private IssueAggregate aggregate(String issueId, VisibleState state, FixedSnapshot s) {
+		return IssueAggregator.aggregate(issueId, state, s, visibleStates.rules());
 	}
 
 	/** "가상 문의 1건 → 2건": 이 글의 채널로 센 이슈의 건수. */
