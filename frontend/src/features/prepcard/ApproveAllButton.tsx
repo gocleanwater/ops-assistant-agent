@@ -65,7 +65,7 @@ export function ApproveAllButton({
         <div className="space-y-3 text-sm">
           <p className="text-ink">{APPROVE_ALL_CONFIRM_TEXT}</p>
           {error !== null && <ErrorNotice error={error} />}
-          {/* DOM 순서(승인하기 → 취소)는 그대로 두고, 배치로만 취소 왼쪽 · 주 버튼 오른쪽 (DESIGN 6.9) */}
+          {/* DOM 순서(승인하기 → 취소)는 그대로 두고, 배치로만 취소 왼쪽 · 주 버튼 오른쪽 (DESIGN 6.8) */}
           <div className="flex flex-row-reverse flex-wrap justify-start gap-2">
             <Button variant="primary" disabled={busy} onClick={() => void confirm()}>
               {busy ? SENDING_LABEL : APPROVE_ALL_CONFIRM_BUTTON}

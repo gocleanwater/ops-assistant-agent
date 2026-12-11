@@ -1,105 +1,109 @@
-// 준비 카드 라우트: 가운데에 카드, 오른쪽에 고른 항목의 사전 확인 요청·답변 템플릿과 결정.
-// 고른 항목은 주소의 ?item=PCI-001로 둔다. 없거나 맞지 않으면 첫 항목이다.
+// 준비 카드 라우트. ?item이 없으면 항목 목록, ?item=PCI-001이면 그 항목 하나의 화면.
+// 첫 항목을 저절로 고르지 않는다. 주소의 ?item이 카드에 없는 항목이면 목록을 보인다.
 
-import type { ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { usePrepCard } from '@/api/hooks'
-import { CenterPane, RightPane } from '@/app/panes'
+import type { RegisteredPrepCard } from '@/api/types'
+import { PageRegion } from '@/app/panes'
+import { prepCardPath, prepCardsPath } from '@/app/paths'
+import { Badge, SyntheticBadge } from '@/components/Badge'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
+import { Page } from '@/components/Page'
+import { formatDateTime } from '@/lib/format'
+import { prepCardStatusLabel } from '@/lib/labels'
+import { ApproveAllButton } from './ApproveAllButton'
 import { PrepCardView } from './PrepCardView'
-import { PrepItemDecision } from './PrepItemDecision'
+import { PrepItemScreen } from './PrepItemScreen'
 import {
+  BACK_TO_ITEM_LIST,
+  BACK_TO_PREP_CARDS,
+  CARD_STATUS_PREFIX,
   ITEM_PARAM,
   NOT_REGISTERED_NOTICE,
-  NOT_REGISTERED_RIGHT,
-  PREP_CARD_PANE,
-  PREP_ITEM_PANE,
-  SELECT_ITEM_HINT,
+  PREP_CARD_REGION,
+  basisAtText,
 } from './text'
 
-/** 세 단이 되는 최소 폭(AppShell과 같은 값). 이보다 좁으면 항목을 고를 때 오른쪽 단으로 내려간다 */
-const WIDE_QUERY = '(min-width: 1280px)'
-
-function Note({ children }: { children: ReactNode }) {
+function CardMeta({ card }: { card: RegisteredPrepCard }) {
   return (
-    <p className="text-sm break-words text-faint">
-      {children}
-    </p>
+    <>
+      <span>{CARD_STATUS_PREFIX}</span>
+      <Badge tone={card.status === 'READY' ? 'blue' : 'gray'}>{prepCardStatusLabel(card.status)}</Badge>
+      {card.synthetic && <SyntheticBadge />}
+      <span className="tabular-nums">{basisAtText(formatDateTime(card.basisAt))}</span>
+    </>
   )
-}
-
-function scrollToRightPane() {
-  const wide = typeof window.matchMedia === 'function' && window.matchMedia(WIDE_QUERY).matches
-  if (wide) return
-  document
-    .querySelector('[data-pane="right"]')
-    ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
 
 export function PrepCardRoute() {
   const { packageId = '', updateId = '' } = useParams()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const query = usePrepCard(updateId)
   const card = query.data
   const refetching = query.isFetching
+  const listBack = { to: prepCardsPath(packageId), label: BACK_TO_PREP_CARDS }
 
-  const registered = card?.registered === true ? card : null
-  const wanted = searchParams.get(ITEM_PARAM)
-  const selected =
-    registered?.items.find((item) => item.id === wanted) ?? registered?.items[0] ?? null
-
-  const selectItem = (itemId: string) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        next.set(ITEM_PARAM, itemId)
-        return next
-      },
-      { replace: true },
+  if (query.isError && !card) {
+    return (
+      <Page back={listBack}>
+        <PageRegion label={PREP_CARD_REGION}>
+          <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
+        </PageRegion>
+      </Page>
     )
-    scrollToRightPane()
+  }
+  if (!card) {
+    return (
+      <Page back={listBack}>
+        <PageRegion label={PREP_CARD_REGION}>
+          <LoadingBlock />
+        </PageRegion>
+      </Page>
+    )
+  }
+  if (!card.registered) {
+    // 등록은 준비 카드 목록의 버튼이 한다. 여기서는 등록 요청을 보내지 않는다.
+    return (
+      <Page back={listBack}>
+        <PageRegion label={PREP_CARD_REGION}>
+          <p className="text-sm break-words text-faint">{NOT_REGISTERED_NOTICE}</p>
+        </PageRegion>
+      </Page>
+    )
   }
 
-  let center: ReactNode
-  let right: ReactNode
-  if (query.isError && !card) {
-    center = <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
-    right = null
-  } else if (!card) {
-    center = <LoadingBlock />
-    right = null
-  } else if (!registered) {
-    // 등록은 타임라인의 버튼이 한다. 여기서는 등록 요청을 보내지 않는다.
-    center = <Note>{NOT_REGISTERED_NOTICE}</Note>
-    right = <Note>{NOT_REGISTERED_RIGHT}</Note>
-  } else {
-    center = (
-      <PrepCardView
-        card={registered}
-        packageId={packageId}
-        selectedItemId={selected?.id ?? null}
-        onSelectItem={selectItem}
-        refetching={refetching}
-      />
-    )
-    right = selected ? (
-      // 항목이 바뀌면 입력 상태를 처음부터 다시 만든다
-      <PrepItemDecision
-        key={selected.id}
-        item={selected}
-        packageId={packageId}
-        updateId={updateId}
-        refetching={refetching}
-      />
-    ) : (
-      <Note>{SELECT_ITEM_HINT}</Note>
+  const wanted = searchParams.get(ITEM_PARAM)
+  const selected = card.items.find((item) => item.id === wanted) ?? null
+
+  if (selected) {
+    return (
+      <Page
+        title={selected.changeItem.title}
+        back={{ to: prepCardPath(packageId, updateId), label: BACK_TO_ITEM_LIST }}
+        meta={<span>{card.updateLabel}</span>}
+      >
+        {/* 항목이 바뀌면 입력 상태를 처음부터 다시 만든다 */}
+        <PrepItemScreen
+          key={selected.id}
+          item={selected}
+          packageId={packageId}
+          updateId={updateId}
+          refetching={refetching}
+        />
+      </Page>
     )
   }
 
   return (
-    <>
-      <CenterPane label={PREP_CARD_PANE}>{center}</CenterPane>
-      <RightPane label={PREP_ITEM_PANE}>{right}</RightPane>
-    </>
+    <Page
+      title={card.updateLabel}
+      back={listBack}
+      meta={<CardMeta card={card} />}
+      actions={<ApproveAllButton card={card} packageId={packageId} refetching={refetching} />}
+    >
+      <PageRegion label={PREP_CARD_REGION}>
+        <PrepCardView card={card} packageId={packageId} />
+      </PageRegion>
+    </Page>
   )
 }

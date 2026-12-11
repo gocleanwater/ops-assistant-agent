@@ -23,7 +23,7 @@ export function QuestionFields({
 }) {
   const { locked } = draft
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-5">
       <div role="group" aria-label={EDITABLE_FIELDS_NOTE} className="min-w-0 space-y-4">
         {draft.narrativeStale && <StaleNote />}
         <EditableText

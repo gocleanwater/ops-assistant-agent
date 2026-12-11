@@ -18,7 +18,7 @@ export function Disclosure({
 }) {
   return (
     <details open={defaultOpen || undefined} className={`group ${className}`}>
-      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded text-xs text-sub select-none hover:text-ink xl:min-h-7 [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-xs text-sub select-none hover:text-ink lg:min-h-7 [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="group-open:hidden">
           ▸
         </span>
@@ -87,7 +87,7 @@ export function ClampedText({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="inline-flex min-h-9 items-center rounded text-xs text-sub hover:text-ink xl:min-h-7"
+          className="inline-flex min-h-9 items-center rounded-md text-xs text-sub hover:text-ink lg:min-h-7"
         >
           {expanded ? lessLabel : moreLabel}
         </button>

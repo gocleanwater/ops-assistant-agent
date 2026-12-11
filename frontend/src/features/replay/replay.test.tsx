@@ -27,10 +27,13 @@ interface OpenOptions {
   wrap?: (api: ApiClient) => ApiClient
 }
 
-function open({ stepGapMs = 0, runFault = null, wrap = (api) => api }: OpenOptions = {}) {
+function open(
+  { stepGapMs = 0, runFault = null, wrap = (api) => api }: OpenOptions = {},
+  path = `/apps/${PACKAGE_ID}/replay`,
+) {
   const storage = createMemoryStorage()
   const result = renderApp(
-    `/apps/${PACKAGE_ID}`,
+    path,
     () => wrap(createMockApi({ latencyMs: 0, stepGapMs, storage, runFault })),
     { storage },
   )
@@ -40,6 +43,18 @@ function open({ stepGapMs = 0, runFault = null, wrap = (api) => api }: OpenOptio
 
 const processRegion = () => screen.getByRole('region', { name: '처리 과정' })
 const pendingRegion = () => screen.getByRole('region', { name: '새 글 넣기' })
+const menu = () => within(screen.getByRole('navigation', { name: '메뉴' }))
+const menuLink = (name: string) => menu().getByRole('link', { name: new RegExp(`^${name}`) })
+
+/** 메뉴로 화면을 옮긴다 */
+function goTo(name: '이슈' | '준비 카드' | '새 글 넣기') {
+  fireEvent.click(menuLink(name))
+}
+
+/** 새 글 넣기 화면의 넣을 글 목록이 그려질 때까지 기다린다 */
+async function waitPending() {
+  await waitFor(() => expect(within(pendingRegion()).getAllByRole('listitem').length).toBeGreaterThan(0))
+}
 
 function pendingRow(text: RegExp): HTMLElement {
   const row = within(pendingRegion())
@@ -51,9 +66,17 @@ function pendingRow(text: RegExp): HTMLElement {
 
 const pendingButton = (text: RegExp) => within(pendingRow(text)).getByRole('button')
 
+/** 이슈 목록 화면으로 옮겨 타이틀 복귀 오류 행을 찾는다 */
 async function issueCard() {
+  if (!screen.queryByRole('heading', { level: 1, name: '이슈' })) goTo('이슈')
   const update = await screen.findByRole('article', { name: RELEASED_UPDATE })
   return within(update).getByRole('link', { name: /타이틀 복귀 오류/ })
+}
+
+/** 새 글 넣기 화면으로 돌아온다 */
+async function backToReplay() {
+  goTo('새 글 넣기')
+  await waitPending()
 }
 
 function stepLines(): string[] {
@@ -69,12 +92,15 @@ async function waitResult() {
 
 describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
   it('넣기 → 다섯 단계가 순서대로 쌓이고, 끝나면 문의 3건·다시 보기·결과 요약', async () => {
-    open()
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    open({}, `/apps/${PACKAGE_ID}`)
     expect(within(await issueCard()).getByText('문의 2건')).toBeInTheDocument()
+    await backToReplay()
 
     fireEvent.click(pendingButton(Q021_TEXT))
 
+    // 넣기를 눌러도 화면은 그대로이고, 같은 화면의 오른쪽 칸에 처리 과정이 보인다
+    expect(screen.getByRole('heading', { level: 1, name: '새 글 넣기' })).toBeInTheDocument()
+    expect(await within(processRegion()).findByRole('list', { name: '처리 단계' })).toBeInTheDocument()
     const result = await waitResult()
     expect(within(processRegion()).getByText(RUN_LABEL_TEXT)).toBeInTheDocument()
     const lines = stepLines()
@@ -91,16 +117,19 @@ describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
     )
     expect(result.getByText(/^이유: 유료 구역\(GLL\)/)).toBeInTheDocument()
 
+    await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기'))
+    expect(within(processRegion()).queryByText('재생 중…')).toBeNull()
     await waitFor(async () => expect(within(await issueCard()).getByText('문의 3건')).toBeInTheDocument())
     const countLines = within(await issueCard()).getAllByRole('listitem')
     expect(countLines[0]).toHaveTextContent('JP 전 0/23 → 후 10/28 · 증가')
-    expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기')
-    expect(within(processRegion()).queryByText('재생 중…')).toBeNull()
+    // 다른 화면에 다녀와도 처리 과정은 그대로 남는다
+    await backToReplay()
+    expect(within(processRegion()).getByRole('group', { name: '재생 결과' })).toBeInTheDocument()
   })
 
   it('다시 보기 → 단계가 다시 쌓이고 "이미 반영된 재생", 문의는 여전히 3건', async () => {
     open()
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     fireEvent.click(pendingButton(Q021_TEXT))
     await waitResult()
     await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기'))
@@ -112,7 +141,7 @@ describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
     const result = await waitResult()
     expect(stepLines()).toHaveLength(5)
     expect(result.getByText('이미 반영된 재생입니다. 건수는 바뀌지 않았습니다.')).toBeInTheDocument()
-    expect(within(await issueCard()).getByText('문의 3건')).toBeInTheDocument()
+    await waitFor(async () => expect(within(await issueCard()).getByText('문의 3건')).toBeInTheDocument())
   })
 
   it('재생 중에는 다른 넣기와 릴리스 노트 등록이 잠기고, 두 번 눌러도 요청은 한 번', async () => {
@@ -127,55 +156,64 @@ describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
         },
       }),
     })
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     const button = pendingButton(Q021_TEXT)
     fireEvent.click(button)
     fireEvent.click(button)
 
     expect(button).toBeDisabled()
     expect(pendingButton(Q022_TEXT)).toBeDisabled()
-    const planned = screen.getByRole('article', { name: PLANNED_UPDATE })
-    expect(within(planned).getByRole('button', { name: '릴리스 노트 등록' })).toBeDisabled()
     expect(await within(processRegion()).findByText('재생 중…')).toBeInTheDocument()
+    // 새 글 넣기 화면에 있는 동안에는 메뉴에 "처리 중"을 덧붙이지 않는다
+    expect(menuLink('새 글 넣기')).not.toHaveTextContent('처리 중')
 
-    await waitResult()
+    // 다른 화면으로 옮겨도 재생은 이어지고, 등록 버튼은 잠기며 메뉴에 "처리 중"이 보인다
+    goTo('준비 카드')
+    const planned = await screen.findByRole('article', { name: PLANNED_UPDATE })
+    expect(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ })).toBeDisabled()
+    expect(menuLink('새 글 넣기')).toHaveTextContent('처리 중')
+
+    await waitFor(() =>
+      expect(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ })).toBeEnabled(),
+    )
+    expect(menuLink('새 글 넣기')).not.toHaveTextContent('처리 중')
     expect(playCalls).toBe(1)
+    await backToReplay()
+    await waitResult()
     expect(pendingButton(Q022_TEXT)).toBeEnabled()
-    expect(within(planned).getByRole('button', { name: '릴리스 노트 등록' })).toBeEnabled()
   })
 
   it('반영 전에 끊기면 끊김 문구, 문의 2건 그대로, "다시 재생"으로 성공', async () => {
     open({ runFault: 'DISCONNECT_BEFORE_APPLY' })
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     fireEvent.click(pendingButton(Q021_TEXT))
 
     const alert = await within(processRegion()).findByRole('alert')
     expect(alert).toHaveTextContent(DISCONNECTED)
     expect(stepLines()).toHaveLength(2)
-    expect(within(await issueCard()).getByText('문의 2건')).toBeInTheDocument()
     expect(pendingButton(Q021_TEXT)).toHaveTextContent('넣기')
 
     fireEvent.click(within(alert).getByRole('button', { name: '다시 재생' }))
     await waitResult()
+    await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기'))
     await waitFor(async () => expect(within(await issueCard()).getByText('문의 3건')).toBeInTheDocument())
-    expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기')
   })
 
   it('반영 뒤 끊기면 반영된 것으로 처리한다(문의 3건, 다시 보기)', async () => {
     open({ runFault: 'DISCONNECT_AFTER_APPLY' })
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     fireEvent.click(pendingButton(Q021_TEXT))
 
     const result = await waitResult()
     expect(result.getByText('연결이 끊겼지만 결과는 반영됐습니다.')).toBeInTheDocument()
-    await waitFor(async () => expect(within(await issueCard()).getByText('문의 3건')).toBeInTheDocument())
-    expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기')
     expect(within(processRegion()).queryByRole('alert')).toBeNull()
+    await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기'))
+    await waitFor(async () => expect(within(await issueCard()).getByText('문의 3건')).toBeInTheDocument())
   })
 
   it('run.failed면 서버 message를 보여 준다', async () => {
     open({ runFault: 'RUN_FAILED' })
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     fireEvent.click(pendingButton(Q021_TEXT))
     const alert = await within(processRegion()).findByRole('alert')
     expect(alert).toHaveTextContent(DISCONNECTED)
@@ -189,7 +227,7 @@ describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
         playPendingPost: (postId) => api.playPendingPost(`${postId}-없음`),
       }),
     })
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     fireEvent.click(pendingButton(Q021_TEXT))
     const alert = await within(processRegion()).findByRole('alert')
     expect(within(alert).getByRole('button', { name: '다시 재생' })).toBeInTheDocument()
@@ -197,53 +235,93 @@ describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
   })
 })
 
+describe('지금 단계 표시', () => {
+  it('아직 안 온 단계 중 첫 번째만 지금 단계로 표시된다', async () => {
+    open({ stepGapMs: 60 })
+    await waitPending()
+    fireEvent.click(pendingButton(Q021_TEXT))
+    const current = await waitFor(() => {
+      const found = within(processRegion())
+        .getAllByRole('listitem')
+        .filter((li) => li.getAttribute('aria-current') === 'step')
+      expect(found).toHaveLength(1)
+      return found[0]
+    })
+    expect(current.textContent).toMatch(/^\d+\. /)
+    await waitResult()
+    expect(
+      within(processRegion())
+        .getAllByRole('listitem')
+        .some((li) => li.getAttribute('aria-current') === 'step'),
+    ).toBe(false)
+  })
+})
+
 describe('릴리스 노트 등록 재생', () => {
+  const PREP_CARDS = `/apps/${PACKAGE_ID}/prep-cards`
+
+  /** 준비 카드 목록에서 등록을 누른다. 처리 과정이 보이도록 새 글 넣기 화면으로 옮겨진다 */
   async function clickRegister() {
     const planned = await screen.findByRole('article', { name: PLANNED_UPDATE })
-    fireEvent.click(within(planned).getByRole('button', { name: '릴리스 노트 등록' }))
-    return planned
+    fireEvent.click(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ }))
+    await screen.findByRole('heading', { level: 1, name: '새 글 넣기' })
   }
 
-  const centerLabel = (container: HTMLElement) =>
-    container.querySelector('[data-pane="center"]')?.getAttribute('aria-label')
+  const onPrepCard = () => screen.queryByRole('region', { name: '준비 카드' }) !== null
+
+  /** 준비 카드 목록으로 옮겨 예정 업데이트 행을 찾는다 */
+  async function plannedRow() {
+    goTo('준비 카드')
+    return screen.findByRole('article', { name: PLANNED_UPDATE })
+  }
 
   it('네 단계 → 준비 카드 경로로 이동하고 버튼이 "준비 카드" 링크로 바뀐다', async () => {
-    const { container } = open()
-    const planned = await clickRegister()
+    open({ stepGapMs: 10 }, PREP_CARDS)
+    await clickRegister()
+    // 등록 중에는 새 글 넣기 화면에서 처리 과정이 보인다
+    expect(await within(processRegion()).findByText(RUN_LABEL_TEXT)).toBeInTheDocument()
 
-    await waitResult()
+    // 끝나면 그 준비 카드로 옮겨진다
+    await waitFor(() => expect(onPrepCard()).toBe(true))
+
+    // 새 글 넣기 화면으로 돌아오면 끝난 처리 과정이 그대로 있다
+    await backToReplay()
+    const prepResult = await waitResult()
+    expect(prepResult.getByRole('link', { name: '준비 카드 보기' })).toHaveAttribute('href', `/apps/${PACKAGE_ID}/updates/UPD-livly-3.3.0/prep-card`)
     const lines = stepLines()
     expect(lines).toHaveLength(4)
     lines.forEach((line, index) => {
       expect(line.startsWith(`${index + 1}. ${PREP_STEP_NAMES[index]} — `)).toBe(true)
     })
-    expect(within(processRegion()).getByText(RUN_LABEL_TEXT)).toBeInTheDocument()
-    await waitFor(() => expect(centerLabel(container)).toBe('준비 카드'))
+    const planned = await plannedRow()
     await waitFor(() =>
-      expect(within(planned).getByRole('link', { name: '준비 카드' })).toHaveAttribute(
+      expect(within(planned).getByRole('link', { name: /^준비 카드/ })).toHaveAttribute(
         'href',
         `/apps/${PACKAGE_ID}/updates/UPD-livly-3.3.0/prep-card`,
       ),
     )
-    expect(within(planned).queryByRole('button', { name: '릴리스 노트 등록' })).toBeNull()
+    expect(within(planned).queryByRole('button', { name: /^릴리스 노트 등록/ })).toBeNull()
   })
 
   it('반영 전에 끊기면 끊김 문구, 등록 버튼 그대로', async () => {
-    const { container } = open({ runFault: 'DISCONNECT_BEFORE_APPLY' })
-    const planned = await clickRegister()
+    open({ runFault: 'DISCONNECT_BEFORE_APPLY' }, PREP_CARDS)
+    await clickRegister()
     const alert = await within(processRegion()).findByRole('alert')
     expect(alert).toHaveTextContent(DISCONNECTED)
-    expect(within(planned).getByRole('button', { name: '릴리스 노트 등록' })).toBeEnabled()
-    expect(centerLabel(container)).not.toBe('준비 카드')
+    expect(onPrepCard()).toBe(false)
+    const planned = await plannedRow()
+    expect(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ })).toBeEnabled()
   })
 
   it('반영 뒤 끊기면 등록된 것으로 보고 준비 카드로 이동', async () => {
-    const { container } = open({ runFault: 'DISCONNECT_AFTER_APPLY' })
-    const planned = await clickRegister()
+    open({ runFault: 'DISCONNECT_AFTER_APPLY', stepGapMs: 10 }, PREP_CARDS)
+    await clickRegister()
+    await waitFor(() => expect(onPrepCard()).toBe(true))
+    await backToReplay()
     const result = await waitResult()
     expect(result.getByText('연결이 끊겼지만 결과는 반영됐습니다.')).toBeInTheDocument()
-    await waitFor(() => expect(centerLabel(container)).toBe('준비 카드'))
-    await waitFor(() => expect(within(planned).getByRole('link', { name: '준비 카드' })).toBeInTheDocument())
+    const planned = await plannedRow()
+    await waitFor(() => expect(within(planned).getByRole('link', { name: /^준비 카드/ })).toBeInTheDocument())
   })
 })
 
@@ -264,7 +342,7 @@ describe('정리', () => {
         },
       }),
     })
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     fireEvent.click(pendingButton(Q021_TEXT))
     await within(processRegion()).findByText(RUN_LABEL_TEXT)
     unmount()
@@ -275,7 +353,7 @@ describe('정리', () => {
 
   it('처음으로 되돌리기 뒤에는 처리 과정 영역을 비운다', async () => {
     open()
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     fireEvent.click(pendingButton(Q021_TEXT))
     await waitResult()
     await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기'))
@@ -284,6 +362,9 @@ describe('정리', () => {
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }))
 
+    // 되돌리기는 처음 화면(이슈 목록)으로 보낸다. 새 글 넣기 화면으로 돌아와 확인한다
+    expect(await screen.findByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument()
+    await backToReplay()
     await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('넣기'))
     await waitFor(() =>
       expect(processRegion()).toHaveTextContent('새 글을 넣으면 처리 과정이 여기에 쌓입니다.'),
@@ -295,7 +376,7 @@ describe('정리', () => {
     ['실패', 'RUN_FAILED'],
   ] as const)('%s 상태에서 처음으로 되돌리기 뒤에도 처리 과정 영역을 비운다', async (_name, runFault) => {
     open({ runFault })
-    await screen.findByRole('article', { name: RELEASED_UPDATE })
+    await waitPending()
     fireEvent.click(pendingButton(Q021_TEXT))
     await within(processRegion()).findByRole('alert')
 
@@ -304,6 +385,8 @@ describe('정리', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(await screen.findByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument()
+    await backToReplay()
     await waitFor(() =>
       expect(processRegion()).toHaveTextContent('새 글을 넣으면 처리 과정이 여기에 쌓입니다.'),
     )

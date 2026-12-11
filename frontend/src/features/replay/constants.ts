@@ -44,3 +44,12 @@ export const STEP_NAMES: Readonly<Record<string, string>> = {
 export function stepName(code: string): string {
   return STEP_NAMES[code] ?? code
 }
+
+/* 새 글 넣기 화면 */
+export const REPLAY_TITLE = '새 글 넣기'
+export const PENDING_REGION_LABEL = '새 글 넣기'
+export const PROCESS_REGION_LABEL = '처리 과정'
+export const PLAY_LABEL = '넣기'
+export const REPLAY_LABEL = '다시 보기'
+export const PROCESS_EMPTY_NOTE = '새 글을 넣으면 처리 과정이 여기에 쌓입니다.'
+export const PENDING_EMPTY_NOTE = '넣을 글이 없습니다.'

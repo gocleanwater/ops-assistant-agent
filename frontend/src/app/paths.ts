@@ -9,9 +9,8 @@ export const HOLDS_SEGMENT = 'holds'
 export const UNGROUPED_SEGMENT = 'ungrouped'
 export const PREP_CARD_SEGMENT = 'updates/:updateId/prep-card'
 export const BASIS_ISSUE_SEGMENT = 'basis-issues/:issueId'
-
-/** 지금 열린 이슈를 알아내는 데 쓰는 전체 패턴 */
-export const ISSUE_PATTERN = `${APP_PATTERN}/${ISSUE_SEGMENT}`
+export const PREP_CARDS_SEGMENT = 'prep-cards'
+export const REPLAY_SEGMENT = 'replay'
 
 const enc = encodeURIComponent
 
@@ -37,4 +36,14 @@ export function prepCardPath(packageId: string, updateId: string): string {
 
 export function basisIssuePath(packageId: string, issueId: string): string {
   return `${appPath(packageId)}/basis-issues/${enc(issueId)}`
+}
+
+/** 준비 카드 목록 화면(예정 업데이트마다 한 행) */
+export function prepCardsPath(packageId: string): string {
+  return `${appPath(packageId)}/${PREP_CARDS_SEGMENT}`
+}
+
+/** 새 글 넣기 화면(넣을 글 목록 + 처리 과정) */
+export function replayPath(packageId: string): string {
+  return `${appPath(packageId)}/${REPLAY_SEGMENT}`
 }
