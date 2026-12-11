@@ -105,4 +105,22 @@ describe('타임라인 그 밖', () => {
     fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }))
     await waitFor(() => expect(screen.getByRole('article', { name: '업데이트 3.1.0' })).toBeInTheDocument())
   })
+
+  it('한 번 불러온 뒤 다시 불러오기가 실패해도 목록은 남고 안내가 함께 보인다', async () => {
+    let fail = false
+    const { queryClient } = open(undefined, (api) => ({
+      ...api,
+      getTimeline: (id) => (fail ? Promise.reject(new Error('x')) : api.getTimeline(id)),
+    }))
+    await findUpdate('3.1.0')
+    fail = true
+    await queryClient.refetchQueries()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('불러오지 못했습니다. 다시 시도해 주세요.')
+    expect(screen.getByRole('article', { name: '업데이트 3.1.0' })).toBeInTheDocument()
+    fail = false
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.getByRole('article', { name: '업데이트 3.1.0' })).toBeInTheDocument()
+  })
 })

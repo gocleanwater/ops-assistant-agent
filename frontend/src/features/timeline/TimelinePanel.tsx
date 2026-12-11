@@ -74,12 +74,16 @@ export function TimelinePanel({
   let body: ReactNode
   if (timeline.isPending) {
     body = <LoadingBlock />
-  } else if (timeline.isError) {
+  } else if (!timeline.data) {
     body = <ErrorNotice error={timeline.error} onRetry={() => void timeline.refetch()} />
   } else {
     const data = timeline.data
     body = (
       <>
+        {/* 다시 불러오기가 실패해도 이미 보이던 내용은 그대로 두고 안내만 덧붙인다 */}
+        {timeline.isError && (
+          <ErrorNotice error={timeline.error} onRetry={() => void timeline.refetch()} />
+        )}
         <div className="text-sm">
           <NavLink
             to={holdsPath(packageId)}
