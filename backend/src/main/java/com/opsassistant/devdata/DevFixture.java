@@ -6,6 +6,7 @@ import com.opsassistant.app.AppMarketRepository;
 import com.opsassistant.app.AppRepository;
 import com.opsassistant.common.type.ActionKind;
 import com.opsassistant.common.type.BugSymptom;
+import com.opsassistant.common.type.BasisType;
 import com.opsassistant.common.type.ChangeKind;
 import com.opsassistant.common.type.Channel;
 import com.opsassistant.common.type.ClauseKind;
@@ -16,7 +17,10 @@ import com.opsassistant.common.type.InfoStatus;
 import com.opsassistant.common.type.IssueOrigin;
 import com.opsassistant.common.type.Market;
 import com.opsassistant.common.type.PostResult;
+import com.opsassistant.common.type.RunKind;
 import com.opsassistant.common.type.SeedRole;
+import com.opsassistant.common.type.StepName;
+import com.opsassistant.common.type.StepStatus;
 import com.opsassistant.common.type.TypeLabel;
 import com.opsassistant.common.type.UpdateKind;
 import com.opsassistant.common.type.Urgency;
@@ -38,6 +42,14 @@ import com.opsassistant.post.PostInfoCheckRepository;
 import com.opsassistant.post.PostJudgment;
 import com.opsassistant.post.PostJudgmentRepository;
 import com.opsassistant.post.PostRepository;
+import com.opsassistant.prepcard.PrepCard;
+import com.opsassistant.prepcard.PrepCardItem;
+import com.opsassistant.prepcard.PrepCardItemRepository;
+import com.opsassistant.prepcard.PrepCardRepository;
+import com.opsassistant.replay.Run;
+import com.opsassistant.replay.RunRepository;
+import com.opsassistant.replay.RunStep;
+import com.opsassistant.replay.RunStepRepository;
 import com.opsassistant.snapshot.FixedSnapshotProvider;
 import com.opsassistant.update.AppUpdate;
 import com.opsassistant.update.AppUpdateRepository;
@@ -53,6 +65,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 개발·테스트용 고정 데이터. 본문은 전부 지어낸 짧은 문장이고 실제 리뷰 문장이 아니다.
@@ -88,10 +101,18 @@ public class DevFixture {
 	/** 40자를 넘는 한국어 문장(미리보기 자르기 확인용). */
 	public static final String Q_021_BODY = "게임을 시작하고 GLL 구역에 들어가면 화면이 멈춘 뒤 타이틀 화면으로 계속 돌아가 버려서 도저히 플레이를 이어 갈 수가 없습니다";
 
+	/** 재생 대기 글: ISS-002에 붙는 문의(과정·요약·필수 정보 확인 저장됨)와 보류로 끝나는 문의. */
+	public static final String Q_023_ATTACHED = "Q-023";
+	public static final String Q_024_HOLD = "Q-024";
+
+	// ----- 준비 카드 (UPD-livly-3.3.0) -----
+	public static final String PREP_CARD_3_3_0 = "PRC-livly-3.3.0-r1";
+
 	// ----- 초안 -----
 	public static final String DRAFT_ISS_001_TICKET = "DRF-ISS-001-TICKET";
 	public static final String DRAFT_ISS_001_QUESTION = "DRF-ISS-001-QUESTION";
 
+	private static final String MODEL = "claude-opus-5-5";
 	private static final Instant CREATED_AT = Instant.parse("2026-11-30T00:00:00Z");
 	private static final LocalDate RANGE_END = LocalDate.parse("2026-12-03");
 	private static final List<Channel> REQUIRED_INFO_CHANNELS = List.of(Channel.REVIEW, Channel.INQUIRY);
@@ -111,13 +132,19 @@ public class DevFixture {
 	private final IssueActionRepository actions;
 	private final DraftRepository drafts;
 	private final FixedSnapshotProvider snapshots;
+	private final RunRepository runs;
+	private final RunStepRepository runSteps;
+	private final PrepCardRepository prepCards;
+	private final PrepCardItemRepository prepCardItems;
 	private final JsonMapper json;
 
 	public DevFixture(AppRepository apps, AppMarketRepository markets, AppUpdateRepository updates,
 			ReleaseNoteRepository releaseNotes, ChangeItemRepository changeItems, IssueRepository issues,
 			PostRepository posts, PostJudgmentRepository judgments, IssueMembershipRepository memberships,
 			ManualClauseRepository clauses, PostInfoCheckRepository infoChecks, IssueImpactRepository impacts,
-			IssueActionRepository actions, DraftRepository drafts, FixedSnapshotProvider snapshots, JsonMapper json) {
+			IssueActionRepository actions, DraftRepository drafts, FixedSnapshotProvider snapshots,
+			RunRepository runs, RunStepRepository runSteps, PrepCardRepository prepCards,
+			PrepCardItemRepository prepCardItems, JsonMapper json) {
 		this.apps = apps;
 		this.markets = markets;
 		this.updates = updates;
@@ -133,6 +160,10 @@ public class DevFixture {
 		this.actions = actions;
 		this.drafts = drafts;
 		this.snapshots = snapshots;
+		this.runs = runs;
+		this.runSteps = runSteps;
+		this.prepCards = prepCards;
+		this.prepCardItems = prepCardItems;
 		this.json = json;
 	}
 
@@ -145,6 +176,8 @@ public class DevFixture {
 		loadClauses();
 		loadPostsAndJudgments();
 		loadIssueDetails();
+		loadReplayRuns();
+		loadPrepCard();
 		snapshots.invalidateAll();
 	}
 
@@ -308,6 +341,16 @@ public class DevFixture {
 				SeedRole.PENDING, null));
 		judgmentRows.add(grouped(Q_022, PostResult.NEW_ISSUE, ISS_004, Urgency.NORMAL));
 
+		// 재생 대기 글 2건 더: 과정(run)이 저장된 것(loadReplayRuns). ISS-002에 붙는 글과 보류로 끝나는 글.
+		postRows.add(inquiry(Q_023_ATTACHED, "ja", "2026-11-21", "開発用の作り文: 時間の表示が更新されないままです。",
+				SeedRole.PENDING, null));
+		judgmentRows.add(new PostJudgment(Q_023_ATTACHED, TypeLabel.BUG, BugSymptom.HAS, "개발용 증상: 시간이 갱신되지 않음",
+				Urgency.NORMAL, "개발용 긴급도 이유", "개발용 발생 단계", PostResult.ATTACHED, null, ISS_002, "개발용 소속 이유",
+				"개발용 재생 뒤 요약: 시간이 갱신되지 않는다는 제보가 일본어 문의로도 들어왔다."));
+		postRows.add(inquiry(Q_024_HOLD, "ko", "2026-11-22", "개발용 지어낸 문의: 가끔 이상한 화면이 나옵니다.",
+				SeedRole.PENDING, null));
+		judgmentRows.add(hold(Q_024_HOLD, BugSymptom.HAS, HoldReason.STAGE_UNKNOWN, Urgency.NORMAL));
+
 		posts.saveAllAndFlush(postRows);
 		judgments.saveAllAndFlush(judgmentRows);
 		memberships.saveAllAndFlush(membershipRows);
@@ -317,7 +360,11 @@ public class DevFixture {
 				new PostInfoCheck("R-0102", InfoKey.DEVICE, "bug-report#M-01", InfoStatus.MISSING),
 				new PostInfoCheck("R-0101", InfoKey.REPRO_STEPS, "bug-report#M-04", InfoStatus.CONFIRMED),
 				new PostInfoCheck("Q-001", InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.CONFIRMED),
-				new PostInfoCheck("Q-002", InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.MISSING)));
+				new PostInfoCheck("Q-002", InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.MISSING),
+				new PostInfoCheck(Q_023_ATTACHED, InfoKey.DEVICE, "bug-report#M-01", InfoStatus.MISSING),
+				new PostInfoCheck(Q_023_ATTACHED, InfoKey.OS_VERSION, "bug-report#M-02", InfoStatus.CONFIRMED),
+				new PostInfoCheck(Q_023_ATTACHED, InfoKey.APP_VERSION, "bug-report#M-03", InfoStatus.MISSING),
+				new PostInfoCheck(Q_023_ATTACHED, InfoKey.REPRO_STEPS, "bug-report#M-04", InfoStatus.MISSING)));
 	}
 
 	private static Post review(String id, Market market, String date, String appVersion, SeedRole role,
@@ -372,6 +419,106 @@ public class DevFixture {
 				.put("reproHints", "개발용 재현 단서: 구역 입장 직후 발생한다는 제보가 많다.")
 				.put("severity", "HIGH")
 				.put("severityReason", "개발용 심각도 근거: 유료 구역을 쓸 수 없다는 제보가 있다.");
+	}
+
+
+	// ---------------------------------------------------------------- 재생 대기 글의 저장된 과정
+
+	/** PendingPostStage가 저장하는 모양: run 하나, run_step 다섯 개(보류면 뒤 단계는 SKIPPED). */
+	private void loadReplayRuns() {
+		runs.saveAllAndFlush(List.of(
+				new Run("RUN-post-" + Q_023_ATTACHED, RunKind.POST, Q_023_ATTACHED, null, MODEL, CREATED_AT, 1200, 300),
+				new Run("RUN-post-" + Q_024_HOLD, RunKind.POST, Q_024_HOLD, null, MODEL, CREATED_AT, 900, 200)));
+		String a = "RUN-post-" + Q_023_ATTACHED;
+		String h = "RUN-post-" + Q_024_HOLD;
+		runSteps.saveAllAndFlush(List.of(
+				step(a, 1, StepName.TYPE, StepStatus.DONE, "버그 증상 있음: 시간이 갱신되지 않음 · 긴급 보통", 420),
+				step(a, 2, StepName.CANDIDATES, StepStatus.DONE, "후보 이슈 1개 (비슷한 글에서: '시간 갱신 실패')", 310),
+				step(a, 3, StepName.GROUPING, StepStatus.DONE, "기존 이슈 '시간 갱신 실패'에 붙임", 520),
+				step(a, 4, StepName.ISSUE_UPDATE, StepStatus.DONE, "이슈 요약을 다시 씀 · 문의 +1", 380),
+				step(a, 5, StepName.IMPACT, StepStatus.DONE, "JP 판정 바뀜: 판단 보류 → 증가", 150),
+				step(h, 1, StepName.TYPE, StepStatus.DONE, "버그 증상 있음: 이상한 화면 · 긴급 보통", 400),
+				step(h, 2, StepName.CANDIDATES, StepStatus.DONE, "후보 이슈 2개 (비슷한 글에서: '타이틀 복귀 오류', '상점 화면 멈춤')", 300),
+				step(h, 3, StepName.GROUPING, StepStatus.DONE, "보류(발생 단계 불명)", 450),
+				step(h, 4, StepName.ISSUE_UPDATE, StepStatus.SKIPPED, "건너뜀", 0),
+				step(h, 5, StepName.IMPACT, StepStatus.SKIPPED, "건너뜀", 0)));
+	}
+
+	private static RunStep step(String runId, int seq, StepName name, StepStatus status, String summary, int gapMs) {
+		return new RunStep(runId, seq, name, status, summary, gapMs);
+	}
+
+	// ---------------------------------------------------------------- 준비 카드
+
+	/** PrepCardStage가 저장하는 모양: 카드 하나, 항목 둘(지난 이슈 근거 / 근거 없음), run 하나에 단계 넷. */
+	private void loadPrepCard() {
+		Instant basisAt = Instant.parse("2026-12-08T00:00:00Z");
+		prepCards.saveAndFlush(new PrepCard(PREP_CARD_3_3_0, RELEASE_NOTE_3_3_0, basisAt));
+		prepCardItems.saveAllAndFlush(List.of(
+				new PrepCardItem("PCI-livly-3.3.0-r1-01", PREP_CARD_3_3_0, "CHG-livly-3.3.0-01", 1, BasisType.PAST_ISSUE,
+						ISS_001, List.of(), "개발용 근거: 지난 이벤트 직후 같은 구역에서 타이틀 복귀 제보가 늘었다.", issue001Counts(),
+						prepNarrative(
+								List.of("개발용 예상 문의: 새 이벤트 구역에 들어가면 타이틀로 돌아간다는 문의",
+										"개발용 예상 문의: 이벤트 보상이 들어오지 않는다는 문의"),
+								"개발팀에 새 구역 진입 시 강제 종료 여부를 미리 확인해 달라고 요청한다.",
+								"안녕하세요. 새 구역 관련 불편을 겪으셨군요. 기기와 OS 버전, 발생 상황을 알려 주세요.",
+								"お問い合わせありがとうございます。端末とOSのバージョン、発生状況をお知らせください。",
+								"문의 감사합니다. 기기와 OS 버전, 발생 상황을 알려 주세요.",
+								"이벤트 시작 뒤 일주일 동안 타이틀 복귀 문의 건수")),
+				new PrepCardItem("PCI-livly-3.3.0-r1-02", PREP_CARD_3_3_0, "CHG-livly-3.3.0-02", 2, BasisType.NONE,
+						null, List.of(), null, null,
+						prepNarrative(List.of("개발용 예상 문의: 상점 화면이 바뀌어 원하는 항목을 못 찾겠다는 문의"),
+								"개발팀에 상점 화면 배치 변경 범위를 확인해 달라고 요청한다.",
+								"안녕하세요. 상점 화면이 개편되어 항목 위치가 바뀌었습니다. 안내 화면을 참고해 주세요.",
+								"ショップ画面のレイアウトが変更されました。案内をご確認ください。",
+								"상점 화면 배치가 바뀌었습니다. 안내를 확인해 주세요.",
+								"상점 화면 멈춤 문의가 새로 생기는지"))));
+		String runId = "RUN-" + PREP_CARD_3_3_0;
+		runs.saveAndFlush(new Run(runId, RunKind.PREP_CARD, null, PREP_CARD_3_3_0, MODEL, basisAt, 2400, 900));
+		runSteps.saveAllAndFlush(List.of(
+				step(runId, 1, StepName.READ_NOTE, StepStatus.DONE, "변경 항목 2개: '유료 구역 신규 이벤트', '상점 화면 디자인 변경'", 350),
+				step(runId, 2, StepName.FIND_ISSUES, StepStatus.DONE,
+						"'유료 구역 신규 이벤트' 후보 1개('타이틀 복귀 오류') · '상점 화면 디자인 변경' 후보 0개", 620),
+				step(runId, 3, StepName.PICK_BASIS, StepStatus.DONE,
+						"'유료 구역 신규 이벤트': 지난 이슈 '타이틀 복귀 오류' · '상점 화면 디자인 변경': 근거 없음: 일반 점검", 540),
+				step(runId, 4, StepName.BUILD_CARD, StepStatus.DONE,
+						"항목 2개 작성(예상 문의, 사전 확인 요청, 답변 템플릿, 감시 항목), 지난 이슈 건수 1개 채움", 900)));
+	}
+
+	/** ISS-001의 시연 숫자(JP 0/23 → 10/28)를 근거 기준 시각 복사본으로 둔다. */
+	private JsonNode issue001Counts() {
+		ObjectNode node = json.createObjectNode();
+		node.putObject("baseUpdate").put("id", UPD_3_1_0).put("label", "3.1.0").put("baseDate", "2026-11-17")
+				.put("baseDateEstimated", true);
+		var counts = node.putArray("counts");
+		counts.add(countLine("JP", 0, 23, 10, 28, "INCREASE"));
+		counts.add(countLine("KR", 0, 4, 0, 3, "LOW_SAMPLE"));
+		node.putObject("channelCounts").put("review", 10).put("inquiry", 2);
+		return node;
+	}
+
+	private ObjectNode countLine(String market, int bRel, int bTotal, int aRel, int aTotal, String verdict) {
+		ObjectNode line = json.createObjectNode().put("market", market);
+		line.putObject("before").put("related", bRel).put("total", bTotal).put("versionUnknown", 0)
+				.put("from", "2026-11-03").put("to", "2026-11-16");
+		line.putObject("after").put("related", aRel).put("total", aTotal).put("versionUnknown", aRel > 0 ? 1 : 0)
+				.put("from", "2026-11-17").put("to", "2026-12-03");
+		line.put("verdict", verdict);
+		line.putNull("outOfRangeReason");
+		return line;
+	}
+
+	private JsonNode prepNarrative(List<String> inquiries, String preCheck, String ko, String ja, String jaKo,
+			String watch) {
+		ObjectNode node = json.createObjectNode();
+		var list = node.putArray("expectedInquiries");
+		inquiries.forEach(list::add);
+		node.put("preCheckRequest", preCheck);
+		node.put("answerTemplateKo", ko);
+		node.put("answerTemplateJa", ja);
+		node.put("answerTemplateJaKo", jaKo);
+		node.put("watchItem", watch);
+		return node;
 	}
 
 	private static LocalDate date(String iso) {
