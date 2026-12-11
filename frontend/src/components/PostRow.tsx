@@ -12,7 +12,7 @@ import { Disclosure, ClampedText } from './Disclosure'
 import { ChannelBadge, TypeBadge, UrgencyBadge } from './Badge'
 
 /**
- * 글 한 줄 (기능명세서 5.3의 7번, DESIGN 6.5). 본문 전체 보기·복사·내려받기는 두지 않는다.
+ * 글 한 줄 (기능명세서 5.3의 7번, DESIGN 6.8). 본문 전체 보기·복사·내려받기는 두지 않는다.
  * 상자 없이 위아래 12px 여백만 둔다. 글 사이의 선은 목록 쪽에서 `divide-y divide-line`으로 긋는다.
  */
 export function PostRow({

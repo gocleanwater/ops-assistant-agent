@@ -2,7 +2,7 @@ import { ApiError, LOAD_FAILED_MESSAGE } from '@/api/client'
 import { STALE_NOTE } from '@/lib/labels'
 import { Button } from './Button'
 
-/** 불러오는 중: 회색 글자 한 줄 (DESIGN 6.10) */
+/** 불러오는 중: 회색 글자 한 줄 (DESIGN 6.7) */
 export function LoadingBlock({ label = '불러오는 중…' }: { label?: string }) {
   return (
     <div role="status" className="py-2 text-sm text-sub">
@@ -11,7 +11,7 @@ export function LoadingBlock({ label = '불러오는 중…' }: { label?: string
   )
 }
 
-/** 실패: 연한 빨강 안내 상자 + 서버가 준 문구 + 보조 버튼 "다시 시도" (DESIGN 6.10) */
+/** 실패: 연한 빨강 안내 상자 + 서버가 준 문구 + 보조 버튼 "다시 시도" (DESIGN 6.7) */
 export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const message = error instanceof ApiError ? error.message : LOAD_FAILED_MESSAGE
   return (

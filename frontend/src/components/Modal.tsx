@@ -87,7 +87,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-lg bg-bg p-6 text-sm text-ink shadow-dialog break-words focus:outline-none"
+        className="max-h-full w-full max-w-[520px] overflow-y-auto rounded-dialog bg-surface p-6 text-sm text-ink shadow-dialog break-words focus:outline-none"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onDialogKeyDown}
       >
@@ -100,7 +100,7 @@ export function Modal({
             aria-label="닫기"
             disabled={!dismissible}
             onClick={onClose}
-            className="-mt-1 -mr-2 inline-flex min-h-9 min-w-9 items-center justify-center rounded text-sub transition-colors duration-100 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 xl:min-h-8 xl:min-w-8"
+            className="-mt-1 -mr-2 inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-sub transition-colors duration-100 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 lg:min-h-8 lg:min-w-8"
           >
             ✕
           </button>

@@ -83,7 +83,7 @@ export function UrgencyBadge({ urgency }: { urgency: Urgency | null }) {
   return <Badge tone={tone}>{urgencyLabel(urgency)}</Badge>
 }
 
-/** 값이 없으면("유형 없음") 꼬리표가 아니라 옅은 글자다 (DESIGN 6.1) */
+/** 값이 없으면("유형 없음") 꼬리표가 아니라 옅은 글자다 (DESIGN 6.6) */
 export function TypeBadge({ type }: { type: TypeLabelValue | null }) {
   if (type === null) {
     return <span className="text-xs text-faint">{typeLabel(type)}</span>
