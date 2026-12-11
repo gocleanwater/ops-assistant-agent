@@ -37,8 +37,8 @@ import {
 } from './moveResult'
 
 const INPUT_CLASSES =
-  'block w-full min-w-0 rounded border border-line-strong bg-bg px-2 py-1.5 text-sm text-ink'
-const OPTION_CLASSES = 'flex min-h-10 items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-hover'
+  'block w-full min-w-0 rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink'
+const OPTION_CLASSES = 'flex min-h-10 items-start gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-hover'
 
 /**
  * 글 옮기기 창 (기능명세서 5.3 7번). 이슈를 고르거나, 새 이슈로 빼거나, (보류함에서만) 그 외로 닫는다.
