@@ -38,7 +38,12 @@ public class HttpRagAdapter implements RagSearchPort {
 	private final RestClient client;
 
 	public HttpRagAdapter(String baseUrl, String token, Duration timeout) {
-		HttpClient http = HttpClient.newBuilder().connectTimeout(timeout).build();
+		// HTTP/1.1로 고정한다. 기본값(HTTP/2)이면 http:// 연결에서 Upgrade: h2c 헤더가 붙는데,
+		// RAG 서버(uvicorn httptools)는 본문이 있는 POST에 이 헤더가 있으면 400으로 거절한다.
+		HttpClient http = HttpClient.newBuilder()
+				.version(HttpClient.Version.HTTP_1_1)
+				.connectTimeout(timeout)
+				.build();
 		JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
 		factory.setReadTimeout(timeout);
 		this.client = RestClient.builder()
