@@ -1,0 +1,202 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/api/client'
+import { PACKAGE_ID } from '@/api/mock/fixtures'
+import { holdsPath, issuePath, ungroupedPath } from '@/app/paths'
+import { renderHolds } from './testHelpers'
+
+let restore: (() => void) | undefined
+afterEach(() => {
+  restore?.()
+  restore = undefined
+})
+
+function open(path: string, override?: Parameters<typeof renderHolds>[1]) {
+  const result = renderHolds(path, override)
+  restore = result.restore
+  return result
+}
+
+// 서버 순서(최근 글 먼저). 화면은 다시 정렬하지 않는다
+const HOLD_IDS_IN_ORDER = ['R-00466', 'R-00402', 'Q-012', 'R-00471']
+
+async function holdsList() {
+  return within(await screen.findByRole('region', { name: '보류함' }))
+}
+
+function moveButton(postId: string) {
+  return screen.getByRole('button', { name: `글 ${postId} 옮기기` })
+}
+
+async function timelineHoldText() {
+  const link = await screen.findByRole('link', { name: /^보류: / })
+  return link.textContent ?? ''
+}
+
+describe('보류함', () => {
+  it('글 4건이 서버 순서대로, 보류 이유와 "유형 없음"·"긴급도 없음", "옮기기" 버튼', async () => {
+    open(holdsPath(PACKAGE_ID))
+    const view = await holdsList()
+    expect(await view.findByRole('heading', { name: '보류함' })).toBeInTheDocument()
+    expect(
+      view.getByText('에이전트가 유형이나 소속을 정하지 못해 사람에게 넘긴 글입니다.'),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(view.getAllByRole('button', { name: /옮기기$/ })).toHaveLength(4))
+    const buttons = view.getAllByRole('button', { name: /옮기기$/ })
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(
+      HOLD_IDS_IN_ORDER.map((id) => `글 ${id} 옮기기`),
+    )
+    expect(view.getByText('보류 이유: 증상 불명')).toBeInTheDocument()
+    expect(view.getByText('보류 이유: 처리 실패')).toBeInTheDocument()
+    // R-00471은 유형·긴급도가 없는 글
+    const row = moveButton('R-00471').closest('div.flex') as HTMLElement
+    expect(within(row).getByText('유형 없음')).toBeInTheDocument()
+    expect(within(row).getByText('긴급도 없음')).toBeInTheDocument()
+    expect(view.getByText('1–4 / 전체 4건')).toBeInTheDocument()
+  })
+
+  it('보류 글을 이슈로 옮기면 보류함과 타임라인 숫자와 이슈 카드 건수가 서버 값으로 바뀐다', async () => {
+    const user = userEvent.setup()
+    open(holdsPath(PACKAGE_ID))
+    const view = await holdsList()
+    await view.findByRole('button', { name: '글 R-00402 옮기기' })
+    const holdBefore = await timelineHoldText()
+    const timeline = within(screen.getByRole('complementary', { name: '업데이트 타임라인' }))
+    const cardBefore = (await timeline.findByText(/타이틀 복귀 오류/)).closest('li')?.textContent
+    expect(cardBefore).toBeTruthy()
+    await user.click(moveButton('R-00402'))
+    const dialog = await screen.findByRole('dialog', { name: '글 옮기기' })
+    await user.click(await within(dialog).findByRole('radio', { name: /타이틀 복귀 오류/ }))
+    await user.click(within(dialog).getByRole('button', { name: '확정' }))
+
+    expect(await view.findByText("'타이틀 복귀 오류' 이슈로 옮겼습니다")).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(view.getAllByRole('button', { name: /옮기기$/ })).toHaveLength(3))
+    expect(view.queryByRole('button', { name: '글 R-00402 옮기기' })).not.toBeInTheDocument()
+    await waitFor(async () => expect(await timelineHoldText()).not.toBe(holdBefore))
+    expect(
+      within(view.getByRole('status')).getByRole('link', { name: '이슈 열기' }),
+    ).toHaveAttribute('href', issuePath(PACKAGE_ID, 'ISS-001'))
+    // 이슈 카드의 건수도 서버가 준 값으로 바뀐다 (REVIEW 보류 글이 JP 리뷰로 더해짐)
+    await waitFor(() =>
+      expect(timeline.getByText(/타이틀 복귀 오류/).closest('li')?.textContent).not.toBe(cardBefore),
+    )
+  })
+
+  it('"새 이슈로 빼기": 빈 제목은 확정할 수 없고, 입력 후 확정하면 결과 문구와 새 이슈 링크', async () => {
+    const user = userEvent.setup()
+    open(holdsPath(PACKAGE_ID))
+    await screen.findByRole('button', { name: '글 R-00466 옮기기' })
+    await user.click(moveButton('R-00466'))
+    const dialog = await screen.findByRole('dialog')
+    const confirm = within(dialog).getByRole('button', { name: '확정' })
+    expect(confirm).toBeDisabled()
+    await user.click(within(dialog).getByRole('radio', { name: '새 이슈로 빼기' }))
+    expect(confirm).toBeDisabled()
+    const input = within(dialog).getByLabelText('새 이슈 제목')
+    expect(input).toHaveAttribute('maxlength', '60')
+    expect(within(dialog).getByText('최대 60자')).toBeInTheDocument()
+    await user.type(input, '   ')
+    expect(confirm).toBeDisabled()
+    await user.type(input, ' 구매 아이템 사라짐 ')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+
+    const notice = await screen.findByText("새 이슈 '구매 아이템 사라짐'을(를) 만들어 옮겼습니다")
+    const link = within(notice.closest('[role="status"]') as HTMLElement).getByRole('link', {
+      name: '이슈 열기',
+    })
+    expect(link.getAttribute('href')).toMatch(/\/issues\/.+/)
+    await user.click(link)
+    expect((await screen.findAllByText('해석 없음(정정으로 만든 이슈)')).length).toBeGreaterThan(0)
+    expect(await screen.findByText('초안 없음(방문자가 만든 이슈)')).toBeInTheDocument()
+  })
+
+  it('"그 외로 닫기"는 보류함의 창에 있고, 닫으면 보류함에서 사라진다', async () => {
+    const user = userEvent.setup()
+    open(holdsPath(PACKAGE_ID))
+    await screen.findByRole('button', { name: '글 R-00471 옮기기' })
+    await user.click(moveButton('R-00471'))
+    const dialog = await screen.findByRole('dialog')
+    expect(
+      within(dialog).getByText(
+        '버그 제보가 아닌 글로 닫습니다. 처음으로 되돌리기 전에는 보류함에 돌아오지 않습니다.',
+      ),
+    ).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('radio', { name: /그 외로 닫기/ }))
+    await user.click(within(dialog).getByRole('button', { name: '확정' }))
+    expect(await screen.findByText('그 외로 닫았습니다')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '글 R-00471 옮기기' })).not.toBeInTheDocument(),
+    )
+  })
+
+  it('실패하면 창이 열린 채 서버 message를 보여 주고, 연타해도 movePost는 한 번', async () => {
+    const user = userEvent.setup()
+    const movePost = vi.fn(() =>
+      Promise.reject(new ApiError(409, 'INVALID_MOVE', '이 글은 그곳으로 옮길 수 없습니다.')),
+    )
+    open(holdsPath(PACKAGE_ID), (api) => ({ ...api, movePost }) as typeof api)
+    await screen.findByRole('button', { name: '글 R-00402 옮기기' })
+    await user.click(moveButton('R-00402'))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(await within(dialog).findByRole('radio', { name: /타이틀 복귀 오류/ }))
+    const confirm = within(dialog).getByRole('button', { name: '확정' })
+    // 같은 틱에 두 번 눌러도 한 번만 나간다
+    confirm.click()
+    confirm.click()
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      '이 글은 그곳으로 옮길 수 없습니다.',
+    )
+    expect(movePost).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+})
+
+describe('이슈 상세의 옮기기', () => {
+  it('"그 외로 닫기"가 없고, 다른 이슈로 옮기면 양쪽 이슈에 정정 전 기준 표시와 "운영자가 옮김"', async () => {
+    const user = userEvent.setup()
+    open(issuePath(PACKAGE_ID, 'ISS-001'))
+    const detail = within(await screen.findByRole('region', { name: '이슈 상세' }))
+    const buttons = await detail.findAllByRole('button', { name: /^글 .+ 옮기기$/ })
+    const label = buttons[0].getAttribute('aria-label') as string
+    const postId = label.split(' ')[1]
+    await user.click(buttons[0])
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByText('그 외로 닫기')).not.toBeInTheDocument()
+    const current = await within(dialog).findByRole('radio', { name: /타이틀 복귀 오류/ })
+    expect(current).toBeDisabled()
+    expect(within(dialog).getByText('지금 이슈')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('radio', { name: /시간 갱신 실패/ }))
+    await user.click(within(dialog).getByRole('button', { name: '확정' }))
+    expect(await detail.findByText("'시간 갱신 실패' 이슈로 옮겼습니다")).toBeInTheDocument()
+    // 옮긴 이슈(ISS-001)는 정정 전 기준 표시가 붙는다
+    expect((await detail.findAllByText('정정 전 기준 · 다시 계산하지 않음')).length).toBeGreaterThan(0)
+    expect(detail.queryByRole('button', { name: `글 ${postId} 옮기기` })).not.toBeInTheDocument()
+
+    // 도착 이슈에도 표시가 붙고, 옮겨 간 글의 소속 이유는 "운영자가 옮김"
+    await user.click(
+      within(detail.getByText("'시간 갱신 실패' 이슈로 옮겼습니다").closest('[role="status"]') as HTMLElement).getByRole('link', { name: '이슈 열기' }),
+    )
+    const target = within(await screen.findByRole('region', { name: '이슈 상세' }))
+    expect(await target.findByRole('heading', { level: 2, name: '시간 갱신 실패' })).toBeInTheDocument()
+    expect(await target.findByText('운영자가 옮김')).toBeInTheDocument()
+    expect((await target.findAllByText('정정 전 기준 · 다시 계산하지 않음')).length).toBeGreaterThan(0)
+  })
+})
+
+describe('묶이지 않은 글', () => {
+  it('고정 문구와 2건이 나오고 "옮기기" 버튼은 없다', async () => {
+    open(ungroupedPath(PACKAGE_ID))
+    const view = within(await screen.findByRole('region', { name: '긴급 높음(묶이지 않음)' }))
+    expect(
+      await view.findByText(
+        '버그 증상이 없어 이슈로 묶지 않은 글 중 긴급도가 높은 글입니다. 계정·결제 문의 처리는 이번 범위 밖입니다.',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(view.getByText('1–2 / 전체 2건')).toBeInTheDocument())
+    expect(view.queryByRole('button', { name: /옮기기/ })).not.toBeInTheDocument()
+    expect(view.getAllByText('긴급 높음').length).toBeGreaterThanOrEqual(2)
+  })
+})
