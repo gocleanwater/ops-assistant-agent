@@ -162,6 +162,113 @@ class SeedVerifierTests {
 		assertThat(failures.get(0)).contains("EV-04").contains("JP").contains("7").contains("28");
 	}
 
+	// ---------------------------------------------------------------- ⑤·⑥ 결과
+
+	void pendingPost(String id) {
+		jdbc.update("insert into post (id, channel, package_id, market, lang, posted_on, body, seed_role, answerable, "
+				+ "synthetic) values (?, 'INQUIRY', ?, null, 'ko', '2026-11-25', '재생 대기 글', 'PENDING', true, true)", id,
+				PKG);
+	}
+
+	void postRun(String postId) {
+		jdbc.update("insert into run (id, kind, post_id, model, executed_at, input_tokens, output_tokens) "
+				+ "values (?, 'POST', ?, 'm', now(), 1, 1)", "RUN-post-" + postId, postId);
+	}
+
+	void plannedWithCard(String narrative, int steps) {
+		jdbc.update("insert into app_update (id, package_id, kind, label, base_date_estimated, planned, synthetic) "
+				+ "values ('UPD-pkg-3.3.0', ?, 'VERSION', '3.3.0', false, true, true)", PKG);
+		jdbc.update("insert into release_note (id, update_id, revision, content_hash, superseded, synthetic) "
+				+ "values ('RN-pkg-3.3.0-r1', 'UPD-pkg-3.3.0', 1, 'h', false, true)");
+		jdbc.update("insert into change_item (id, update_id, release_note_id, kind, title, description, synthetic) "
+				+ "values ('CHG-pkg-3.3.0-01', 'UPD-pkg-3.3.0', 'RN-pkg-3.3.0-r1', 'EVENT', '이벤트', '내용', true)");
+		jdbc.update("insert into prep_card (id, release_note_id, basis_at) values ('PRC-pkg-3.3.0-r1', "
+				+ "'RN-pkg-3.3.0-r1', now())");
+		jdbc.update("insert into prep_card_item (id, card_id, change_item_id, seq, basis_type, basis_clause_ids, "
+				+ "basis_reason, narrative) values ('PCI-1', 'PRC-pkg-3.3.0-r1', 'CHG-pkg-3.3.0-01', 1, 'NONE', '{}', "
+				+ "'근거 없음', ?::jsonb)", narrative);
+		jdbc.update("insert into run (id, kind, prep_card_id, model, executed_at, input_tokens, output_tokens) "
+				+ "values ('RUN-pkg-3.3.0-r1', 'PREP_CARD', 'PRC-pkg-3.3.0-r1', 'm', now(), 1, 1)");
+		String[] names = {"READ_NOTE", "FIND_ISSUES", "PICK_BASIS", "BUILD_CARD"};
+		for (int i = 0; i < steps; i++) {
+			jdbc.update("insert into run_step (run_id, seq, step, status, summary, gap_ms) "
+					+ "values ('RUN-pkg-3.3.0-r1', ?, ?, 'DONE', '줄', 0)", i + 1, names[i]);
+		}
+	}
+
+	@Test
+	void verifierPassesWithPendingAndPrepResults() {
+		consistentResult();
+		pendingPost("Q-P1");
+		jdbc.update("insert into post_judgment (post_id, type_label, result) values ('Q-P1', 'OTHER', 'NOT_GROUPED')");
+		postRun("Q-P1");
+		jdbc.update("insert into issue (id, package_id, title, summary, origin, created_at) "
+				+ "values ('ISS-P1', ?, '재생 이슈', '요약', 'PENDING_REPLAY', now())", PKG);
+		jdbc.update("insert into draft (id, kind, issue_id, narrative) values ('DRF-T-ISS-P1', 'TICKET', 'ISS-P1', "
+				+ "'{}'::jsonb)");
+		plannedWithCard("{\"watchItem\":\"이벤트 문의\"}", 4);
+		snapshots.invalidateAll();
+
+		assertThat(verifier.verify(plan, summary)).isEmpty();
+	}
+
+	@Test
+	void verifierFailsWhenPendingPostHasNoJudgment() {
+		consistentResult();
+		pendingPost("Q-P1");
+		pendingPost("Q-P2");
+		jdbc.update("insert into post_judgment (post_id, type_label, result) values ('Q-P2', 'OTHER', 'NOT_GROUPED')");
+		jdbc.update("insert into issue (id, package_id, title, summary, origin, created_at) "
+				+ "values ('ISS-P1', ?, '재생 이슈', '요약', 'PENDING_REPLAY', now())", PKG);
+		snapshots.invalidateAll();
+
+		List<String> failures = verifier.verify(plan, summary);
+
+		assertThat(failures).anyMatch(f -> f.contains("Q-P1") && f.contains("판정"));
+		// Q-P2는 판정은 있으나 실행 기록이 없고, 재생 이슈에는 티켓 초안이 없다.
+		assertThat(failures).anyMatch(f -> f.contains("Q-P2") && f.contains("실행 기록"));
+		assertThat(failures).anyMatch(f -> f.contains("ISS-P1") && f.contains("티켓"));
+	}
+
+	@Test
+	void verifierFailsWhenPlannedUpdateHasNoPrepCard() {
+		consistentResult();
+		jdbc.update("insert into app_update (id, package_id, kind, label, base_date_estimated, planned, synthetic) "
+				+ "values ('UPD-pkg-3.3.0', ?, 'VERSION', '3.3.0', false, true, true)", PKG);
+		jdbc.update("insert into release_note (id, update_id, revision, content_hash, superseded, synthetic) "
+				+ "values ('RN-pkg-3.3.0-r1', 'UPD-pkg-3.3.0', 1, 'h', false, true)");
+		snapshots.invalidateAll();
+
+		assertThat(verifier.verify(plan, summary)).anyMatch(f -> f.contains("UPD-pkg-3.3.0") && f.contains("준비 카드"));
+
+		// 카드는 있으나 항목이 없거나 실행 기록 단계가 네 개가 아니어도 어긋난다.
+		plannedWithCardOnlyRows();
+		List<String> failures = verifier.verify(plan, summary);
+		assertThat(failures).anyMatch(f -> f.contains("PRC-pkg-3.3.0-r1") && f.contains("항목"));
+		assertThat(failures).anyMatch(f -> f.contains("PRC-pkg-3.3.0-r1") && f.contains("단계"));
+	}
+
+	void plannedWithCardOnlyRows() {
+		jdbc.update("insert into prep_card (id, release_note_id, basis_at) values ('PRC-pkg-3.3.0-r1', "
+				+ "'RN-pkg-3.3.0-r1', now())");
+		jdbc.update("insert into run (id, kind, prep_card_id, model, executed_at, input_tokens, output_tokens) "
+				+ "values ('RUN-pkg-3.3.0-r1', 'PREP_CARD', 'PRC-pkg-3.3.0-r1', 'm', now(), 1, 1)");
+		jdbc.update("insert into run_step (run_id, seq, step, status, summary, gap_ms) "
+				+ "values ('RUN-pkg-3.3.0-r1', 1, 'READ_NOTE', 'DONE', '줄', 0)");
+	}
+
+	@Test
+	void verifierFailsWhenPrepCardContainsPredictionWord() {
+		consistentResult();
+		plannedWithCard("{\"watchItem\":\"예측되는 문의가 늘어난다\"}", 4);
+		snapshots.invalidateAll();
+
+		List<String> failures = verifier.verify(plan, summary);
+
+		assertThat(failures).anyMatch(f -> f.contains("PRC-pkg-3.3.0-r1") && f.contains("예측"));
+		assertThat(failures).noneMatch(f -> f.contains("늘어난다"));
+	}
+
 	@Test
 	void verifyCommandExitsOneWhenAnyCheckFails() {
 		// 실제 확정표에는 맞지 않는 빈 DB라 EV-04(시연 이슈 없음)로 실패한다.
