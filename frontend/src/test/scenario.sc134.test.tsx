@@ -332,7 +332,7 @@ describe('화면은 서버 순서를 지킨다 (다시 정렬하지 않음)', ()
       ...api,
       getTimeline: async (packageId: string): Promise<Timeline> => {
         const data = await api.getTimeline(packageId)
-        // 3.1.0에는 이슈가 하나뿐이라, 모든 업데이트의 이슈를 3.1.0 한 곳에 모은 뒤 뒤집는다
+        // 순서가 뒤집혔는지 잘 보이도록 모든 업데이트의 이슈를 3.1.0 한 곳에 모은 뒤 뒤집는다
         const all = data.updates.flatMap((u) => u.issues)
         natural = all.map((i) => i.title)
         const reversed = [...all].reverse()
