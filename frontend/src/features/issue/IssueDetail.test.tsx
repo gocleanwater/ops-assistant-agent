@@ -105,6 +105,24 @@ describe('이슈 상세 그 밖', () => {
     const view = await detail()
     expect(await view.findByText('이 이슈를 찾을 수 없습니다.')).toBeInTheDocument()
   })
+
+  it('한 번 불러온 뒤 다시 불러오기가 실패해도 내용은 남고 안내가 함께 보인다', async () => {
+    let fail = false
+    const { queryClient } = open('ISS-001', (api) => ({
+      ...api,
+      getIssue: (id, ...rest) => (fail ? Promise.reject(new Error('x')) : api.getIssue(id, ...rest)),
+    }))
+    const view = await detail()
+    await view.findByRole('heading', { name: '업데이트 영향' })
+    fail = true
+    await queryClient.refetchQueries()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('불러오지 못했습니다. 다시 시도해 주세요.')
+    expect(view.getByRole('heading', { name: '업데이트 영향' })).toBeInTheDocument()
+    fail = false
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 시도' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
 })
 
 /** getIssue 응답만 바꿔 끼운다(나머지는 가짜 서버 그대로) */

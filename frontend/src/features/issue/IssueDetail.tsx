@@ -100,7 +100,8 @@ export function IssueDetail({
         </Callout>
       )
     }
-    return <ErrorNotice error={issue.error} onRetry={() => void issue.refetch()} />
+    // 다시 불러오기만 실패했으면(data 있음) 아래에서 내용을 그대로 두고 안내만 덧붙인다
+    if (!issue.data) return <ErrorNotice error={issue.error} onRetry={() => void issue.refetch()} />
   }
   if (!issue.data) return <LoadingBlock />
   const data = issue.data
@@ -124,6 +125,7 @@ export function IssueDetail({
 
   return (
     <div className="space-y-8">
+      {issue.isError && <ErrorNotice error={issue.error} onRetry={() => void issue.refetch()} />}
       <IssueHeader issue={data} />
       <Section title={SECTION_SUMMARY}>
         <SummaryBody issue={data} />
