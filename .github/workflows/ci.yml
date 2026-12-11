@@ -1,6 +1,7 @@
-# develop으로 가는 PR과 develop push를 검사한다.
+# develop으로 가는 PR과 develop push를 검사한다. 바뀐 폴더의 검사만 돈다.
 # 서버 배포는 여기서 하지 않는다. 연구실 서버가 1분마다 develop을 확인해, 이 검사가 통과한 커밋만 스스로 받아 올린다(deploy/README.md).
 # 파일 이름(ci.yml)은 서버의 deploy/poll.sh 가 검사 결과를 찾을 때 쓰므로 바꾸면 그쪽도 고친다.
+# 실제 외부 API를 부르는 테스트(live)는 돌리지 않는다. 키를 넣지 않는다.
 name: 검사
 
 on:
@@ -11,31 +12,93 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
-  frontend:
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      rag: ${{ steps.filter.outputs.rag }}
     steps:
       - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+            backend:
+              - 'backend/**'
+              - '.github/workflows/ci.yml'
+            rag:
+              - 'rag/**'
+              - '.github/workflows/ci.yml'
 
-      - name: frontend 폴더가 있는지 확인
-        id: has
-        run: |
-          if [ -f frontend/package-lock.json ]; then echo "frontend=true" >> "$GITHUB_OUTPUT"; fi
-
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        if: steps.has.outputs.frontend == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
 
-      - name: 린트·테스트·빌드
-        if: steps.has.outputs.frontend == 'true'
-        working-directory: frontend
-        run: |
-          npm ci --no-audit --no-fund
-          npm run lint
-          npm test
-          npm run build
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - name: 테스트 (live 태그 제외)
+        run: ./gradlew --no-daemon test
+      - name: 실패한 테스트 보고서 올리기
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: backend/build/reports/tests/test
+          retention-days: 7
+
+  rag:
+    needs: changes
+    if: needs.changes.outputs.rag == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: rag
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: rag/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: 테스트 (live 표시 제외)
+        run: python -m pytest
