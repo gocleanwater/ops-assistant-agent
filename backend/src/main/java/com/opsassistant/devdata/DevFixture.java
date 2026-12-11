@@ -352,19 +352,26 @@ public class DevFixture {
 
 	private void loadIssueDetails() {
 		impacts.saveAllAndFlush(List.of(new IssueImpact(ISS_001, "CHG-livly-3.1.0-01", "개발용 해석: 무료 체험 이벤트 시작 뒤 늘었다.",
-				false, List.of())));
+				false, List.of("bug-report#M-05", "bug-report#M-01"))));
 		actions.saveAllAndFlush(List.of(
 				new IssueAction(ISS_001, ActionKind.QUESTION, "개발용 질문: 어떤 기기에서 발생하는가?", "bug-report#M-01", 1,
 						null, null, null),
 				new IssueAction(ISS_001, ActionKind.NEXT_STEP, "개발용 다음 할 일: 개발팀에 재현 절차를 전달한다.", "bug-report#M-05",
 						2, "개발팀", null, null)));
 		drafts.saveAllAndFlush(List.of(
-				new Draft(DRAFT_ISS_001_TICKET, DraftKind.TICKET, ISS_001, null, "ko", narrative("개발용 티켓 초안")),
-				new Draft(DRAFT_ISS_001_QUESTION, DraftKind.QUESTION, ISS_001, null, "ko", narrative("개발용 질문 초안"))));
+				new Draft(DRAFT_ISS_001_TICKET, DraftKind.TICKET, ISS_001, null, null, ticketNarrative()),
+				new Draft(DRAFT_ISS_001_QUESTION, DraftKind.QUESTION, ISS_001, null, null,
+						json.createObjectNode().put("body", "개발용 질문 초안: 사용하시는 기기와 OS 버전을 알려 주세요."))));
 	}
 
-	private JsonNode narrative(String text) {
-		return json.createObjectNode().put("text", text).put("synthetic", true);
+	/** ERD 3.3 narrative의 TICKET 키. */
+	private JsonNode ticketNarrative() {
+		return json.createObjectNode()
+				.put("title", "개발용 티켓 제목: 특정 구역 진입 시 타이틀 복귀")
+				.put("symptom", "개발용 증상: 특정 구역에 들어가면 타이틀 화면으로 돌아간다.")
+				.put("reproHints", "개발용 재현 단서: 구역 입장 직후 발생한다는 제보가 많다.")
+				.put("severity", "HIGH")
+				.put("severityReason", "개발용 심각도 근거: 유료 구역을 쓸 수 없다는 제보가 있다.");
 	}
 
 	private static LocalDate date(String iso) {

@@ -12,6 +12,9 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+    properties:
+      # Anthropic SDK가 Jackson 2를 함께 가져오므로, jsonb 열은 Jackson 3(tools.jackson)로 읽고 쓰도록 고정한다.
+      "[hibernate.type.json_format_mapper]": jackson3
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -36,10 +39,16 @@ ops:
   claude-timeout-sec: 60
   rag-timeout-sec: 10
   retry-count: 1
-  # 아래 세 값은 대표 글 10건 비용 측정 뒤 정한다. 정하기 전에는 비워 둔다.
-  max-output-tokens:
+  # 대표 글 10건 측정 전 초기값
+  max-output-tokens: 1024
+  # 아래 두 값은 대표 글 10건 비용 측정 뒤 정한다. 정하기 전에는 비워 둔다.
   budget-limit-usd:
   seed-process-limit:
+  # claude-opus-5-5 기본 단가(USD / 100만 토큰). 출처: Anthropic 공식 가격 문서
+  # https://platform.claude.com/docs/en/about-claude/pricing (Model pricing 표, 2026-12-10 확인).
+  # 캐시·배치·fast mode 할인·할증은 반영하지 않는다.
+  price-input-per-mtok-usd: 4
+  price-output-per-mtok-usd: 20
   replay-gap-max-ms: 2000
   review-excerpt-chars: 200
   post-page-size: 20
@@ -51,3 +60,5 @@ ops:
   seed-dir: ${SEED_DIR:../data/seed}
   private-dir: ${PRIVATE_DIR:../data/private}
   seed-plan-file: ${SEED_PLAN_FILE:../docs/planning/seed-plan.csv}
+  # 대표 글 측정(measure 명령, NFR-08)에 쓸 글 ID 목록. 고를 글은 정수가 정한다. 비어 있으면 measure는 멈춘다.
+  measure-post-ids: []

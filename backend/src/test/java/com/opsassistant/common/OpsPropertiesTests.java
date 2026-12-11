@@ -41,8 +41,10 @@ class OpsPropertiesTests {
 		assertThat(ops.claudeTimeoutSec()).isEqualTo(60);
 		assertThat(ops.ragTimeoutSec()).isEqualTo(10);
 		assertThat(ops.retryCount()).isEqualTo(1);
-		assertThat(ops.maxOutputTokens()).isNull();
+		assertThat(ops.maxOutputTokens()).isEqualTo(1024);
 		assertThat((BigDecimal) ops.budgetLimitUsd()).isNull();
+		assertThat(ops.priceInputPerMtokUsd()).isEqualByComparingTo("4");
+		assertThat(ops.priceOutputPerMtokUsd()).isEqualByComparingTo("20");
 		assertThat(ops.seedProcessLimit()).isNull();
 		assertThat(ops.replayGapMaxMs()).isEqualTo(2000);
 		assertThat(ops.reviewExcerptChars()).isEqualTo(200);
@@ -56,5 +58,6 @@ class OpsPropertiesTests {
 		assertThat(ops.seedDir()).isEqualTo("../data/seed");
 		assertThat(ops.privateDir()).isEqualTo("../data/private");
 		assertThat(ops.seedPlanFile()).isEqualTo("../docs/planning/seed-plan.csv");
+		assertThat(ops.measurePostIds()).isEmpty();
 	}
 }

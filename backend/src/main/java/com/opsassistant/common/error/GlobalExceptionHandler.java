@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -25,10 +26,12 @@ public class GlobalExceptionHandler {
 		return respond(e.code(), e.getMessage());
 	}
 
+	/** 04-api.md 0.2: 잘못된 값, 읽을 수 없는 본문, 지원하지 않는 Content-Type은 모두 400 INVALID_REQUEST. */
 	@ExceptionHandler({
 			MethodArgumentTypeMismatchException.class,
 			MissingServletRequestParameterException.class,
 			HttpMessageNotReadableException.class,
+			HttpMediaTypeNotSupportedException.class,
 			BindException.class,
 			HandlerMethodValidationException.class,
 			HttpRequestMethodNotSupportedException.class})

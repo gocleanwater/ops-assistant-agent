@@ -28,7 +28,7 @@ public class FakeLlmAdapter implements LlmPort {
 			CallType.TICKET, """
 					{"title":"테스트용 티켓","symptom":"테스트용 증상","reproHints":"테스트용 재현 단서","severity":"MEDIUM","severityReason":"테스트용 이유"}""",
 			CallType.QUESTION, """
-					{"text":"테스트용 확인 질문"}""",
+					{"body":"테스트용 확인 질문"}""",
 			CallType.PREP_ITEM, """
 					{"basisIssueId":"","basisClauseIds":[],"basisIssueReason":"","basisClauseReason":"","expectedInquiries":["테스트용 예상 문의"],"preCheckRequest":"테스트용 사전 확인 요청","answerTemplateKo":"테스트용 답변","answerTemplateJa":"テスト用の回答","answerTemplateJaKo":"테스트용 답변","watchItem":"테스트용 확인 항목"}""");
 

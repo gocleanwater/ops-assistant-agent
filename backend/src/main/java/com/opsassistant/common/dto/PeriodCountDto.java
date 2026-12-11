@@ -1,4 +1,4 @@
-package com.opsassistant.update.dto;
+package com.opsassistant.common.dto;
 
 import com.opsassistant.counting.PeriodCount;
 import java.time.LocalDate;

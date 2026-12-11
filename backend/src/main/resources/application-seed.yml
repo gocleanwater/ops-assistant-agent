@@ -1,3 +1,7 @@
 spring:
   main:
     web-application-type: none
+
+# 시드 명령은 진짜 Claude·RAG 어댑터를 쓴다. 어댑터는 처음 쓸 때 만들어지므로 load 명령은 키 없이 돈다.
+ops:
+  adapters: real
