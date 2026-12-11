@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client'
 import { makeCount, makePost } from '@/lib/testData'
 import { CountLines } from './CountLines'
 import { ErrorNotice } from './Feedback'
+import { ClampedText, Disclosure } from './Disclosure'
 import { Modal } from './Modal'
 import { PostRow } from './PostRow'
 import { Pagination } from './Pagination'
@@ -148,5 +149,32 @@ describe('Pagination', () => {
   it('표시 범위', () => {
     render(<Pagination page={1} size={20} total={45} onPageChange={() => {}} />)
     expect(screen.getByText('21–40 / 전체 45건')).toBeInTheDocument()
+  })
+})
+
+describe('Disclosure와 ClampedText', () => {
+  it('Disclosure는 접힌 내용도 DOM에 두고 누르면 열린다', async () => {
+    const user = userEvent.setup()
+    render(<Disclosure summary="판단 이유 보기">숨은 글</Disclosure>)
+    const details = screen.getByText('숨은 글').closest('details') as HTMLDetailsElement
+    expect(details.open).toBe(false)
+    await user.click(screen.getByText('판단 이유 보기'))
+    expect(details.open).toBe(true)
+  })
+  it('ClampedText는 jsdom처럼 잴 수 없으면 버튼 없이 글만, 넘치면 버튼으로 펼친다', async () => {
+    const user = userEvent.setup()
+    const { unmount } = render(<ClampedText text="짧은 글" moreLabel="더 보기" />)
+    expect(screen.getByText('짧은 글')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+    unmount()
+    const spy = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(100)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40)
+    render(<ClampedText text="긴 글" moreLabel="더 보기" />)
+    const button = screen.getByRole('button', { name: '더 보기' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await user.click(button)
+    expect(screen.getByRole('button', { name: '접기' })).toHaveAttribute('aria-expanded', 'true')
+    spy.mockRestore()
+    vi.restoreAllMocks()
   })
 })

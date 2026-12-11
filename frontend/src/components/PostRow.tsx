@@ -8,6 +8,7 @@ import {
   holdReasonLabel,
   langLabel,
 } from '@/lib/labels'
+import { Disclosure, ClampedText } from './Disclosure'
 import { ChannelBadge, TypeBadge, UrgencyBadge } from './Badge'
 
 /**
@@ -32,7 +33,8 @@ export function PostRow({
           formatShortDate(post.postedOn),
         ]
       : [langLabel(post.lang), formatShortDate(post.postedOn)]
-  const reason = post.moved ? MOVED_REASON : post.reason
+  const reason = post.moved ? null : post.reason
+  const hasReasons = Boolean(post.urgencyReason || reason)
 
   return (
     <div className="flex items-start gap-3 py-3 text-ink">
@@ -43,25 +45,37 @@ export function PostRow({
             {meta.filter((m) => m !== null).join(' · ')}
           </span>
         </div>
-        {/* 인용 모양. 발췌 글자는 이 상자에 바로 두어, 이 상자의 부모가 글 한 줄 전체가 되게 한다 */}
-        <div className="border-l-[3px] border-line-strong pl-3 text-body text-ink">
-          {post.excerpt}
-          {post.excerptTruncated ? '…' : ''}
-          {post.excerptKo && (
-            <p className="mt-1 text-sm text-sub">
-              <span className="mr-1 text-xs text-faint">({MACHINE_TRANSLATION})</span>
-              {post.excerptKo}
-            </p>
-          )}
-        </div>
+        {/* 인용 모양. 발췌 글 요소의 부모가 글 한 줄 전체(채널 꼬리표 포함)가 되게 한다.
+            기계 번역은 예전처럼 같은 인용 상자 안 발췌 아래에 두고, "발췌 더 보기" 하나로 함께 펼친다 */}
+        <ClampedText
+          text={`${post.excerpt}${post.excerptTruncated ? '…' : ''}`}
+          moreLabel="발췌 더 보기"
+          className="border-l-[3px] border-line-strong pl-3 text-body text-ink"
+          after={
+            post.excerptKo && (
+              <span className="mt-1 block text-sm text-sub">
+                <span className="mr-1 text-xs text-faint">({MACHINE_TRANSLATION})</span>
+                {post.excerptKo}
+              </span>
+            )
+          }
+        />
+
         <div className="flex flex-wrap items-center gap-1.5">
           <TypeBadge type={post.typeLabel} />
           <UrgencyBadge urgency={post.urgency} />
+          {post.moved && <span className="text-sm text-sub">{MOVED_REASON}</span>}
         </div>
-        {post.urgencyReason && <p className="text-sm text-sub">{post.urgencyReason}</p>}
-        {reason && <p className="text-sm text-sub">{reason}</p>}
         {post.holdReason && (
           <p className="text-sm text-sub">보류 이유: {holdReasonLabel(post.holdReason)}</p>
+        )}
+        {hasReasons && (
+          <Disclosure summary="판단 이유 보기">
+            <div className="space-y-1">
+              {post.urgencyReason && <p className="text-sm text-sub">{post.urgencyReason}</p>}
+              {reason && <p className="text-sm text-sub">{reason}</p>}
+            </div>
+          </Disclosure>
         )}
         {extra}
       </div>
