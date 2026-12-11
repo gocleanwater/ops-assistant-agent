@@ -39,7 +39,7 @@ export function TicketFields({
   const { locked } = draft
   const stale = draft.narrativeStale ? <StaleNote /> : null
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="min-w-0 space-y-5">
       <div role="group" aria-label={EDITABLE_FIELDS_NOTE} className="min-w-0 space-y-4">
         {stale}
         <EditableText
