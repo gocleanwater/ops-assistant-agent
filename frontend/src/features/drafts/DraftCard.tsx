@@ -5,6 +5,7 @@ import { isApiError } from '@/api/client'
 import { useDecideDraft, useDraft, useMeta } from '@/api/hooks'
 import type { ChannelCounts, DecisionRequest, Draft, DraftRef } from '@/api/types'
 import { DraftStatusBadge } from '@/components/Badge'
+import { Callout } from '@/components/Callout'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { draftKindLabel } from '@/lib/labels'
 import { ApprovalRecord } from './ApprovalRecord'
@@ -52,10 +53,10 @@ export function DraftCard({
   return (
     <article
       aria-label={title}
-      className="min-w-0 space-y-3 rounded-lg border border-gray-200 bg-white p-3 break-words"
+      className="min-w-0 space-y-3 py-6 break-words first:pt-0 last:pb-0"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-gray-900">{title}</h3>
+        <h3 className="text-body font-semibold leading-[1.4] text-ink">{title}</h3>
         <DraftStatusBadge status={draft?.status ?? draftRef.status} />
       </header>
       {query.isError && (
@@ -184,19 +185,14 @@ function DraftBody({
   }
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-4">
       {notice?.kind === 'countsChanged' && (
-        <p
-          role="alert"
-          className="rounded-md border border-orange-300 bg-orange-50 p-2 text-sm font-semibold text-orange-900"
-        >
+        <Callout tone="orange" role="alert" className="font-semibold">
           {notice.message}
-        </p>
+        </Callout>
       )}
       {notice?.kind === 'alreadyDecided' && (
-        <p role="alert" className="rounded-md border border-gray-300 bg-gray-50 p-2 text-sm text-gray-800">
-          {ALREADY_DECIDED_MESSAGE}
-        </p>
+        <Callout role="alert">{ALREADY_DECIDED_MESSAGE}</Callout>
       )}
       {notice?.kind === 'error' && <ErrorNotice error={notice.error} />}
 

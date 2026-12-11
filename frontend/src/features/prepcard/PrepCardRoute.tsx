@@ -22,7 +22,7 @@ const WIDE_QUERY = '(min-width: 1280px)'
 
 function Note({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-lg border border-dashed border-gray-300 bg-white p-4 text-sm break-words text-gray-600">
+    <p className="text-sm break-words text-faint">
       {children}
     </p>
   )

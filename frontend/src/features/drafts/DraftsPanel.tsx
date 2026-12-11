@@ -8,7 +8,7 @@ import { DraftCard } from './DraftCard'
 
 function EmptyNote({ children }: { children: string }) {
   return (
-    <p className="rounded-lg border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-500">
+    <p className="text-sm text-faint">
       {children}
     </p>
   )
@@ -30,7 +30,7 @@ export function DraftsPanel(props: { packageId: string; issueId: string }) {
   if (drafts.length === 0) return <EmptyNote>{NO_DRAFTS}</EmptyNote>
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 divide-y divide-line">
       {drafts.map((draftRef) => (
         <DraftCard
           key={draftRef.id}

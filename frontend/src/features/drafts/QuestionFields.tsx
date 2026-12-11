@@ -23,8 +23,8 @@ export function QuestionFields({
 }) {
   const { locked } = draft
   return (
-    <div className="min-w-0 space-y-3">
-      <div role="group" aria-label={EDITABLE_FIELDS_NOTE} className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-4">
+      <div role="group" aria-label={EDITABLE_FIELDS_NOTE} className="min-w-0 space-y-4">
         {draft.narrativeStale && <StaleNote />}
         <EditableText
           label={L.body}
@@ -32,12 +32,13 @@ export function QuestionFields({
           onChange={(v) => onChange('body', v)}
           disabled={disabled}
           multiline
+          rows={6}
         />
       </div>
       <LockedGroup>
         <LockedField label={L.missingSummary}>
           {locked.missingSummary.length === 0 ? (
-            <p className="text-gray-500">{NO_MISSING_INFO}</p>
+            <p className="text-faint">{NO_MISSING_INFO}</p>
           ) : (
             <ul className="space-y-0.5">
               {locked.missingSummary.map((row) => (

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useUngrouped } from '@/api/hooks'
 import { CenterPane, RightPane } from '@/app/panes'
+import { Callout } from '@/components/Callout'
 import {
   UNGROUPED_EMPTY,
   UNGROUPED_NOTE,
@@ -28,9 +29,7 @@ export function UngroupedRoute() {
         />
       </CenterPane>
       <RightPane label={UNGROUPED_RIGHT_LABEL}>
-        <p className="rounded-lg border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-600">
-          {UNGROUPED_RIGHT_TEXT}
-        </p>
+        <Callout>{UNGROUPED_RIGHT_TEXT}</Callout>
       </RightPane>
     </>
   )

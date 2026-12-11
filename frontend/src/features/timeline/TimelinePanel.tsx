@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import type { ChannelCounts, PendingPost } from '@/api/types'
 import { holdsPath, ungroupedPath } from '@/app/paths'
 import { Badge, ChannelBadge } from '@/components/Badge'
@@ -14,6 +14,10 @@ export const PLAY_LABEL = '넣기'
 export const REPLAY_LABEL = '다시 보기'
 export const PROCESS_EMPTY_NOTE = '새 글을 넣으면 처리 과정이 여기에 쌓입니다.'
 
+/** 탐색 행: 지금 보고 있는 목록이면 bg-active (DESIGN 6.3) */
+const navRowClass = ({ isActive }: { isActive: boolean }) =>
+  `block rounded px-2 py-1.5 font-medium text-ink ${isActive ? 'bg-active' : 'hover:bg-hover'}`
+
 const countsText = (counts: ChannelCounts) => `리뷰 ${counts.review} · 문의 ${counts.inquiry}`
 
 function PendingPostRow({
@@ -27,19 +31,22 @@ function PendingPostRow({
   locked: boolean
 }) {
   return (
-    <li className="space-y-1 rounded-md border border-gray-200 bg-white p-2 text-sm">
+    <li className="space-y-1 py-2 text-sm">
       <div className="flex flex-wrap items-center gap-1">
         <ChannelBadge post={post} />
         <Badge>{langLabel(post.lang)}</Badge>
       </div>
-      <p className="break-words text-gray-800">{post.preview}</p>
+      <p className="line-clamp-2 break-words text-ink">{post.preview}</p>
+      <div className="flex justify-end">
       <Button
+        size="sm"
         disabled={!onPlay || locked}
         title={onPlay ? undefined : NOT_CONNECTED_TITLE}
         onClick={() => onPlay?.(post.id)}
       >
         {post.played ? REPLAY_LABEL : PLAY_LABEL}
       </Button>
+      </div>
     </li>
   )
 }
@@ -73,31 +80,31 @@ export function TimelinePanel({
     const data = timeline.data
     body = (
       <>
-        <div className="space-y-1 text-sm">
-          <Link
+        <div className="text-sm">
+          <NavLink
             to={holdsPath(packageId)}
-            className="block rounded-md border border-gray-200 bg-white p-2 font-medium text-gray-900 hover:bg-gray-50"
+            className={navRowClass}
           >
             보류: {countsText(data.holdCounts)}
-          </Link>
-          <Link
+          </NavLink>
+          <NavLink
             to={ungroupedPath(packageId)}
-            className="block rounded-md border border-gray-200 bg-white p-2 font-medium text-gray-900 hover:bg-gray-50"
+            className={navRowClass}
           >
             긴급 높음(묶이지 않음): {countsText(data.ungroupedHighCounts)}
-          </Link>
+          </NavLink>
         </div>
 
-        <section aria-label="새 글 넣기" className="space-y-2">
-          <h2 className="text-sm font-semibold text-gray-900">새 글 넣기</h2>
-          <ul className="space-y-2">
+        <section aria-label="새 글 넣기" className="space-y-1">
+          <h2 className="px-2 text-xs font-medium text-sub">새 글 넣기</h2>
+          <ul className="divide-y divide-line px-2">
             {data.pendingPosts.map((post) => (
               <PendingPostRow key={post.id} post={post} onPlay={onPlayPendingPost} locked={replayBusy} />
             ))}
           </ul>
         </section>
 
-        <section aria-label="업데이트 목록" className="space-y-2">
+        <section aria-label="업데이트 목록" className="border-t border-line">
           {data.updates.map((update) => (
             <UpdateRow
               key={update.id}
@@ -111,9 +118,9 @@ export function TimelinePanel({
         </section>
 
         {data.unboundIssues.length > 0 && (
-          <section aria-label="업데이트에 묶이지 않은 이슈" className="space-y-2">
-            <h2 className="text-sm font-semibold text-gray-900">업데이트에 묶이지 않은 이슈</h2>
-            <ul className="space-y-2">
+          <section aria-label="업데이트에 묶이지 않은 이슈" className="space-y-1 border-t border-line pt-2">
+            <h2 className="px-2 text-xs font-medium text-sub">업데이트에 묶이지 않은 이슈</h2>
+            <ul className="space-y-0.5 px-2">
               {data.unboundIssues.map((issue) => (
                 <IssueCard
                   key={issue.id}
@@ -130,11 +137,11 @@ export function TimelinePanel({
   }
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-4">
       {body}
-      <section aria-label="처리 과정" className="space-y-1 rounded-lg border border-gray-200 bg-white p-3">
-        <h2 className="text-sm font-semibold text-gray-900">처리 과정</h2>
-        {processSlot ?? <p className="text-sm text-gray-500">{PROCESS_EMPTY_NOTE}</p>}
+      <section aria-label="처리 과정" className="space-y-1 border-t border-line px-2 pt-3">
+        <h2 className="text-xs font-medium text-sub">처리 과정</h2>
+        {processSlot ?? <p className="text-sm text-faint">{PROCESS_EMPTY_NOTE}</p>}
       </section>
     </div>
   )

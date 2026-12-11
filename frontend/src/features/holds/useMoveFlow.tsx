@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { issuePath } from '@/app/paths'
 import type { Post } from '@/api/types'
 import { Button } from '@/components/Button'
+import { Callout } from '@/components/Callout'
 import { MOVE_BUTTON_LABEL, OPEN_ISSUE_LINK } from './constants'
 import { MoveDialog } from './MoveDialog'
 import type { MoveResult } from './moveResult'
@@ -26,17 +27,14 @@ export function useMoveFlow(packageId: string, allowClose: boolean): MoveFlow {
 
   return {
     notice: result && (
-      <p
-        role="status"
-        className="flex flex-wrap items-center gap-2 rounded-md border border-green-200 bg-green-50 p-2 text-sm text-green-900"
-      >
+      <Callout tone="green" role="status" className="flex flex-wrap items-center gap-2">
         <span className="break-words">{result.message}</span>
         {result.issueId && (
-          <Link className="font-medium underline" to={issuePath(packageId, result.issueId)}>
+          <Link className="font-medium text-accent underline underline-offset-2" to={issuePath(packageId, result.issueId)}>
             {OPEN_ISSUE_LINK}
           </Link>
         )}
-      </p>
+      </Callout>
     ),
     dialog: moving && (
       <MoveDialog
@@ -49,7 +47,7 @@ export function useMoveFlow(packageId: string, allowClose: boolean): MoveFlow {
       />
     ),
     moveButton: (post) => (
-      <Button aria-label={`글 ${post.id} ${MOVE_BUTTON_LABEL}`} onClick={() => setMoving(post)}>
+      <Button size="sm" aria-label={`글 ${post.id} ${MOVE_BUTTON_LABEL}`} onClick={() => setMoving(post)}>
         {MOVE_BUTTON_LABEL}
       </Button>
     ),

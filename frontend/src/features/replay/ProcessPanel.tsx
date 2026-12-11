@@ -7,6 +7,7 @@ import type { PostRunCompleted, StepCompleted, Timeline } from '@/api/types'
 import { holdsPath, issuePath, prepCardPath } from '@/app/paths'
 import { Badge, ChannelBadge, SyntheticBadge } from '@/components/Badge'
 import { Button } from '@/components/Button'
+import { Callout } from '@/components/Callout'
 import { PROCESS_EMPTY_NOTE } from '@/features/timeline/TimelinePanel'
 import { holdReasonLabel } from '@/lib/labels'
 import {
@@ -32,7 +33,7 @@ import { useReplay, type ReplayState, type ReplayTarget } from './replayContext'
 /** 세 단이 되는 최소 폭(AppShell과 같은 값). 이보다 좁으면 재생 시작 때 이 영역으로 스크롤한다 */
 const WIDE_QUERY = '(min-width: 1280px)'
 
-const LINK_CLASS = 'font-medium text-indigo-700 underline'
+const LINK_CLASS = 'font-medium text-accent underline underline-offset-2'
 
 function findIssueTitle(timeline: Timeline | undefined, issueId: string): string {
   if (!timeline) return issueId
@@ -48,7 +49,7 @@ function TargetLine({ target, timeline }: { target: ReplayTarget; timeline: Time
   if (target.kind === 'POST') {
     const post = timeline?.pendingPosts.find((p) => p.id === target.postId)
     return (
-      <div className="flex flex-wrap items-center gap-1 text-sm text-gray-800">
+      <div className="flex flex-wrap items-center gap-1 text-sm text-ink">
         {post && <ChannelBadge post={post} />}
         <span className="min-w-0 break-words">{post?.preview ?? target.postId}</span>
       </div>
@@ -56,7 +57,7 @@ function TargetLine({ target, timeline }: { target: ReplayTarget; timeline: Time
   }
   const update = timeline?.updates.find((u) => u.id === target.updateId)
   return (
-    <div className="flex flex-wrap items-center gap-1 text-sm text-gray-800">
+    <div className="flex flex-wrap items-center gap-1 text-sm text-ink">
       <span className="font-medium">{REGISTER_TARGET_LABEL}</span>
       {update && <span className="break-words">· {update.label}</span>}
       {update?.synthetic && <SyntheticBadge />}
@@ -69,7 +70,7 @@ function ArrivedStep({ step }: { step: StepCompleted }) {
   const failed = step.status === 'FAILED'
   const skipped = step.status === 'SKIPPED'
   return (
-    <li className={`break-words ${failed ? 'font-medium text-red-700' : 'text-gray-900'}`}>
+    <li className={`break-words ${failed ? 'font-medium text-danger' : 'text-ink'}`}>
       {step.seq}. {step.label} —{' '}
       {skipped ? (
         <>
@@ -122,7 +123,7 @@ function PostResultSummary({
     <>
       {line}
       {post.reason && (
-        <p className="break-words text-gray-700">
+        <p className="break-words text-sub">
           {REASON_PREFIX}
           {post.reason}
         </p>
@@ -142,7 +143,7 @@ function ResultBlock({
 }) {
   const { target, result, message } = state
   return (
-    <div role="group" aria-label={RESULT_GROUP_LABEL} className="space-y-1 rounded-md bg-gray-50 p-2 text-sm">
+    <Callout tone="green" role="group" aria-label={RESULT_GROUP_LABEL} className="space-y-1">
       {result && 'post' in result && (
         <PostResultSummary packageId={packageId} result={result} timeline={timeline} />
       )}
@@ -154,8 +155,8 @@ function ResultBlock({
           </Link>
         </p>
       )}
-      {message && <p className="break-words text-gray-700">{message}</p>}
-    </div>
+      {message && <p className="break-words">{message}</p>}
+    </Callout>
   )
 }
 
@@ -176,7 +177,7 @@ export function ProcessPanel({ packageId }: { packageId: string }) {
   if (!target || phase === 'idle') {
     return (
       <div ref={rootRef}>
-        <p className="text-sm text-gray-500">{PROCESS_EMPTY_NOTE}</p>
+        <p className="text-sm text-faint">{PROCESS_EMPTY_NOTE}</p>
       </div>
     )
   }
@@ -189,29 +190,29 @@ export function ProcessPanel({ packageId }: { packageId: string }) {
 
   return (
     <div ref={rootRef} className="min-w-0 space-y-2">
-      {state.label && <Badge tone="info">{state.label}</Badge>}
+      {state.label && <Badge tone="purple">{state.label}</Badge>}
       <TargetLine target={target} timeline={timeline.data} />
-      <ol aria-label={STEPS_LIST_LABEL} aria-live="polite" className="space-y-1 text-sm">
+      <ol aria-label={STEPS_LIST_LABEL} aria-live="polite" className="space-y-1.5 text-sm">
         {state.steps.map((step, index) => (
           <ArrivedStep key={`${index}-${step.seq}`} step={step} />
         ))}
         {waiting.map((code, index) => (
-          <li key={`planned-${state.steps.length + index}`} className="break-words text-gray-400">
+          <li key={`planned-${state.steps.length + index}`} className="break-words text-faint">
             {state.steps.length + index + 1}. {stepName(code)}
           </li>
         ))}
       </ol>
       {busy && (
-        <p role="status" className="text-sm text-indigo-700">
+        <p role="status" className="text-sm text-accent">
           {RUNNING_NOTE}
         </p>
       )}
       {phase === 'completed' && <ResultBlock packageId={packageId} state={state} timeline={timeline.data} />}
       {(phase === 'failed' || phase === 'disconnected') && (
-        <div role="alert" className="space-y-2 rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-800">
+        <Callout tone="red" role="alert" className="space-y-2">
           <p className="break-words">{state.message}</p>
           <Button onClick={retry}>{RETRY_LABEL}</Button>
-        </div>
+        </Callout>
       )}
     </div>
   )

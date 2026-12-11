@@ -39,8 +39,8 @@ export function TicketFields({
   const { locked } = draft
   const stale = draft.narrativeStale ? <StaleNote /> : null
   return (
-    <div className="min-w-0 space-y-3">
-      <div role="group" aria-label={EDITABLE_FIELDS_NOTE} className="min-w-0 space-y-3">
+    <div className="min-w-0 space-y-4">
+      <div role="group" aria-label={EDITABLE_FIELDS_NOTE} className="min-w-0 space-y-4">
         {stale}
         <EditableText
           label={L.title}
@@ -54,6 +54,7 @@ export function TicketFields({
           onChange={(v) => onChange('symptom', v)}
           disabled={disabled}
           multiline
+          rows={5}
         />
         <EditableText
           label={L.reproHints}
@@ -61,6 +62,7 @@ export function TicketFields({
           onChange={(v) => onChange('reproHints', v)}
           disabled={disabled}
           multiline
+          rows={4}
         />
         <EditableSelect
           label={L.severity}
@@ -76,13 +78,14 @@ export function TicketFields({
           onChange={(v) => onChange('severityReason', v)}
           disabled={disabled}
           multiline
+          rows={3}
         />
       </div>
 
       <LockedGroup>
         <LockedField label={L.affectedVersions}>
           {locked.affectedVersions.length === 0 ? (
-            <p className="text-gray-500">{NO_AFFECTED_VERSIONS}</p>
+            <p className="text-faint">{NO_AFFECTED_VERSIONS}</p>
           ) : (
             <ul className="space-y-0.5">
               {locked.affectedVersions.map((row) => (
@@ -97,20 +100,20 @@ export function TicketFields({
         <LockedField label={L.beforeAfter}>
           <CountLines counts={locked.beforeAfter} showVersionUnknown />
           {locked.baseUpdate && (
-            <p className="mt-1 text-xs">
+            <p className="mt-1 text-xs text-sub">
               {BASE_UPDATE_PREFIX} {locked.baseUpdate.label} · {BASE_DATE_PREFIX}{' '}
               {locked.baseUpdate.baseDate}
               {locked.baseUpdate.baseDateEstimated && ` · ${ESTIMATED_DATE_NOTE}`}
             </p>
           )}
-          {locked.baseDateNote && <p className="text-xs">{locked.baseDateNote}</p>}
+          {locked.baseDateNote && <p className="text-xs text-sub">{locked.baseDateNote}</p>}
         </LockedField>
 
         <LockedField label={L.representativePosts}>
           {locked.representativePosts.length === 0 ? (
-            <p className="text-gray-500">{NO_REPRESENTATIVE_POSTS}</p>
+            <p className="text-faint">{NO_REPRESENTATIVE_POSTS}</p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-line">
               {locked.representativePosts.map((post) => (
                 <PostRow key={post.id} post={post} />
               ))}
@@ -125,7 +128,7 @@ export function TicketFields({
               {locked.relatedChangeItem.synthetic && <SyntheticBadge />}
             </span>
           ) : (
-            <p className="text-gray-500">{NO_RELATED_CHANGE}</p>
+            <p className="text-faint">{NO_RELATED_CHANGE}</p>
           )}
         </LockedField>
 

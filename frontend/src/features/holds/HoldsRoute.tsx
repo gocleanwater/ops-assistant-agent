@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useHolds } from '@/api/hooks'
 import { CenterPane, RightPane } from '@/app/panes'
+import { Callout } from '@/components/Callout'
 import {
   HOLDS_DESCRIPTION,
   HOLDS_EMPTY,
@@ -40,9 +41,7 @@ export function HoldsRoute() {
         {flow.dialog}
       </CenterPane>
       <RightPane label={HOLDS_RIGHT_LABEL}>
-        <p className="rounded-lg border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-600">
-          {HOLDS_RIGHT_TEXT}
-        </p>
+        <Callout>{HOLDS_RIGHT_TEXT}</Callout>
       </RightPane>
     </>
   )

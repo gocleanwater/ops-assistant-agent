@@ -6,6 +6,7 @@ import { isApiError } from '@/api/client'
 import { useDecidePrepCardItem, useMeta } from '@/api/hooks'
 import type { PrepCardItem, PrepCardItemDecisionRequest } from '@/api/types'
 import { DraftStatusBadge } from '@/components/Badge'
+import { Callout } from '@/components/Callout'
 import { ErrorNotice } from '@/components/Feedback'
 import { DecisionControls, type PendingAction } from '@/features/drafts/DecisionControls'
 import { OTHER_REJECT_CODE } from '@/features/drafts/constants'
@@ -133,22 +134,20 @@ export function PrepItemDecision({
   return (
     <article
       aria-label={item.changeItem.title}
-      className="min-w-0 space-y-3 rounded-lg border border-gray-200 bg-white p-3 break-words"
+      className="min-w-0 space-y-4 break-words"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-gray-900">{item.changeItem.title}</h3>
+        <h3 className="text-body font-semibold leading-[1.4] text-ink">{item.changeItem.title}</h3>
         <DraftStatusBadge status={item.status} />
       </header>
 
       {notice?.kind === 'alreadyDecided' && (
-        <p role="alert" className="rounded-md border border-gray-300 bg-gray-50 p-2 text-sm text-gray-800">
-          {ALREADY_DECIDED_ITEM_MESSAGE}
-        </p>
+        <Callout role="alert">{ALREADY_DECIDED_ITEM_MESSAGE}</Callout>
       )}
       {notice?.kind === 'message' && (
-        <p role="alert" className="rounded-md border border-orange-300 bg-orange-50 p-2 text-sm text-orange-900">
+        <Callout tone="orange" role="alert">
           {notice.message}
-        </p>
+        </Callout>
       )}
       {notice?.kind === 'error' && <ErrorNotice error={notice.error} />}
 
@@ -156,7 +155,7 @@ export function PrepItemDecision({
 
       {decidable && (
         <>
-          <div className="min-w-0 space-y-3">
+          <div className="min-w-0 space-y-4">
             {EDITABLE_KEYS.map((key) => (
               <EditableText
                 key={key}
@@ -165,6 +164,7 @@ export function PrepItemDecision({
                 onChange={(next) => onChange(key, next)}
                 disabled={decide.isPending}
                 multiline={!SINGLE_LINE_KEYS.includes(key)}
+                rows={6}
               />
             ))}
           </div>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { Post, PostPage } from '@/api/types'
+import { Callout } from '@/components/Callout'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { Pagination } from '@/components/Pagination'
 import { PostRow } from '@/components/PostRow'
@@ -26,10 +27,10 @@ export function PostListPanel({
   const data = query.data
   const waiting = query.isPlaceholderData
   return (
-    <div className="space-y-3">
-      <header className="space-y-1">
-        <h2 className="text-base font-semibold text-gray-900">{title}</h2>
-        <p className="break-words text-sm text-gray-700">{description}</p>
+    <div className="space-y-4">
+      <header className="space-y-2">
+        <h2 className="text-title font-bold text-ink max-xl:text-2xl">{title}</h2>
+        <Callout>{description}</Callout>
       </header>
       {notice}
       {query.isError && !data ? (
@@ -38,9 +39,9 @@ export function PostListPanel({
         <LoadingBlock />
       ) : (
         <div className="space-y-2">
-          <div aria-busy={waiting} className={`space-y-2 ${waiting ? 'opacity-50' : ''}`}>
+          <div aria-busy={waiting} className={`divide-y divide-line ${waiting ? 'opacity-50' : ''}`}>
             {data.items.length === 0 ? (
-              <p className="text-sm text-gray-500">{emptyText}</p>
+              <p className="text-sm text-faint">{emptyText}</p>
             ) : (
               data.items.map((post) => (
                 <PostRow key={post.id} post={post} actions={renderActions?.(post)} />

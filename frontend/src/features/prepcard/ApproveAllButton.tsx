@@ -63,9 +63,10 @@ export function ApproveAllButton({
       </Button>
       <Modal title={APPROVE_ALL_TITLE} open={open} dismissible={!busy} onClose={() => setOpen(false)}>
         <div className="space-y-3 text-sm">
-          <p className="text-gray-900">{APPROVE_ALL_CONFIRM_TEXT}</p>
+          <p className="text-ink">{APPROVE_ALL_CONFIRM_TEXT}</p>
           {error !== null && <ErrorNotice error={error} />}
-          <div className="flex flex-wrap gap-2">
+          {/* DOM 순서(승인하기 → 취소)는 그대로 두고, 배치로만 취소 왼쪽 · 주 버튼 오른쪽 (DESIGN 6.9) */}
+          <div className="flex flex-row-reverse flex-wrap justify-start gap-2">
             <Button variant="primary" disabled={busy} onClick={() => void confirm()}>
               {busy ? SENDING_LABEL : APPROVE_ALL_CONFIRM_BUTTON}
             </Button>

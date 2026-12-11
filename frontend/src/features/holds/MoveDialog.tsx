@@ -4,6 +4,7 @@ import { useIssueOptions, useMovePost } from '@/api/hooks'
 import type { Post } from '@/api/types'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
+import { Callout } from '@/components/Callout'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { Modal } from '@/components/Modal'
 import {
@@ -36,8 +37,8 @@ import {
 } from './moveResult'
 
 const INPUT_CLASSES =
-  'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900'
-const OPTION_CLASSES = 'flex min-h-10 items-start gap-2 rounded-md border border-gray-200 p-2 text-sm'
+  'block w-full min-w-0 rounded border border-line-strong bg-bg px-2 py-1.5 text-sm text-ink'
+const OPTION_CLASSES = 'flex min-h-10 items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-hover'
 
 /**
  * 글 옮기기 창 (기능명세서 5.3 7번). 이슈를 고르거나, 새 이슈로 빼거나, (보류함에서만) 그 외로 닫는다.
@@ -107,18 +108,18 @@ export function MoveDialog({
     <Modal title={MOVE_DIALOG_TITLE} open onClose={onClose} dismissible={!pending}>
       <div className="min-w-0 space-y-3">
         <fieldset className="min-w-0 space-y-2" disabled={pending}>
-          <legend className="mb-1 text-xs font-medium text-gray-700">{ISSUE_LIST_LABEL}</legend>
+          <legend className="mb-1 text-xs text-sub">{ISSUE_LIST_LABEL}</legend>
           {options.isError ? (
             <ErrorNotice error={options.error} onRetry={() => void options.refetch()} />
           ) : !options.data ? (
             <LoadingBlock />
           ) : items.length === 0 ? (
-            <p className="text-sm text-gray-500">{ISSUE_LIST_EMPTY}</p>
+            <p className="text-sm text-faint">{ISSUE_LIST_EMPTY}</p>
           ) : (
             items.map((item) => {
               const current = item.id === post.issueId
               return (
-                <label key={item.id} className={`${OPTION_CLASSES} ${current ? 'bg-gray-50 text-gray-500' : 'text-gray-900'}`}>
+                <label key={item.id} className={`${OPTION_CLASSES} ${current ? 'bg-field text-sub' : 'text-ink'}`}>
                   <input
                     type="radio"
                     name={groupName}
@@ -138,7 +139,7 @@ export function MoveDialog({
             })
           )}
 
-          <label className={`${OPTION_CLASSES} text-gray-900`}>
+          <label className={`${OPTION_CLASSES} text-ink`}>
             <input
               type="radio"
               name={groupName}
@@ -150,7 +151,7 @@ export function MoveDialog({
           </label>
           {choice?.kind === MOVE_TARGET.NEW_ISSUE && (
             <div className="space-y-1 pl-6">
-              <label htmlFor={titleId} className="block text-xs font-medium text-gray-700">
+              <label htmlFor={titleId} className="block text-xs text-sub">
                 {NEW_ISSUE_TITLE_LABEL}
               </label>
               <input
@@ -165,15 +166,15 @@ export function MoveDialog({
                 }}
                 className={INPUT_CLASSES}
               />
-              <p id={titleHintId} className="text-xs text-gray-600">
+              <p id={titleHintId} className="text-xs text-sub">
                 <span>{NEW_ISSUE_TITLE_HINT}</span>
-                {titleMissing && <span className="ml-2 text-red-800">{NEW_ISSUE_TITLE_MISSING}</span>}
+                {titleMissing && <span className="ml-2 text-danger">{NEW_ISSUE_TITLE_MISSING}</span>}
               </p>
             </div>
           )}
 
           {allowClose && (
-            <label className={`${OPTION_CLASSES} text-gray-900`}>
+            <label className={`${OPTION_CLASSES} text-ink`}>
               <input
                 type="radio"
                 name={groupName}
@@ -183,19 +184,19 @@ export function MoveDialog({
               />
               <span className="min-w-0 space-y-0.5 break-words">
                 <span className="block">{OTHER_LABEL}</span>
-                <span className="block text-xs text-gray-600">{OTHER_DESCRIPTION}</span>
+                <span className="block text-xs text-sub">{OTHER_DESCRIPTION}</span>
               </span>
             </label>
           )}
         </fieldset>
 
         {move.isError && (
-          <p role="alert" className="break-words rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-800">
+          <Callout tone="red" role="alert">
             {isApiError(move.error) ? move.error.message : MOVE_FAILED_MESSAGE}
-          </p>
+          </Callout>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button disabled={pending} onClick={onClose}>
             {CANCEL_LABEL}
           </Button>

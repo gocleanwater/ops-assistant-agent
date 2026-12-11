@@ -18,21 +18,21 @@ export function IssueCard({
   selected: boolean
 }) {
   return (
-    <li>
+    <li className="ml-3">
       <Link
         to={issuePath(packageId, issue.id)}
         aria-current={selected ? 'page' : undefined}
-        className={`block min-w-0 space-y-1 rounded-md border p-2 text-sm break-words hover:bg-gray-50 ${
-          selected ? 'border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500' : 'border-gray-200 bg-white'
+        className={`block min-w-0 space-y-1 rounded border-l-2 py-1.5 pr-2 pl-2 text-sm break-words ${
+          selected ? 'border-accent bg-active' : 'border-transparent hover:bg-hover'
         }`}
       >
         <span className="flex flex-wrap items-center gap-1">
           <TypeBadge type={issue.typeLabel} />
           <UrgencyBadge urgency={issue.urgency} />
-          <span className="font-semibold text-gray-900">{issue.title}</span>
+          <span className="font-medium text-ink">{issue.title}</span>
         </span>
         <CountLines counts={issue.counts} />
-        <span className="block text-gray-700">문의 {issue.channelCounts.inquiry}건</span>
+        <span className="block text-xs text-sub">문의 {issue.channelCounts.inquiry}건</span>
         <span className="flex flex-wrap items-center gap-1">
           <IssueStatusBadge status={issue.status} />
           {issue.hasSynthetic && <Badge tone="synthetic">{HAS_SYNTHETIC_NOTE}</Badge>}

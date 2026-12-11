@@ -3,6 +3,7 @@
 
 import type { PrepCardItemApproval, RejectReason } from '@/api/types'
 import { Badge } from '@/components/Badge'
+import { Callout } from '@/components/Callout'
 import { formatDateTime } from '@/lib/format'
 import {
   APPROVED_EDITED,
@@ -42,12 +43,8 @@ export function PrepItemRecord({
       rejectReasons?.find((reason) => reason.code === approval.rejectReasonCode)?.label ??
       approval.rejectReasonCode
     return (
-      <div
-        role="group"
-        aria-label={REJECTED_TITLE}
-        className="min-w-0 space-y-1 rounded-md border border-gray-300 bg-gray-50 p-2 text-sm break-words"
-      >
-        <p className="font-semibold text-gray-800">{REJECTED_TITLE}</p>
+      <Callout tone="red" role="group" aria-label={REJECTED_TITLE} className="min-w-0 space-y-1">
+        <p className="font-semibold">{REJECTED_TITLE}</p>
         {reasonLabel && (
           <p>
             {REJECT_REASON_RECORD_LABEL}: {reasonLabel}
@@ -56,19 +53,20 @@ export function PrepItemRecord({
         {approval.rejectReasonText && (
           <p className="whitespace-pre-wrap">{approval.rejectReasonText}</p>
         )}
-        <p className="text-xs text-gray-600">
+        <p className="text-xs">
           {REJECTED_AT_LABEL} {formatDateTime(approval.decidedAt)}
         </p>
-      </div>
+      </Callout>
     )
   }
 
   const editable = approval.body.editable
   return (
-    <div
+    <Callout
+      tone="green"
       role="group"
       aria-label={approval.recordLabels.join(' · ') || APPROVED_PLAIN}
-      className="min-w-0 space-y-3 rounded-md border border-green-300 bg-green-50 p-2 text-sm break-words"
+      className="min-w-0 space-y-3"
     >
       <div className="flex flex-wrap items-center gap-1.5">
         {approval.recordLabels.map((label) => (
@@ -76,22 +74,22 @@ export function PrepItemRecord({
             {label}
           </Badge>
         ))}
-        <span className="font-medium text-gray-800">
+        <span className="font-medium">
           {approval.edited ? APPROVED_EDITED : APPROVED_PLAIN}
         </span>
       </div>
-      <p className="text-xs text-gray-700">
+      <p className="text-xs">
         {DECIDED_AT_LABEL} {formatDateTime(approval.decidedAt)}
       </p>
       <section className="space-y-2">
-        <h4 className="text-xs font-semibold text-gray-700">{RECORDED_BODY_LABEL}</h4>
+        <h4 className="text-xs font-semibold">{RECORDED_BODY_LABEL}</h4>
         {EDITABLE_KEYS.filter((key) => key in editable).map((key) => (
           <div key={key} className="min-w-0 space-y-1">
-            <p className="text-xs font-medium text-gray-600">{RECORD_FIELD_LABELS[key]}</p>
+            <p className="text-xs">{RECORD_FIELD_LABELS[key]}</p>
             <RecordedValue value={editable[key]} />
           </div>
         ))}
       </section>
-    </div>
+    </Callout>
   )
 }

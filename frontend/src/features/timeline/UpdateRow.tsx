@@ -29,13 +29,13 @@ export function UpdateRow({
 }) {
   const planned = update.status === 'PLANNED'
   return (
-    <article aria-label={`업데이트 ${update.label}`} className="min-w-0 space-y-2 rounded-lg border border-gray-200 bg-white p-2">
+    <article aria-label={`업데이트 ${update.label}`} className="min-w-0 space-y-1 border-b border-line px-2 py-2 last:border-b-0">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-1">
-          <span className="text-sm font-semibold break-words text-gray-900">{update.label}</span>
+          <span className="text-sm font-semibold break-words text-ink">{update.label}</span>
           {update.synthetic && <SyntheticBadge />}
         </div>
-        <p className="text-xs text-gray-600">
+        <p className="text-xs text-sub">
           {update.baseDate ?? DATE_UNKNOWN_NOTE}
           {update.baseDateEstimated && <span> · {ESTIMATED_DATE_NOTE}</span>}
           {/* 기준일 칸이 이미 "출시일 알 수 없음"이라 같은 상태 이름은 되풀이하지 않는다 */}
@@ -46,12 +46,12 @@ export function UpdateRow({
             <p className="flex flex-wrap items-center gap-2 text-sm">
               <Link
                 to={prepCardPath(packageId, update.id)}
-                className="font-medium text-indigo-700 underline"
+                className="font-medium text-accent underline underline-offset-2"
               >
                 {PREP_CARD_LABEL}
               </Link>
               {update.prepCardStatus && (
-                <span className="text-xs text-gray-600">{prepCardStatusLabel(update.prepCardStatus)}</span>
+                <span className="text-xs text-sub">{prepCardStatusLabel(update.prepCardStatus)}</span>
               )}
             </p>
           ) : (
@@ -66,9 +66,9 @@ export function UpdateRow({
           ))}
       </div>
       {update.issues.length === 0 ? (
-        <p className="text-sm text-gray-500">{NO_ISSUES_NOTE}</p>
+        <p className="text-xs text-faint">{NO_ISSUES_NOTE}</p>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-0.5">
           {update.issues.map((issue) => (
             <IssueCard
               key={issue.id}

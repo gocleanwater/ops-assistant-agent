@@ -6,7 +6,7 @@ import { SyntheticBadge } from '@/components/Badge'
 import { LOCKED_FIELDS_NOTE, NO_CLAUSES } from './constants'
 
 const INPUT_CLASSES =
-  'block w-full min-w-0 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm text-gray-900 disabled:bg-gray-100'
+  'block w-full min-w-0 rounded border border-line-strong bg-bg px-2 py-1.5 text-sm leading-[1.5] text-ink focus:border-accent disabled:bg-field disabled:text-sub'
 
 export function EditableText({
   label,
@@ -14,23 +14,26 @@ export function EditableText({
   onChange,
   disabled,
   multiline = false,
+  rows = 4,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   disabled?: boolean
   multiline?: boolean
+  /** 여러 줄 칸의 줄 수(최소 3줄, 긴 본문·템플릿은 6줄) */
+  rows?: number
 }) {
   const id = useId()
   return (
     <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-xs font-medium text-gray-700">
+      <label htmlFor={id} className="block text-xs leading-[1.4] text-sub">
         {label}
       </label>
       {multiline ? (
         <textarea
           id={id}
-          rows={3}
+          rows={rows}
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
@@ -66,7 +69,7 @@ export function EditableSelect({
   const id = useId()
   return (
     <div className="min-w-0 space-y-1">
-      <label htmlFor={id} className="block text-xs font-medium text-gray-700">
+      <label htmlFor={id} className="block text-xs leading-[1.4] text-sub">
         {label}
       </label>
       <select
@@ -92,9 +95,9 @@ export function LockedGroup({ children }: { children: ReactNode }) {
     <div
       role="group"
       aria-label={LOCKED_FIELDS_NOTE}
-      className="min-w-0 space-y-3 rounded-md border border-gray-200 bg-gray-100 p-2 text-gray-700"
+      className="min-w-0 space-y-3 rounded-md bg-field px-4 py-3 text-ink"
     >
-      <p className="text-xs font-medium text-gray-500">{LOCKED_FIELDS_NOTE}</p>
+      <p className="text-xs leading-[1.4] text-sub">{LOCKED_FIELDS_NOTE}</p>
       {children}
     </div>
   )
@@ -104,7 +107,7 @@ export function LockedGroup({ children }: { children: ReactNode }) {
 export function LockedField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1 break-words">
-      <p className="text-xs font-medium text-gray-600">{label}</p>
+      <p className="text-xs leading-[1.4] text-sub">{label}</p>
       <div className="text-sm">{children}</div>
     </div>
   )
@@ -112,7 +115,7 @@ export function LockedField({ label, children }: { label: string; children: Reac
 
 /** 근거 조항: 번호와 제목. 가상 조항이면 배지 */
 export function ClauseList({ clauses }: { clauses: ClauseRef[] }) {
-  if (clauses.length === 0) return <p className="text-sm text-gray-500">{NO_CLAUSES}</p>
+  if (clauses.length === 0) return <p className="text-sm text-faint">{NO_CLAUSES}</p>
   return (
     <ul className="space-y-1">
       {clauses.map((clause) => (

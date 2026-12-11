@@ -21,13 +21,13 @@ export function ClauseModal({
       ) : !clause.data ? (
         <LoadingBlock />
       ) : (
-        <div className="space-y-2 text-sm">
-          <p className="flex flex-wrap items-center gap-2 font-semibold text-gray-900">
+        <div className="space-y-2">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
             <span>{clause.data.number}</span>
             <span>{clause.data.title}</span>
             {clause.data.synthetic && <SyntheticBadge />}
           </p>
-          <p className="whitespace-pre-wrap text-gray-800">{clause.data.body}</p>
+          <p className="text-body whitespace-pre-wrap text-ink">{clause.data.body}</p>
         </div>
       )}
     </Modal>

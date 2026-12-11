@@ -65,7 +65,7 @@ function ScopedIssuePosts({
     <div ref={ref} className="scroll-mt-2">
       <Section title={data ? boundPostsTitle(data.total) : SECTION_POSTS}>
         {missingInfoKey && (
-          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-gray-800">
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-ink">
             <span>{filterNotice(missingLabel ?? missingInfoKey)}</span>
             <Button onClick={onClearFilter}>{SHOW_ALL}</Button>
           </div>
@@ -77,16 +77,16 @@ function ScopedIssuePosts({
         ) : (
           <div className="space-y-2">
             {waiting && (
-              <p role="status" className="text-xs text-gray-500">
+              <p role="status" className="text-xs text-sub">
                 {POSTS_LOADING}
               </p>
             )}
             <div
               aria-busy={waiting}
-              className={`space-y-2 ${waiting ? 'opacity-50' : ''}`}
+              className={`divide-y divide-line ${waiting ? 'opacity-50' : ''}`}
             >
               {data.items.length === 0 ? (
-                <p className="text-sm text-gray-500">{NO_POSTS}</p>
+                <p className="text-sm text-faint">{NO_POSTS}</p>
               ) : (
                 data.items.map((post) => (
                   <PostRow key={post.id} post={post} actions={renderPostActions?.(post)} />

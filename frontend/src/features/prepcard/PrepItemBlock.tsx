@@ -7,6 +7,7 @@ import { basisIssuePath } from '@/app/paths'
 import type { ClauseRef, Count, CountPeriod, Observed, PrepCardItem } from '@/api/types'
 import { Badge, DraftStatusBadge, SyntheticBadge } from '@/components/Badge'
 import { Button } from '@/components/Button'
+import { Callout } from '@/components/Callout'
 import { CountLines } from '@/components/CountLines'
 import { formatCountLine, formatShortDate } from '@/lib/format'
 import { ESTIMATED_DATE_NOTE, basisTypeLabel, changeKindLabel, verdictLabel } from '@/lib/labels'
@@ -43,13 +44,15 @@ import {
   selectItemAria,
 } from './text'
 
-const SUB_SECTION_CLASSES = 'min-w-0 space-y-1.5 rounded-md border border-gray-200 bg-gray-50 p-2 break-words'
+// 세 구역: 좁은 화면(1280 미만)에서도 lg부터는 세 칸, 세 단 화면의 가운데 단이 좁은 1280~1535px에서는 쌓고, 2xl부터 다시 세 칸. 칸 사이는 선 하나
+const SUB_SECTION_CLASSES =
+  'min-w-0 space-y-2 border-t border-line py-3 break-words first:border-t-0 first:pt-0 lg:border-t-0 lg:border-l lg:px-4 lg:py-0 lg:first:border-l-0 lg:first:pl-0 xl:border-l-0 xl:border-t xl:px-0 xl:py-3 xl:first:border-t-0 xl:first:pt-0 2xl:border-t-0 2xl:border-l 2xl:px-4 2xl:py-0 2xl:first:border-l-0 2xl:first:pl-0'
 
 function SubSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className={SUB_SECTION_CLASSES}>
-      <h4 className="text-xs font-semibold text-gray-700">{title}</h4>
-      <div className="space-y-1.5 text-sm text-gray-900">{children}</div>
+      <h4 className="text-xs leading-[1.4] font-medium text-sub">{title}</h4>
+      <div className="space-y-2 text-sm text-ink">{children}</div>
     </section>
   )
 }
@@ -99,7 +102,7 @@ function ObservedBody({
   packageId: string
   updateId: string
 }) {
-  if (!observed) return <p className="text-gray-500">{NO_PAST_ISSUE}</p>
+  if (!observed) return <p className="text-faint">{NO_PAST_ISSUE}</p>
   const base = observed.baseUpdate
   const diffs = changedMarkets(observed.counts, observed.currentCounts)
   const basisInquiry = observed.channelCounts.inquiry
@@ -107,29 +110,33 @@ function ObservedBody({
   return (
     <>
       <p className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-gray-600">{BASIS_ISSUE_PREFIX}</span>
+        <span className="text-xs text-sub">{BASIS_ISSUE_PREFIX}</span>
         <Link
           to={basisIssueLink(packageId, observed.issue.id, updateId)}
-          className="font-medium text-indigo-700 underline"
+          className="font-medium text-accent underline underline-offset-2"
         >
           {observed.issue.title}
         </Link>
       </p>
       <p>{observed.evidenceLabel}</p>
-      <p className="text-gray-700">
+      <p className="text-sub">
         {BASE_UPDATE_PREFIX}: {base.label} ({BASE_DATE_PREFIX} {formatShortDate(base.baseDate)}
         {base.baseDateEstimated ? ` · ${ESTIMATED_DATE_NOTE}` : ''})
       </p>
       <CountLines counts={observed.counts} />
       {diffs.length > 0 && (
-        <ul className="space-y-0.5 text-sm font-medium text-orange-900">
-          {diffs.map(({ basis, current }) => (
-            <li key={basis.market}>{compareLine(basis, current)}</li>
-          ))}
-        </ul>
+        <Callout tone="orange" className="px-3 py-2">
+          <ul className="space-y-0.5 font-medium tabular-nums">
+            {diffs.map(({ basis, current }) => (
+              <li key={basis.market}>{compareLine(basis, current)}</li>
+            ))}
+          </ul>
+        </Callout>
       )}
       {basisInquiry !== currentInquiry ? (
-        <p className="font-medium text-orange-900">{inquiryCompareText(basisInquiry, currentInquiry)}</p>
+        <Callout tone="orange" className="px-3 py-2">
+          <p className="font-medium tabular-nums">{inquiryCompareText(basisInquiry, currentInquiry)}</p>
+        </Callout>
       ) : (
         <p>{inquiryText(basisInquiry)}</p>
       )}
@@ -169,23 +176,23 @@ function LinkedBody({
     return (
       <>
         <p className="flex flex-wrap items-center gap-1.5">
-          <Badge tone="info">{LINKED_POSSIBILITY}</Badge>
+          <Badge tone="blue">{LINKED_POSSIBILITY}</Badge>
           <span>{linkedChangeText(linked.updateLabel, linked.title)}</span>
           {linked.synthetic && <SyntheticBadge />}
         </p>
-        <p className="text-xs text-gray-600">{LINKED_POSSIBILITY_NOTE}</p>
+        <p className="text-xs text-sub">{LINKED_POSSIBILITY_NOTE}</p>
       </>
     )
   }
   if (item.basisType === 'MANUAL' && item.clauses.length > 0) {
     return (
       <>
-        <p className="text-xs text-gray-600">{MANUAL_CLAUSES_NOTE}</p>
+        <p className="text-xs text-sub">{MANUAL_CLAUSES_NOTE}</p>
         <ClauseItems clauses={item.clauses} onOpenClause={onOpenClause} />
       </>
     )
   }
-  return <p className="text-gray-500">{NO_LINKED_CHANGE}</p>
+  return <p className="text-faint">{NO_LINKED_CHANGE}</p>
 }
 
 function ActionBody({ item }: { item: PrepCardItem }) {
@@ -194,16 +201,16 @@ function ActionBody({ item }: { item: PrepCardItem }) {
   return (
     <>
       <div className="space-y-0.5">
-        <p className="text-xs text-gray-600">{PRE_CHECK_PREFIX}</p>
+        <p className="text-xs text-sub">{PRE_CHECK_PREFIX}</p>
         <p className="line-clamp-2">{item.editable.preCheckRequest}</p>
       </div>
       <p>{TEMPLATES_READY_TEXT}</p>
-      <p className="text-xs text-gray-500">{FULL_TEXT_NOTE}</p>
+      <p className="text-xs text-sub">{FULL_TEXT_NOTE}</p>
       {labels.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-gray-600">{RECORD_PREFIX}</span>
+          <span className="text-xs text-sub">{RECORD_PREFIX}</span>
           {labels.map((label) => (
-            <Badge key={label} tone="success">
+            <Badge key={label} tone="green">
               {label}
             </Badge>
           ))}
@@ -233,35 +240,35 @@ export function PrepItemBlock({
   return (
     <article
       aria-label={change.title}
-      className={`min-w-0 space-y-3 rounded-lg border bg-white p-3 break-words ${
-        selected ? 'border-indigo-400 ring-1 ring-indigo-300' : 'border-gray-200'
+      className={`min-w-0 space-y-4 border-l-2 py-8 pl-4 break-words first:pt-6 ${
+        selected ? 'border-accent' : 'border-transparent'
       }`}
     >
       <header className="space-y-1.5">
-        <h3 className="text-base font-semibold text-gray-900">{change.title}</h3>
+        <h3 className="text-body font-semibold leading-[1.4] text-ink">{change.title}</h3>
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge>{changeKindLabel(change.kind)}</Badge>
           {change.synthetic && <SyntheticBadge />}
           <DraftStatusBadge status={item.status} />
         </div>
-        <p className="text-sm text-gray-800">{change.description}</p>
+        <p className="text-sm text-sub">{change.description}</p>
       </header>
 
       <div className="space-y-1 text-sm">
         <p className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-gray-600">{BASIS_PREFIX}</span>
-          <Badge tone="info">{basisTypeLabel(item.basisType)}</Badge>
+          <span className="text-xs text-sub">{BASIS_PREFIX}</span>
+          <Badge tone="blue">{basisTypeLabel(item.basisType)}</Badge>
         </p>
-        {item.basisReason && <p className="text-gray-800">{item.basisReason}</p>}
+        {item.basisReason && <p className="text-ink">{item.basisReason}</p>}
         {basisClauses.length > 0 && (
           <div className="space-y-1">
-            <p className="text-xs text-gray-600">{BASIS_CLAUSES_PREFIX}</p>
+            <p className="text-xs text-sub">{BASIS_CLAUSES_PREFIX}</p>
             <ClauseItems clauses={basisClauses} onOpenClause={onOpenClause} />
           </div>
         )}
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-3">
+      <div className="grid min-w-0 grid-cols-1 lg:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
         <SubSection title={SECTION_OBSERVED}>
           <ObservedBody observed={item.observed} packageId={packageId} updateId={updateId} />
         </SubSection>
@@ -274,11 +281,11 @@ export function PrepItemBlock({
       </div>
 
       <div className="space-y-1 text-sm">
-        <h4 className="text-xs font-semibold text-gray-700">{SECTION_EXPECTED}</h4>
+        <h4 className="text-xs leading-[1.4] font-medium text-sub">{SECTION_EXPECTED}</h4>
         {item.editable.expectedInquiries.length === 0 ? (
-          <p className="text-gray-500">{NO_EXPECTED}</p>
+          <p className="text-faint">{NO_EXPECTED}</p>
         ) : (
-          <ul className="list-disc space-y-0.5 pl-5 text-gray-900">
+          <ul className="list-disc space-y-0.5 pl-5 text-ink">
             {item.editable.expectedInquiries.map((text, i) => (
               <li key={`${i}-${text}`}>{text}</li>
             ))}
@@ -286,20 +293,20 @@ export function PrepItemBlock({
         )}
       </div>
       <div className="space-y-1 text-sm">
-        <h4 className="text-xs font-semibold text-gray-700">{SECTION_WATCH}</h4>
-        <p className="text-gray-900">{item.editable.watchItem}</p>
+        <h4 className="text-xs leading-[1.4] font-medium text-sub">{SECTION_WATCH}</h4>
+        <p className="text-ink">{item.editable.watchItem}</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <Button
-          variant={selected ? 'secondary' : 'primary'}
+          variant="secondary"
           aria-label={selectItemAria(change.title)}
           aria-pressed={selected}
           onClick={onSelect}
         >
           {SELECT_ITEM_LABEL}
         </Button>
-        {selected && <span className="text-xs text-gray-600">{SELECTED_ITEM_LABEL}</span>}
+        {selected && <span className="text-xs text-sub">{SELECTED_ITEM_LABEL}</span>}
       </div>
     </article>
   )

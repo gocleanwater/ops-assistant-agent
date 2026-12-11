@@ -10,6 +10,8 @@ import {
   TypeBadge,
   UrgencyBadge,
 } from '@/components/Badge'
+import { Button } from '@/components/Button'
+import { Callout } from '@/components/Callout'
 import { CountLines } from '@/components/CountLines'
 import { ErrorNotice, LoadingBlock, StaleNote } from '@/components/Feedback'
 import { Section } from '@/components/Section'
@@ -91,10 +93,10 @@ export function IssueDetail({
   if (issue.isError) {
     if (isApiError(issue.error) && issue.error.status === NOT_FOUND_STATUS) {
       return (
-        <div role="alert" className="space-y-1 rounded-lg border border-gray-300 bg-white p-3 text-sm">
-          <p className="font-semibold text-gray-900">{ISSUE_NOT_FOUND}</p>
-          <p className="break-words text-gray-700">{issue.error.message}</p>
-        </div>
+        <Callout tone="gray" role="alert" className="space-y-1">
+          <p className="font-semibold text-ink">{ISSUE_NOT_FOUND}</p>
+          <p className="break-words text-sub">{issue.error.message}</p>
+        </Callout>
       )
     }
     return <ErrorNotice error={issue.error} onRetry={() => void issue.refetch()} />
@@ -120,7 +122,7 @@ export function IssueDetail({
   const missingLabel = data.missingInfo.find((m) => m.infoKey === missingKey)?.label ?? null
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-8">
       <IssueHeader issue={data} />
       <Section title={SECTION_SUMMARY}>
         <SummaryBody issue={data} />
@@ -129,30 +131,34 @@ export function IssueDetail({
         <ImpactBody issue={data} />
       </Section>
       <Section title={SECTION_COUNTS}>
-        <p className="text-sm text-gray-900">
+        <p className="text-body text-ink">
           {channelCountsText(data.channelCounts.review, data.channelCounts.inquiry)}
         </p>
         <AffectedVersionsTable versions={data.affectedVersions} />
       </Section>
       <Section title={SECTION_MISSING} aside={data.manualStale ? <StaleNote /> : undefined}>
         {data.missingInfo.length === 0 ? (
-          <p className="text-sm text-gray-500">{NO_MISSING_INFO}</p>
+          <p className="text-sm text-faint">{NO_MISSING_INFO}</p>
         ) : (
-          <ul className="space-y-2 text-sm text-gray-900">
+          <ul className="divide-y divide-line text-sm text-ink">
             {data.missingInfo.map((row) => (
-              <li key={row.infoKey} className="flex flex-wrap items-center gap-1.5 break-words">
+              <li key={row.infoKey} className="flex flex-wrap items-center gap-1.5 py-2 break-words">
                 <span>{missingInfoText(row.label, row.required)}</span>
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   aria-label={missingButtonLabel(row.label, row.missing)}
                   aria-pressed={missingKey === row.infoKey}
                   onClick={() => filterMissing(row.infoKey)}
-                  className="inline-flex min-h-8 items-center rounded-md border border-indigo-300 bg-white px-2 font-semibold text-indigo-800 underline hover:bg-indigo-50"
+                  className="tabular-nums"
                 >
                   {row.missing}건
-                </button>
+                </Button>
                 <span>{' 미확인'}</span>
-                <ClauseButton clause={row.clause} onOpen={setClauseId} />
+                <span className="ml-auto">
+                  <ClauseButton clause={row.clause} onOpen={setClauseId} />
+                </span>
               </li>
             ))}
           </ul>
@@ -178,11 +184,12 @@ export function IssueDetail({
 function IssueHeader({ issue }: { issue: IssueDetailData }) {
   const base = issue.impact.baseUpdate
   return (
-    <header className="min-w-0 space-y-2 rounded-lg border border-gray-200 bg-white p-3">
-      <h2 className="break-words text-base font-semibold text-gray-900">{issue.title}</h2>
+    <header className="min-w-0 space-y-3 border-b border-line pb-4">
+      <h2 className="text-title font-bold break-words text-ink max-xl:text-2xl">{issue.title}</h2>
+      {/* 속성 이름을 새로 만들지 않고 예전 문구·순서 그대로 꼬리표 한 줄 + 기준 업데이트 한 줄로 둔다 */}
       <div className="flex flex-wrap items-center gap-1.5">
         <TypeBadge type={issue.typeLabel} />
-        <span className="inline-flex items-center gap-1 text-xs text-gray-700">
+        <span className="inline-flex items-center gap-1 text-xs text-sub">
           <span>{URGENCY_PREFIX}</span>
           <UrgencyBadge urgency={issue.urgency} />
         </span>
@@ -190,7 +197,7 @@ function IssueHeader({ issue }: { issue: IssueDetailData }) {
         {issue.hasSynthetic && <Badge tone="synthetic">{HAS_SYNTHETIC_NOTE}</Badge>}
         {issue.empty && <Badge>{EMPTY_ISSUE_NOTE}</Badge>}
       </div>
-      <p className="break-words text-sm text-gray-700">
+      <p className="break-words text-sm text-sub">
         {base
           ? `기준 업데이트: ${base.label} (기준일 ${formatShortDate(base.baseDate)}${
               base.baseDateEstimated ? ` · ${ESTIMATED_DATE_NOTE}` : ''
@@ -203,14 +210,14 @@ function IssueHeader({ issue }: { issue: IssueDetailData }) {
 
 function SummaryBody({ issue }: { issue: IssueDetailData }) {
   if (issue.origin === 'VISITOR') {
-    return <p className="text-sm text-gray-500">{NO_INTERPRETATION}</p>
+    return <p className="text-sm text-faint">{NO_INTERPRETATION}</p>
   }
   if (issue.summary === null) {
-    return <p className="text-sm text-gray-500">{NO_SUMMARY}</p>
+    return <p className="text-sm text-faint">{NO_SUMMARY}</p>
   }
   return (
-    <div className="space-y-1">
-      <p className="break-words text-sm text-gray-900">{issue.summary}</p>
+    <div className="space-y-2">
+      <p className="text-body break-words text-ink">{issue.summary}</p>
       {issue.summaryStale && <StaleNote />}
     </div>
   )
@@ -220,11 +227,11 @@ function ImpactBody({ issue }: { issue: IssueDetailData }) {
   const { impact } = issue
   const related = impact.relatedChangeItem
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="space-y-1">
         <CountLines counts={impact.counts} showVersionUnknown />
         {impact.counts.length > 0 && (
-          <ul aria-label="비교 기간" className="space-y-0.5 text-xs text-gray-500">
+          <ul aria-label="비교 기간" className="space-y-0.5 text-xs text-sub">
             {impact.counts.map((c) => (
               <li key={c.market} className="break-words">
                 {c.market} 기간: 전 {period(c.before.from, c.before.to)} · 후{' '}
@@ -234,33 +241,33 @@ function ImpactBody({ issue }: { issue: IssueDetailData }) {
           </ul>
         )}
         {impact.baseUpdate?.baseDateEstimated && (
-          <p className="text-xs text-gray-600">{ESTIMATED_COMPARE_NOTE}</p>
+          <p className="text-xs text-sub">{ESTIMATED_COMPARE_NOTE}</p>
         )}
       </div>
       {impact.overlaps.length > 0 && (
-        <p className="break-words text-sm text-gray-700">
+        <p className="break-words text-sm text-sub">
           {overlapsText(
             impact.overlaps.map((o) => ({ label: o.label, shortDate: formatShortDate(o.baseDate) })),
           )}
         </p>
       )}
-      <div className="space-y-1">
+      <div className="space-y-2">
         {issue.origin === 'VISITOR' ? (
-          <p className="text-sm text-gray-500">{NO_INTERPRETATION}</p>
+          <p className="text-sm text-faint">{NO_INTERPRETATION}</p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-1.5 text-sm text-gray-900">
+            <div className="flex flex-wrap items-center gap-1.5 text-body text-ink">
               {related ? (
                 <>
                   <span className="break-words">{relatedItemText(related.title)}</span>
                   {related.synthetic && <SyntheticBadge />}
                 </>
               ) : (
-                <span className="text-gray-500">{NO_RELATED_ITEM}</span>
+                <span className="text-faint">{NO_RELATED_ITEM}</span>
               )}
               {impact.evidenceInsufficient && <Badge tone="warn">{EVIDENCE_INSUFFICIENT}</Badge>}
             </div>
-            {impact.reason && <p className="break-words text-sm text-gray-700">{impact.reason}</p>}
+            {impact.reason && <p className="text-body break-words text-sub">{impact.reason}</p>}
             {impact.stale && <StaleNote />}
           </>
         )}
@@ -275,7 +282,7 @@ function AffectedVersionsTable({ versions }: { versions: IssueDetailData['affect
     <table className="mt-2 w-full table-fixed border-collapse text-left text-sm">
       <caption className="sr-only">영향받는 버전</caption>
       <thead>
-        <tr className="border-b border-gray-200 text-xs text-gray-500">
+        <tr className="border-b border-line text-xs text-sub">
           <th scope="col" className="py-1 pr-2 font-medium">
             영향받는 버전
           </th>
@@ -286,9 +293,9 @@ function AffectedVersionsTable({ versions }: { versions: IssueDetailData['affect
       </thead>
       <tbody>
         {versions.map((v, i) => (
-          <tr key={`${v.version ?? 'unknown'}-${i}`} className="border-b border-gray-100">
+          <tr key={`${v.version ?? 'unknown'}-${i}`} className="border-b border-line">
             <td className="break-words py-1 pr-2">{v.version ?? VERSION_UNKNOWN}</td>
-            <td className="py-1 text-right">{v.count}건</td>
+            <td className="py-1 text-right tabular-nums">{v.count}건</td>
           </tr>
         ))}
       </tbody>
@@ -304,17 +311,17 @@ function ActionsBody({
   onOpenClause: (clauseId: string) => void
 }) {
   if (issue.origin === 'VISITOR') {
-    return <p className="text-sm text-gray-500">{NO_INTERPRETATION}</p>
+    return <p className="text-sm text-faint">{NO_INTERPRETATION}</p>
   }
   if (issue.actions.length === 0) {
-    return <p className="text-sm text-gray-500">{NO_ACTIONS}</p>
+    return <p className="text-sm text-faint">{NO_ACTIONS}</p>
   }
   return (
-    <ul className="space-y-2">
+    <ul className="divide-y divide-line">
       {issue.actions.map((action: IssueAction, i) => (
-        <li key={`${action.kind}-${i}`} className="space-y-1 text-sm text-gray-900">
+        <li key={`${action.kind}-${i}`} className="space-y-1 py-2 text-body text-ink">
           <p className="break-words">{action.text}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-700">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sub">
             <ClauseButton clause={action.clause} onOpen={onOpenClause} />
             <span>담당: {action.owner ?? NO_INFO}</span>
             <span>기한: {action.due ?? NO_INFO}</span>

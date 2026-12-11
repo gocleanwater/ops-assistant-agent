@@ -3,6 +3,7 @@
 
 import type { ChannelCounts, DraftApproval, DraftKind, RejectReason } from '@/api/types'
 import { Badge } from '@/components/Badge'
+import { Callout } from '@/components/Callout'
 import { CountLines } from '@/components/CountLines'
 import { formatDateTime } from '@/lib/format'
 import { severityLabel } from '@/lib/labels'
@@ -73,12 +74,8 @@ export function ApprovalRecord({
       rejectReasons?.find((reason) => reason.code === approval.rejectReasonCode)?.label ??
       approval.rejectReasonCode
     return (
-      <div
-        role="group"
-        aria-label={REJECTED_TITLE}
-        className="min-w-0 space-y-1 rounded-md border border-gray-300 bg-gray-50 p-2 text-sm break-words"
-      >
-        <p className="font-semibold text-gray-800">{REJECTED_TITLE}</p>
+      <Callout tone="red" role="group" aria-label={REJECTED_TITLE} className="min-w-0 space-y-1">
+        <p className="font-semibold">{REJECTED_TITLE}</p>
         {reasonLabel && (
           <p>
             {REJECT_REASON_RECORD_LABEL}: {reasonLabel}
@@ -87,10 +84,10 @@ export function ApprovalRecord({
         {approval.rejectReasonText && (
           <p className="whitespace-pre-wrap">{approval.rejectReasonText}</p>
         )}
-        <p className="text-xs text-gray-600">
+        <p className="text-xs">
           {REJECTED_AT_LABEL} {formatDateTime(approval.decidedAt)}
         </p>
-      </div>
+      </Callout>
     )
   }
 
@@ -102,31 +99,27 @@ export function ApprovalRecord({
   const showCompare = inquiryChanged || postDiff !== 0
 
   return (
-    <div
-      role="group"
-      aria-label={approval.recordLabel}
-      className="min-w-0 space-y-3 rounded-md border border-green-300 bg-green-50 p-2 text-sm break-words"
-    >
+    <Callout tone="green" role="group" aria-label={approval.recordLabel} className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge tone="success">{approval.recordLabel}</Badge>
-        <span className="font-medium text-gray-800">
+        <span className="font-medium">
           {approval.edited ? APPROVED_EDITED : APPROVED_PLAIN}
         </span>
       </div>
-      <p className="text-xs text-gray-700">
+      <p className="text-xs">
         {DECIDED_AT_LABEL} {formatDateTime(approval.decidedAt)}
       </p>
       <section className="space-y-2">
-        <h4 className="text-xs font-semibold text-gray-700">{RECORDED_BODY_LABEL}</h4>
+        <h4 className="text-xs font-semibold">{RECORDED_BODY_LABEL}</h4>
         <RecordedBody kind={kind} editable={approval.body.editable} />
       </section>
       <section className="space-y-1">
-        <h4 className="text-xs font-semibold text-gray-700">{COUNTS_AT_DECISION_LABEL}</h4>
+        <h4 className="text-xs font-semibold">{COUNTS_AT_DECISION_LABEL}</h4>
         <CountLines counts={approval.countsAtDecision} showVersionUnknown />
       </section>
       {showCompare && (
         <section className="space-y-1">
-          <h4 className="text-xs font-semibold text-gray-700">{AT_DECISION_VS_NOW_LABEL}</h4>
+          <h4 className="text-xs font-semibold">{AT_DECISION_VS_NOW_LABEL}</h4>
           {inquiryChanged && (
             <p>
               {inquiryChangeLine(
@@ -138,6 +131,6 @@ export function ApprovalRecord({
           {postDiff !== 0 && <p>{postChangeLine(postDiff)}</p>}
         </section>
       )}
-    </div>
+    </Callout>
   )
 }
