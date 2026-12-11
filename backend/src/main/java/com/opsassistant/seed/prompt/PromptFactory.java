@@ -63,6 +63,7 @@ public class PromptFactory {
 	private final String actionsSchema;
 	private final String ticketSchema;
 	private final String questionSchema;
+	private final String prepItemSchema;
 
 	public PromptFactory(OpsProperties ops) {
 		if (ops.maxOutputTokens() == null) {
@@ -73,7 +74,7 @@ public class PromptFactory {
 		for (String name : List.of("type-judge-system", "type-judge-user", "grouping-system", "grouping-user",
 				"summary-system", "summary-user", "impact-system", "impact-user", "impact-retry", "info-check-system",
 				"info-check-user", "actions-system", "actions-user", "ticket-system", "ticket-user", "question-system",
-				"question-user")) {
+				"question-user", "prep-item-system", "prep-item-user", "prep-item-retry")) {
 			texts.put(name, load(name).strip());
 		}
 
@@ -110,6 +111,17 @@ public class PromptFactory {
 				"severity", enumProp(Severity.values()),
 				"severityReason", string())));
 		questionSchema = json(object(props("body", string())));
+		prepItemSchema = json(object(props(
+				"basisIssueId", string(),
+				"basisClauseIds", array(string()),
+				"basisIssueReason", string(),
+				"basisClauseReason", string(),
+				"expectedInquiries", array(string()),
+				"preCheckRequest", string(),
+				"answerTemplateKo", string(),
+				"answerTemplateJa", string(),
+				"answerTemplateJaKo", string(),
+				"watchItem", string())));
 	}
 
 	// ---- 호출 ----
@@ -206,7 +218,37 @@ public class PromptFactory {
 		return call(CallType.QUESTION, "question-system", user, questionSchema);
 	}
 
+	/** 준비 카드 항목 하나(3.6). 변경 항목은 &lt;release_note&gt;로, 후보 이슈 요약은 &lt;issue_summary&gt;로 감싼다. */
+	public LlmCall prepItem(ChangeItemInput item, List<PrepCandidateInput> candidates, List<ClauseInput> clauses) {
+		String list = candidates.isEmpty() ? "(후보 이슈 없음)"
+				: candidates.stream().map(this::prepCandidate).collect(Collectors.joining("\n\n"));
+		String user = fill("prep-item-user", Map.of(
+				"item", changeItem(item),
+				"candidates", list,
+				"clauses", clauses(clauses)));
+		return call(CallType.PREP_ITEM, "prep-item-system", user, prepItemSchema);
+	}
+
+	/** 앞 응답의 서술 칸에 "예측"이 있었을 때 한 번 다시 요청한다. */
+	public LlmCall prepItemRetry(ChangeItemInput item, List<PrepCandidateInput> candidates, List<ClauseInput> clauses) {
+		LlmCall first = prepItem(item, candidates, clauses);
+		return new LlmCall(first.type(), first.system(), first.user() + "\n\n" + texts.get("prep-item-retry"),
+				first.outputSchemaJson(), first.maxOutputTokens());
+	}
+
 	// ---- 입력 글 만들기 ----
+
+	private String prepCandidate(PrepCandidateInput c) {
+		ChangeItemInput related = c.relatedChangeItem();
+		String relatedLine = related == null ? "관련 가능성 항목 없음"
+				: "관련 가능성 항목: " + plain(related.id()) + " / 종류: " + related.kind() + " / 제목: "
+						+ plain(related.title());
+		return "이슈 ID: " + plain(c.issueId()) + "\n"
+				+ "이름: " + plain(c.title()) + "\n"
+				+ TagSanitizer.wrap(ISSUE_SUMMARY, c.summary()) + "\n"
+				+ "마켓별 전후 건수와 판정\n" + counts(c.counts() == null ? List.of() : c.counts()) + "\n"
+				+ relatedLine;
+	}
 
 	private LlmCall call(CallType type, String systemName, String user, String schema) {
 		String system = guard + "\n\n" + texts.get(systemName);
