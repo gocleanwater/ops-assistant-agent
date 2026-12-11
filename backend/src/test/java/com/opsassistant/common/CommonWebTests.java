@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.opsassistant.support.EmbeddedPostgresConfig;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +45,16 @@ class CommonWebTests {
 				.andExpect(jsonPath("$.code").value("VISITOR_ID_REQUIRED"));
 		mvc.perform(get("/test-support/visitor").header("X-Visitor-Id", "1-1-1-1-1"))
 				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void visitorHeaderMustBeCanonical8_4_4_4_12Hex() throws Exception {
+		for (String bad : List.of("+0000000-0000-0000-0000-000000000000", "000000000-000-0000-0000-000000000000",
+				"0000000g-0000-0000-0000-000000000000")) {
+			mvc.perform(get("/test-support/visitor").header("X-Visitor-Id", bad))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.code").value("VISITOR_ID_REQUIRED"));
+		}
 	}
 
 	@Test

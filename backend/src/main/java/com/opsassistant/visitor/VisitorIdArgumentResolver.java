@@ -4,7 +4,6 @@ import com.opsassistant.common.error.ApiException;
 import com.opsassistant.common.error.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.core.MethodParameter;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -21,6 +20,9 @@ public class VisitorIdArgumentResolver implements HandlerMethodArgumentResolver 
 	public static final String HEADER = "X-Visitor-Id";
 	public static final String QUERY_PARAM = "visitorId";
 
+	/** 표준 형식 8-4-4-4-12 16진수만 받는다(UUID.fromString은 부호·자리 수가 다른 값도 받는다). */
+	private static final Pattern CANONICAL_UUID = Pattern
+			.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 	private static final Pattern SSE_PATH = Pattern.compile("/api/v1/runs/[^/]+/events");
 
 	@Override
@@ -48,12 +50,7 @@ public class VisitorIdArgumentResolver implements HandlerMethodArgumentResolver 
 	}
 
 	static String normalize(String raw) {
-		if (raw == null || raw.length() != 36) {
-			throw new ApiException(ErrorCode.VISITOR_ID_REQUIRED);
-		}
-		try {
-			UUID.fromString(raw);
-		} catch (IllegalArgumentException e) {
+		if (raw == null || !CANONICAL_UUID.matcher(raw).matches()) {
 			throw new ApiException(ErrorCode.VISITOR_ID_REQUIRED);
 		}
 		return raw.toLowerCase(Locale.ROOT);
