@@ -1,0 +1,91 @@
+# develop에 push되면 바뀐 폴더(frontend, backend)만 연구실 서버에 올린다.
+# 서버 쪽 일은 ~/deploy/deploy.sh 가 한다. 배포 키는 그 스크립트만 실행할 수 있다.
+# 필요한 시크릿: DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS
+name: 서버 배포
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: 올릴 대상
+        type: choice
+        default: frontend,backend
+        options:
+          - frontend,backend
+          - frontend
+          - backend
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 올릴 대상 정하기
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TARGETS: ${{ inputs.targets }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            targets="$INPUT_TARGETS"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            targets=""
+            echo "$changed" | grep -q '^frontend/' && targets="frontend"
+            echo "$changed" | grep -q '^backend/' && targets="${targets:+$targets,}backend"
+          else
+            targets="frontend,backend"
+          fi
+          [ -f frontend/package.json ] || targets=$(echo "$targets" | sed -E 's/(^|,)frontend//; s/^,//')
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+          echo "올릴 대상: ${targets:-없음}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Node 준비
+        if: contains(steps.plan.outputs.targets, 'frontend')
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 프론트 린트·테스트·빌드
+        if: contains(steps.plan.outputs.targets, 'frontend')
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm test
+          npm run build
+
+      - name: 서버에 올리기
+        if: steps.plan.outputs.targets != ''
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          TARGETS: ${{ steps.plan.outputs.targets }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 "$DEPLOY_USER@$DEPLOY_HOST" "deploy $GITHUB_SHA $TARGETS"
