@@ -1236,3 +1236,151 @@ describe('고정 데이터 불변식', () => {
     expect((await api.getIssue('ISS-009')).urgency).toBe('LOW')
   })
 })
+
+// 계약에 없는 목록이라 가짜 응답 모드에서만 있다(ApiClient.getNotGrouped)
+describe('묶지 않은 글 전부 (가짜 응답 모드 전용)', () => {
+  const notGroupedFixtures = POSTS.filter(
+    (post) => post.seedRole === 'INITIAL' && post.result === 'NOT_GROUPED',
+  )
+
+  it('긴급도와 상관없이 NOT_GROUPED 글 전부를 긴급도 → 날짜 늦은 순 → ID 순으로 준다', async () => {
+    const { api } = setup()
+    const first = await api.getNotGrouped!(PACKAGE_ID)
+    expect(first.total).toBe(notGroupedFixtures.length)
+    expect(first.total).toBe(29)
+    expect([first.page, first.size, first.items.length]).toEqual([0, 20, 20])
+    expect(first.items.slice(0, 10).map((post) => [post.id, post.urgency])).toEqual([
+      ['R-00496', 'HIGH'],
+      ['Q-014', 'HIGH'],
+      ['R-00455', 'HIGH'],
+      ['R-00399', 'HIGH'],
+      ['R-00328', 'HIGH'],
+      ['Q-010', 'NORMAL'],
+      ['Q-027', 'NORMAL'],
+      ['Q-023', 'NORMAL'],
+      ['R-00512', 'NORMAL'],
+      ['R-00508', 'NORMAL'],
+    ])
+    expect(first.items.every((post) => post.result === 'NOT_GROUPED' && post.issueId === null)).toBe(true)
+    // 긴급 높음 목록은 이 목록의 앞머리와 같다
+    const ungrouped = await api.getUngrouped(PACKAGE_ID)
+    expect(first.items.slice(0, ungrouped.total).map((post) => post.id)).toEqual(
+      ungrouped.items.map((post) => post.id),
+    )
+  })
+
+  it('쪽 나누기는 다른 목록과 같고, 두 쪽을 이으면 전체가 한 번씩 나온다', async () => {
+    const { api } = setup()
+    const first = await api.getNotGrouped!(PACKAGE_ID, { page: 0 })
+    const second = await api.getNotGrouped!(PACKAGE_ID, { page: 1 })
+    expect(second.items).toHaveLength(9)
+    const ids = [...first.items, ...second.items].map((post) => post.id)
+    expect(new Set(ids).size).toBe(29)
+    expect(new Set(ids)).toEqual(new Set(notGroupedFixtures.map((post) => post.id)))
+    const small = await api.getNotGrouped!(PACKAGE_ID, { page: 2, size: 5 })
+    expect(small.items.map((post) => post.id)).toEqual(ids.slice(10, 15))
+    expect((await api.getNotGrouped!(PACKAGE_ID, { page: 9 })).items).toEqual([])
+    await expectApiError(api.getNotGrouped!(PACKAGE_ID, { page: -1 }), 400, 'INVALID_REQUEST')
+    await expectApiError(api.getNotGrouped!('no.such.app'), 404, 'NOT_FOUND')
+  })
+
+  it('처리하지 않은 글(UNPROCESSED), 재생 대기 글, 보류·이슈 글은 들어가지 않는다', async () => {
+    const { api } = setup()
+    const all = await api.getNotGrouped!(PACKAGE_ID, { size: 20 })
+    const rest = await api.getNotGrouped!(PACKAGE_ID, { page: 1, size: 20 })
+    const ids = new Set([...all.items, ...rest.items].map((post) => post.id))
+    expect(ids.has('R-00501')).toBe(false)
+    for (const post of POSTS) {
+      if (post.seedRole === 'PENDING' || post.result !== 'NOT_GROUPED') {
+        expect(ids.has(post.id), post.id).toBe(false)
+      }
+    }
+  })
+
+  it("보류함에서 '그 외로 닫기' 한 글은 긴급도가 낮아도 이 목록에 moved로 들어온다", async () => {
+    const { api } = setup()
+    const response = await api.movePost('R-00331', { target: 'OTHER' })
+    expect(response.post.urgency).toBe('LOW')
+    const all = [
+      ...(await api.getNotGrouped!(PACKAGE_ID)).items,
+      ...(await api.getNotGrouped!(PACKAGE_ID, { page: 1 })).items,
+    ]
+    expect(all).toHaveLength(30)
+    expect(all.find((post) => post.id === 'R-00331')).toMatchObject({
+      result: 'NOT_GROUPED',
+      issueId: null,
+      moved: true,
+    })
+    // 긴급 높음 목록과 건수는 그대로다
+    expect((await api.getUngrouped(PACKAGE_ID)).total).toBe(5)
+    expect((await api.getTimeline(PACKAGE_ID)).ungroupedHighCounts).toEqual({ review: 4, inquiry: 1 })
+  })
+
+  it('방문자마다 따로다: 한 방문자가 닫은 글은 다른 방문자 목록에 없다', async () => {
+    const storage = createMemoryStorage()
+    const first = setup({ storage }).api
+    const second = setup({
+      storage,
+      getVisitorId: () => '11111111-2222-4333-8444-555555555555',
+    }).api
+    await first.movePost('R-00471', { target: 'OTHER' })
+    expect((await first.getNotGrouped!(PACKAGE_ID)).total).toBe(30)
+    expect((await second.getNotGrouped!(PACKAGE_ID)).total).toBe(29)
+    await first.resetVisitor()
+    expect((await first.getNotGrouped!(PACKAGE_ID)).total).toBe(29)
+  })
+})
+
+describe('고정 데이터 불변식: 일반 글(NOT_GROUPED)', () => {
+  // 버그가 아닌 일반 글로 더한 글. 긴급 높음 건수를 바꾸지 않게 HIGH를 두지 않는다
+  const GENERAL_IDS = [
+    ...Array.from({ length: 15 }, (_, i) => `R-${String(502 + i).padStart(5, '0')}`),
+    ...Array.from({ length: 7 }, (_, i) => `Q-${String(23 + i).padStart(3, '0')}`),
+  ]
+
+  it('NOT_GROUPED 글은 이슈가 없고 보류 이유가 없으며 유형이 있다', () => {
+    for (const post of POSTS.filter((p) => p.result === 'NOT_GROUPED')) {
+      expect(post.issueId, post.id).toBeNull()
+      expect(post.holdReason, post.id).toBeNull()
+      expect(post.typeLabel, post.id).not.toBeNull()
+      expect(post.urgency, post.id).not.toBeNull()
+    }
+  })
+
+  it('더한 일반 글은 모두 있고, HIGH가 없고, 이유가 한국어 한 문장이며, 버그 유형·증상이 없다', () => {
+    const byId = new Map(POSTS.map((post) => [post.id, post]))
+    for (const id of GENERAL_IDS) {
+      const post = byId.get(id)
+      expect(post, id).toBeDefined()
+      if (!post) continue
+      expect(post.seedRole, id).toBe('INITIAL')
+      expect(post.result, id).toBe('NOT_GROUPED')
+      expect(post.urgency, id).not.toBe('HIGH')
+      expect(['LOW', 'NORMAL'], id).toContain(post.urgency)
+      expect(['OTHER', 'REPORT'], id).toContain(post.typeLabel)
+      expect(post.symptomKo, id).toBeNull()
+      for (const text of [post.reason, post.urgencyReason]) {
+        expect(text, id).toMatch(/[가-힣]/)
+        expect(text, id).toMatch(/다\.$/)
+        expect(text, id).not.toContain('—')
+      }
+      if (post.channel === 'REVIEW') {
+        expect(post.rating, id).not.toBeNull()
+      }
+    }
+    // 이유 문장은 글마다 조금씩 다르다
+    const reasons = GENERAL_IDS.map((id) => byId.get(id)?.reason)
+    expect(new Set(reasons).size).toBeGreaterThan(GENERAL_IDS.length / 2)
+  })
+
+  it('일반 글은 리뷰와 문의, 일본어와 한국어가 섞여 있고 일본어 리뷰가 가장 많다', () => {
+    const posts = POSTS.filter((post) => GENERAL_IDS.includes(post.id))
+    const count = (pred: (post: (typeof posts)[number]) => boolean) => posts.filter(pred).length
+    const jaReviews = count((p) => p.channel === 'REVIEW' && p.lang === 'ja')
+    expect(jaReviews).toBeGreaterThan(count((p) => p.channel === 'REVIEW' && p.lang === 'ko'))
+    expect(jaReviews).toBeGreaterThan(count((p) => p.channel === 'INQUIRY'))
+    expect(count((p) => p.channel === 'INQUIRY' && p.lang === 'ja')).toBeGreaterThan(0)
+    expect(count((p) => p.channel === 'INQUIRY' && p.lang === 'ko')).toBeGreaterThan(0)
+    expect(count((p) => p.typeLabel === 'REPORT')).toBeGreaterThan(0)
+  })
+})

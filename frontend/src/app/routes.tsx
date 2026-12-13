@@ -5,6 +5,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useMeta } from '@/api/hooks'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { HoldsRoute } from '@/features/holds/HoldsRoute'
+import { NotGroupedRoute } from '@/features/holds/NotGroupedRoute'
 import { UngroupedRoute } from '@/features/holds/UngroupedRoute'
 import { IssueRoute } from '@/features/issue/IssueRoute'
 import { BasisIssueRoute } from '@/features/prepcard/BasisIssueRoute'
@@ -18,6 +19,7 @@ import {
   BASIS_ISSUE_SEGMENT,
   HOLDS_SEGMENT,
   ISSUE_SEGMENT,
+  NOT_GROUPED_SEGMENT,
   PREP_CARDS_SEGMENT,
   PREP_CARD_SEGMENT,
   REPLAY_SEGMENT,
@@ -57,6 +59,7 @@ export function AppRoutes() {
         <Route path={ISSUE_SEGMENT} element={<IssueRoute />} />
         <Route path={HOLDS_SEGMENT} element={<HoldsRoute />} />
         <Route path={UNGROUPED_SEGMENT} element={<UngroupedRoute />} />
+        <Route path={NOT_GROUPED_SEGMENT} element={<NotGroupedRoute />} />
         <Route path={PREP_CARDS_SEGMENT} element={<PrepCardsRoute />} />
         <Route path={PREP_CARD_SEGMENT} element={<PrepCardRoute />} />
         <Route path={BASIS_ISSUE_SEGMENT} element={<BasisIssueRoute />} />

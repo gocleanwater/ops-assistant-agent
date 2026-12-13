@@ -93,6 +93,12 @@ export interface ApiClient {
   getIssuePosts(issueId: string, query?: IssuePostsQuery): Promise<PostPage>
   getHolds(packageId: string, query?: PageQuery): Promise<PostPage>
   getUngrouped(packageId: string, query?: PageQuery): Promise<PostPage>
+  /**
+   * 묶지 않은 글(NOT_GROUPED) 전부. 긴급도와 상관없이, 그 외로 닫은 글도 들어간다.
+   * 계약에 없는 목록이라 가짜 응답 모드에서만 보인다. 실제 서버에서 쓰려면 04-api 변경이 먼저다.
+   * 그래서 선택 메서드로 두고 http 구현은 만들지 않는다. 화면은 이 메서드가 있을 때만 탭을 그린다.
+   */
+  getNotGrouped?(packageId: string, query?: PageQuery): Promise<PostPage>
   getIssueOptions(packageId: string): Promise<IssueOptions>
   movePost(postId: string, request: MoveRequest): Promise<MoveResponse>
   /** clauseId의 `#`은 구현이 `%23`으로 바꿔 보낸다 */

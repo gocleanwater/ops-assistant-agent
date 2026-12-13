@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import { PACKAGE_ID } from '@/api/mock/fixtures'
-import { holdsPath, issuePath, ungroupedPath } from '@/app/paths'
+import { holdsPath, issuePath, notGroupedPath, ungroupedPath } from '@/app/paths'
 import { renderHolds } from './testHelpers'
 
 let restore: (() => void) | undefined
@@ -265,5 +265,121 @@ describe('묶이지 않은 글', () => {
     await waitFor(() => expect(view.getByText('1–5 / 전체 5건')).toBeInTheDocument())
     expect(view.queryByRole('button', { name: /옮기기/ })).not.toBeInTheDocument()
     expect(view.getAllByText('긴급 높음').length).toBeGreaterThanOrEqual(5)
+  })
+})
+
+// 계약에 없는 목록이라 가짜 응답 모드에서만 보이는 탭(ApiClient.getNotGrouped)
+describe('묶지 않은 글 탭', () => {
+  const NOT_GROUPED_TAB = /^묶지 않은 글$/
+
+  it('보류함 탭이 세 개이고, 새 탭에는 건수가 붙지 않으며, 탭으로 오가도 메뉴의 보류함이 켜진다', async () => {
+    const user = userEvent.setup()
+    open(holdsPath(PACKAGE_ID))
+    const tablist = await screen.findByRole('tablist', { name: '보류함 목록' })
+    // 건수가 붙은 뒤에 세면 탭 이름이 안정된다
+    await screen.findByRole('tab', { name: /^보류.*리뷰 \d+ · 문의 \d+/ })
+    const tabs = within(tablist).getAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent?.split('리뷰')[0])).toEqual([
+      '보류',
+      '긴급 높음(묶이지 않음)',
+      '묶지 않은 글',
+    ])
+    expect(tabs[2]).toHaveTextContent(/^묶지 않은 글$/)
+    expect(tabs[2]).toHaveAttribute('aria-selected', 'false')
+
+    await user.click(tabs[2])
+    expect(await screen.findByRole('region', { name: '묶지 않은 글' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '보류함' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: NOT_GROUPED_TAB })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /^보류/ })).toHaveAttribute('aria-selected', 'false')
+    const menu = within(screen.getByRole('navigation', { name: '메뉴' }))
+    expect(menu.getByRole('link', { name: /^보류함/ })).toHaveAttribute('aria-current', 'page')
+
+    await user.click(screen.getByRole('tab', { name: /^긴급 높음\(묶이지 않음\)/ }))
+    expect(await screen.findByRole('region', { name: '긴급 높음(묶이지 않음)' })).toBeInTheDocument()
+  })
+
+  it('안내 문구와 서버가 준 전체 건수, 유형 꼬리표와 판단 이유가 보이고 "옮기기"는 없다', async () => {
+    open(notGroupedPath(PACKAGE_ID))
+    const view = within(await screen.findByRole('region', { name: '묶지 않은 글' }))
+    expect(
+      view.getByText(
+        '이슈에 묶지 않고 유형만 기록한 글입니다. 칭찬, 요청, 과금 의견, 계정 문의와 보류함에서 그 외로 닫은 글이 여기에 모입니다.',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(view.getByText('1–20 / 전체 29건')).toBeInTheDocument())
+    expect(view.queryByRole('button', { name: /옮기기/ })).not.toBeInTheDocument()
+    // 긴급 높음 글이 앞에 오고, 긴급도가 낮은 일반 글은 다음 쪽까지 이어진다
+    expect(view.getAllByText('긴급 높음')).toHaveLength(5)
+    expect(view.getByText('다른 유저의 매너를 알리는 글이라 버그 이슈에 묶지 않았습니다.')).toBeInTheDocument()
+    expect(
+      screen.getByText("이 목록은 보기 전용입니다. 보류함에서 '그 외로 닫기' 한 글도 여기에 나옵니다."),
+    ).toBeInTheDocument()
+  })
+
+  it('다음 쪽으로 넘기면 나머지 글이 나온다', async () => {
+    const user = userEvent.setup()
+    open(notGroupedPath(PACKAGE_ID))
+    const view = within(await screen.findByRole('region', { name: '묶지 않은 글' }))
+    await waitFor(() => expect(view.getByText('1–20 / 전체 29건')).toBeInTheDocument())
+    await user.click(view.getByRole('button', { name: /다음/ }))
+    await waitFor(() => expect(view.getByText('21–29 / 전체 29건')).toBeInTheDocument())
+  })
+
+  it("보류함에서 '그 외로 닫기' 한 글이 묶지 않은 글 탭에 더해진다", async () => {
+    const user = userEvent.setup()
+    open(notGroupedPath(PACKAGE_ID))
+    const before = within(await screen.findByRole('region', { name: '묶지 않은 글' }))
+    await waitFor(() => expect(before.getByText('1–20 / 전체 29건')).toBeInTheDocument())
+
+    await user.click(screen.getByRole('tab', { name: /^보류/ }))
+    await screen.findByRole('button', { name: '글 R-00466 옮기기' })
+    await user.click(moveButton('R-00466'))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('radio', { name: /그 외로 닫기/ }))
+    await user.click(within(dialog).getByRole('button', { name: '확정' }))
+    expect(await screen.findByText('그 외로 닫았습니다')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: NOT_GROUPED_TAB }))
+    const after = within(await screen.findByRole('region', { name: '묶지 않은 글' }))
+    await waitFor(() => expect(after.getByText('1–20 / 전체 30건')).toBeInTheDocument())
+    expect(after.getByText('운영자가 옮김')).toBeInTheDocument()
+  })
+
+  it('긴급 높음 탭에서 오른쪽 화살표로 새 탭을 열면 초점이 새 탭에 남는다', async () => {
+    const user = userEvent.setup()
+    open(ungroupedPath(PACKAGE_ID))
+    const ungroupedTab = await screen.findByRole('tab', { name: /^긴급 높음\(묶이지 않음\)/ })
+    ungroupedTab.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(await screen.findByRole('region', { name: '묶지 않은 글' })).toBeInTheDocument()
+    const tab = screen.getByRole('tab', { name: NOT_GROUPED_TAB })
+    expect(tab).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(tab).toHaveFocus())
+    // 끝에서 오른쪽은 처음 탭으로 돈다
+    await user.keyboard('{ArrowRight}')
+    expect(await screen.findByRole('region', { name: '보류함' })).toBeInTheDocument()
+  })
+
+  describe('getNotGrouped가 없는 클라이언트(실제 서버)', () => {
+    const withoutNotGrouped = (api: Parameters<NonNullable<Parameters<typeof renderHolds>[1]>>[0]) => {
+      const rest = { ...api }
+      delete rest.getNotGrouped
+      return rest
+    }
+
+    it('탭이 두 개뿐이다', async () => {
+      open(holdsPath(PACKAGE_ID), withoutNotGrouped)
+      const tablist = await screen.findByRole('tablist', { name: '보류함 목록' })
+      expect(within(tablist).getAllByRole('tab')).toHaveLength(2)
+      expect(screen.queryByRole('tab', { name: NOT_GROUPED_TAB })).not.toBeInTheDocument()
+    })
+
+    it('새 탭 경로로 들어오면 보류함으로 돌아간다', async () => {
+      open(notGroupedPath(PACKAGE_ID), withoutNotGrouped)
+      expect(await screen.findByRole('region', { name: '보류함' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: '묶지 않은 글' })).not.toBeInTheDocument()
+      expect(await screen.findByRole('tab', { name: /^보류/ })).toHaveAttribute('aria-selected', 'true')
+    })
   })
 })
