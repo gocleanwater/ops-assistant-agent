@@ -326,6 +326,8 @@ export interface Timeline {
   packageId: string
   holdCounts: ChannelCounts
   ungroupedHighCounts: ChannelCounts
+  /** 그 방문자에게 NOT_GROUPED로 보이는 글 전부(긴급도 무관, 그 외로 닫은 글 포함). review + inquiry는 not-grouped 목록의 total과 같다 */
+  notGroupedCounts: ChannelCounts
   pendingPosts: PendingPost[]
   updates: TimelineUpdate[]
   unboundIssues: TimelineIssue[]

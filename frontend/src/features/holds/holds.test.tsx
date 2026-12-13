@@ -270,21 +270,21 @@ describe('묶이지 않은 글', () => {
 
 // 보류함의 세 번째 탭(ApiClient.getNotGrouped)
 describe('묶지 않은 글 탭', () => {
-  const NOT_GROUPED_TAB = /^묶지 않은 글$/
+  const NOT_GROUPED_TAB = /^묶지 않은 글/
 
-  it('보류함 탭이 세 개이고, 새 탭에는 건수가 붙지 않으며, 탭으로 오가도 메뉴의 보류함이 켜진다', async () => {
+  it('보류함 탭이 세 개이고, 새 탭에도 건수가 붙으며, 탭으로 오가도 메뉴의 보류함이 켜진다', async () => {
     const user = userEvent.setup()
     open(holdsPath(PACKAGE_ID))
     const tablist = await screen.findByRole('tablist', { name: '보류함 목록' })
     // 건수가 붙은 뒤에 세면 탭 이름이 안정된다
-    await screen.findByRole('tab', { name: /^보류.*리뷰 \d+ · 문의 \d+/ })
+    await screen.findByRole('tab', { name: /^묶지 않은 글.*리뷰 \d+ · 문의 \d+/ })
     const tabs = within(tablist).getAllByRole('tab')
     expect(tabs.map((tab) => tab.textContent?.split('리뷰')[0])).toEqual([
       '보류',
       '긴급 높음(묶이지 않음)',
       '묶지 않은 글',
     ])
-    expect(tabs[2]).toHaveTextContent(/^묶지 않은 글$/)
+    expect(tabs[2]).toHaveTextContent(/^묶지 않은 글리뷰 \d+ · 문의 \d+$/)
     expect(tabs[2]).toHaveAttribute('aria-selected', 'false')
 
     await user.click(tabs[2])
@@ -324,6 +324,25 @@ describe('묶지 않은 글 탭', () => {
     await waitFor(() => expect(view.getByText('1–20 / 전체 29건')).toBeInTheDocument())
     await user.click(view.getByRole('button', { name: /다음/ }))
     await waitFor(() => expect(view.getByText('21–29 / 전체 29건')).toBeInTheDocument())
+  })
+
+  it("탭 옆 건수 합이 목록의 전체 건수와 같고, '그 외로 닫기' 하면 건수가 하나 늘어난다", async () => {
+    const user = userEvent.setup()
+    open(holdsPath(PACKAGE_ID))
+    const sum = (tab: HTMLElement) => {
+      const m = /리뷰 (\d+) · 문의 (\d+)/.exec(tab.textContent ?? '')
+      return m ? Number(m[1]) + Number(m[2]) : -1
+    }
+    const tab = await screen.findByRole('tab', { name: /^묶지 않은 글.*리뷰/ })
+    expect(sum(tab)).toBe(29)
+
+    await screen.findByRole('button', { name: '글 R-00466 옮기기' })
+    await user.click(moveButton('R-00466'))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('radio', { name: /그 외로 닫기/ }))
+    await user.click(within(dialog).getByRole('button', { name: '확정' }))
+    expect(await screen.findByText('그 외로 닫았습니다')).toBeInTheDocument()
+    await waitFor(() => expect(sum(screen.getByRole('tab', { name: NOT_GROUPED_TAB }))).toBe(30))
   })
 
   it("보류함에서 '그 외로 닫기' 한 글이 묶지 않은 글 탭에 더해진다", async () => {
