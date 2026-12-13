@@ -3,6 +3,8 @@ package com.opsassistant.adapter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.opsassistant.adapter.forbidden.ForbiddenLlmAdapter;
+import com.opsassistant.adapter.forbidden.ForbiddenRagAdapter;
 import com.opsassistant.config.OpsProperties;
 import com.opsassistant.config.OpsProperties.AdapterMode;
 import com.opsassistant.seed.cli.SeedRunner;
@@ -41,6 +43,21 @@ class RealAdapterConfigTests {
 		@Primary
 		SecretEnv fakeSecretEnv() {
 			return Map.of("ANTHROPIC_API_KEY", "test-key-not-real", "RAG_INTERNAL_TOKEN", "test-token-not-real")::get;
+		}
+	}
+
+	@Nested
+	@SpringBootTest
+	@Import({EmbeddedPostgresConfig.class, FakeSecrets.class})
+	class LiveModePorts {
+		@Autowired ApplicationContext context;
+
+		@Test
+		void namedLivePortsUseGuardsWhileOrdinaryOperationsRemainForbidden() {
+			assertThat(context.getBean("liveLlmPort")).isInstanceOf(GuardedLlm.class);
+			assertThat(context.getBean("liveRagSearchPort")).isInstanceOf(RetryingRag.class);
+			assertThat(context.getBean(LlmPort.class)).isInstanceOf(ForbiddenLlmAdapter.class);
+			assertThat(context.getBean(RagSearchPort.class)).isInstanceOf(ForbiddenRagAdapter.class);
 		}
 	}
 
