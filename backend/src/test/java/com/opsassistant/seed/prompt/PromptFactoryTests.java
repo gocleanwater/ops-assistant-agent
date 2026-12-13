@@ -400,4 +400,19 @@ class PromptFactoryTests {
 			assertThat(system).contains(sentence);
 		}
 	}
+
+	/** 발생 단계의 단위: 세부 동작이 아니라 구역·기능. 같은 문제가 동작별로 갈라지지 않게 한다(이슈 54). */
+	static final List<String> GROUPING_STAGE_UNIT = List.of(
+			"발생 단계는 세부 동작이 아니라 구역이나 기능 단위로 본다.",
+			"세부 동작이 다르다는 이유만으로 새 이슈를 만들지 않는다.",
+			"증상은 있는데 발생 단계가 글에 없으면 보류한다(HOLD, 이유: 발생 단계 불명).");
+
+	@Test
+	void fr16_groupingSystemPromptTreatsStageAsAreaOrFeature() {
+		String system = otherCalls("본문", "요약").get("grouping").system();
+
+		for (String sentence : GROUPING_STAGE_UNIT) {
+			assertThat(system).contains(sentence);
+		}
+	}
 }
