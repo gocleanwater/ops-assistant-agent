@@ -41,7 +41,7 @@
 | DB 접근 | Spring Data JPA / Spring Data JDBC / JdbcClient 직접 | **Spring Data JPA, `ddl-auto=validate`** | 하위 에이전트가 가장 틀리지 않고 쓰는 방식이다. `jsonb`·`text[]`는 Hibernate의 `@JdbcTypeCode`로 잇는다. 건수 계산은 SQL이 아니라 메모리의 순수 함수로 하므로 복잡한 쿼리가 거의 없다 |
 | 마이그레이션 | Flyway / Liquibase / `schema.sql` | **Flyway(SQL 파일)** | ERD의 표·열·제약을 SQL 그대로 옮겨 사람이 ERD와 나란히 대조할 수 있다 |
 | 테스트용 DB | ① 내장 PostgreSQL(zonky `embedded-postgres`) / ② Testcontainers / ③ H2(PostgreSQL 모드) / ④ 로컬 PostgreSQL | **① 내장 PostgreSQL**, 안 되면 ④ | ERD가 `jsonb`, `text[]`, 부분 유일 색인, 검사 제약을 쓰므로 H2는 실제와 다르게 돈다. Testcontainers는 Docker가 있어야 한다. 내장 PostgreSQL은 Docker 없이 진짜 PostgreSQL로 테스트가 돈다. Boot 4.2와 맞지 않으면(작업 1-1에서 먼저 확인) ④로 바꾼다 |
-| 로컬 DB(시드 처리) | Homebrew PostgreSQL / Docker | **`brew install postgresql@17`** | 시드 처리 결과를 `pg_dump`로 덤프해야 하므로(D-34) 로컬에 진짜 PostgreSQL과 그 도구가 있어야 한다. **설치는 정수 확인 뒤**(9장 Q2) |
+| 로컬 DB(시드 처리) | Homebrew PostgreSQL / Docker | **`brew install postgresql@17`** | 로컬에서 시드 명령을 미리 돌려 볼 때 쓴다(예: `load-pending` 전 확인). 실제 시드 처리는 배포 서버의 seed 훅이 `process` → 백엔드 재시작 → `verify`로 돌리므로(D-34, `deploy/README.md`) 덤프·복원은 하지 않는다. **설치는 정수 확인 뒤**(9장 Q2) |
 | `draft` 유일 제약 | `NULLS NOT DISTINCT` / 일반 유일 + 부분 유일 색인 | **일반 유일 (`issue_id`, `kind`, `post_id`) + `post_id IS NULL`인 행의 부분 유일 색인 (`issue_id`, `kind`)** | ERD가 둘 다 허용한다. 이 방법은 배포 DB의 PostgreSQL 버전(15 미만일 수 있음)에 묶이지 않는다 |
 | Claude 호출 | Anthropic Java SDK / HTTP 직접 | **Anthropic Java SDK, 구조화 출력** | `backend/CLAUDE.md`가 정했다. 메서드와 옵션은 기억으로 쓰지 않고 작업 3-2에서 최신 SDK 문서로 확인한다 |
 | RAG 호출 | Spring `RestClient` / WebClient | **`RestClient`** | 동기 호출이고 시간 제한 설정이 간단하다 |
@@ -58,7 +58,7 @@
 backend/
 ├── build.gradle.kts, settings.gradle.kts, gradlew, gradle/
 ├── .env.example, .gitignore, Dockerfile(작업 4-8)
-├── scripts/                     check_seed_overlap.py, dump-fixed.sh, restore-fixed.sh
+├── scripts/                     check_seed_overlap.py (덤프·복원 스크립트 dump-fixed.sh·restore-fixed.sh는 만들지 않음. 시드 처리는 서버 seed 훅)
 └── src/
     ├── main/java/com/opsassistant/
     │   ├── OpsAssistantApplication.java
@@ -106,7 +106,7 @@ backend/
 - 예외: 새 글 넣기의 실시간 모드(`ops.live-play.enabled`)는 공개 모드에서도 별도 빈 `liveLlmPort`·`liveRagSearchPort`(진짜 어댑터)를 쓴다. 한도는 `ops.live-play.*`(방문자당 하루 2회, 전체 하루 30회).
 - 시드 처리 서비스(`seed.process`)는 어느 모드에서나 빈으로 뜨지만 HTTP 경로에서 닿지 않는다. 테스트는 `ScriptedLlm`·`ScriptedRag`를 끼워 이 서비스를 직접 부른다.
 - 개발용 데이터는 테스트의 `TestFixtures`와 같은 내용이고, 리뷰 자리에 "테스트용 문장"을 쓴다. 실제 리뷰가 아니며 배포하지 않는다. 배포 서버의 고정 데이터는 실제 시드 처리 결과뿐이다(NFR-11).
-- 시드 명령: `./gradlew bootRun --args='--spring.profiles.active=seed --seed.command=<명령>'`. 명령은 `load`(적재와 `post-ids.csv` 내보내기. 이미 적재된 DB에서는 멈춘다) / `load-pending`(적재가 끝난 DB에 확정표의 새 재생 대기 글만 더한다. 지우는 일이 없고 여러 번 돌려도 같다. 그 뒤 `process`→백엔드 재시작→`verify`. 새 글은 백엔드가 쓰는 스냅샷에 판정이 생긴 뒤에야 타임라인·재생 대상이 된다. 기능명세서 3.5·6.1) / `check`(RAG `/health` 건수 비교와 적재 값 검증) / `process`(③~⑥, 이어서 돌리기) / `reprocess`(고정 데이터와 방문자 상태를 지우고 ②부터. 프롬프트·설정만 고쳤을 때) / `reload`(시드 파일을 고쳤을 때: 적재한 표까지 모두 지우고 ①부터 다시 적재하고 `post-ids.csv`를 다시 내보낸다. 그 뒤 RAG 재색인과 `check`를 거쳐 `process`) / `verify`(시드 처리 끝 검사와 EV-04 값 비교. 덤프 전에 반드시 통과해야 한다) / `measure`(대표 글 10건).
+- 시드 명령: `./gradlew bootRun --args='--spring.profiles.active=seed --seed.command=<명령>'`. 명령은 `load`(적재와 `post-ids.csv` 내보내기. 이미 적재된 DB에서는 멈춘다) / `load-pending`(적재가 끝난 DB에 확정표의 새 재생 대기 글만 더한다. 지우는 일이 없고 여러 번 돌려도 같다. 그 뒤 `process`→백엔드 재시작→`verify`. 새 글은 백엔드가 쓰는 스냅샷에 판정이 생긴 뒤에야 타임라인·재생 대상이 된다. 기능명세서 3.5·6.1) / `check`(RAG `/health` 건수 비교와 적재 값 검증) / `process`(③~⑥, 이어서 돌리기) / `reprocess`(고정 데이터와 방문자 상태를 지우고 ②부터. 프롬프트·설정만 고쳤을 때) / `reload`(시드 파일을 고쳤을 때: 적재한 표까지 모두 지우고 ①부터 다시 적재하고 `post-ids.csv`를 다시 내보낸다. 그 뒤 RAG 재색인과 `check`를 거쳐 `process`) / `verify`(시드 처리 끝 검사와 EV-04 값 비교. 배포 서버의 seed 훅이 `process`와 백엔드 재시작 뒤에 돌린다) / `measure`(대표 글 10건).
 
 ### 3.3 포트
 
@@ -246,7 +246,7 @@ record CountRules(int windowDays, int minDenominator, int increaseMinCount, int 
 | 3-5 | 조회 API: `GET /issues/{id}`, `GET /issues/{id}/posts`(`missingInfoKey`, `at`), `GET /issues/{id}/snapshot?at=basis`, `GET /manual/clauses/{id}`, `GET /drafts/{id}` | `issue/**`, `manual/ClauseController`, `draft/DraftQueryService`, `DraftController` | `issueDetailMatchesApiShape`, `fr21_postListCountEqualsChannelCounts`, `fr28_missingInfoNumberOpensThosePosts`, `nfr04_excerptAtMost200AndNoSourceRef`, `nfr04_unprocessedReviewBodyNeverReturned`, `clauseIdWithEncodedHashResolves`, `draftMatchesApiShape`, `fr30_ticketBeforeAfterEqualsIssueCard`, `fr23_affectedVersionsEqualOnIssueCardAndTicket`, `snapshotHasEmptyDraftsNullCountsVersionAndNoStale`, `snapshotStatusIsVisitorCurrent`, `basisPostsShowFixedResultAndMovedFalse`(방문자가 글을 옮기고 재생한 상태에서), `fr30_visitorIssueHasNoDrafts`, `representativePostsAreAfterPeriodLongestFirstMax3`, `invalidAtOrMissingInfoKeyReturns400`, `invisibleIssueReturns404` | S, `countsVersion` 연결은 O |
 | 3-6 | 결정 API: `POST /drafts/{id}/decision`. 3.5의 잠금, 고칠 수 없는 칸 거부, `countsVersion` 비교와 기록 저장을 한 트랜잭션에서, 이전 기록 `superseded`, 이슈 상태 계산 | `draft/DraftDecisionService`, `DraftController` | `fr33_noCompletionRecordBeforeApproval`, `fr33_ticketRejectKeepsIssueOpen`, `fr33_questionRejectAfterTicketApproveKeepsTicketApproved`, `fr33_rejectRecordHasReason`, `fr33_editingBeforeAfterIsRejectedWithLockedField`, `fr33_staleCountsVersionReturns409ThenSucceedsAfterReload`, `fr34_approvalRecordUnchangedAfterMove`, `fr37_visitorAApprovalInvisibleToVisitorB`, `nfr06_firstVisitHasZeroRecordsAndAllPending`, `approvedDraftCannotBeDecidedAgain`, `rejectedDraftCanBeApprovedLater`, `rejectOtherWithoutTextReturns400`, `sc4_approvalRecordContainsEditedBodyAndSurvivesReload`, `fr32_questionApprovalLeavesRecordedLabel`("기록됨"), `unknownEditableKeyReturnsLockedField`, `concurrentApprovalsCreateOneRecord` | O |
 | 3-7 | 시드 실행 흐름. `check`(RAG `/health`의 `post_count`·`clause_count` 비교, 적재 값 검증), `process`(③→④, 이어서 돌기. 초기 글은 `seed_role = INITIAL`이고 `post_judgment`가 없는 글을 `seed_order` 오름차순으로), `reprocess`·`reload`(3.2), `verify`, `SeedVerifier`(ERD의 검사: 소속과 판정이 같다, NFR-07 ①의 지시문 글이 시연 이슈에 붙지 않았다), EV-04 테스트(요약 파일의 네 값과 코드 값) | `seed/cli/**` | `resumeSkipsPostsWithJudgment`, `reprocessClearsFixedAndVisitorState`, `seedStopsWhenRagHealthCountDiffers`, `verifierFailsWhenMembershipDisagreesWithJudgment`, `initialPostsProcessedInSeedOrder`, `laterPostSeesIssueCreatedByEarlierPost`, `reloadClearsLoadedTablesAndLoadsAgain`, `ev04_seedPlanSummaryEqualsComputedCounts`와 `fr24_case310JpIsIncreaseKrIsLowSample`(둘 다 로컬 DB에 시드 결과가 있을 때만 돈다) | O |
-| 3-8 | **대표 글 10건 측정(NFR-08).** 호출 수와 예상 비용을 먼저 보여 주고 정수의 답을 받은 뒤 돌린다. 결과 표(글별 호출 수, 토큰, 시간, 긴급도와 이유)를 `docs/planning/measure-result.md`에 남기고, `maxOutputTokens`·`retryCount`·`seedProcessLimit`·`budgetLimitUsd`를 정한다(예산 상한은 정수 승인). 그다음 **시드 전체 처리**도 같은 방식으로 묻고 돌린다 | `docs/planning/measure-result.md`, `application.yml` | SC-2의 문의가 "타이틀 복귀 오류"에 붙는지, SC-5 둘째 항목이 "근거 없음"인지, 시연 이슈의 영향 해석이 "GLL 무료 체험 이벤트 시작"을 고르는지 확인(D-31). 다르면 손으로 고치지 않고 정수에게 알린다 | 메인 |
+| 3-8 | **대표 글 10건 측정(NFR-08).** 호출 수와 예상 비용을 먼저 보여 주고 정수의 답을 받은 뒤 돌린다. 결과 표(글별 호출 수, 토큰, 시간, 긴급도와 이유)를 `docs/planning/measure-result.md`에 남기고(**이 파일은 아직 저장소에 없다. 측정 결과 기록 미완료**), `maxOutputTokens`·`retryCount`·`seedProcessLimit`·`budgetLimitUsd`를 정한다(예산 상한은 정수 승인). 그다음 **시드 전체 처리**도 같은 방식으로 묻고 돌린다 | `docs/planning/measure-result.md`, `application.yml` | SC-2의 문의가 "타이틀 복귀 오류"에 붙는지, SC-5 둘째 항목이 "근거 없음"인지, 시연 이슈의 영향 해석이 "GLL 무료 체험 이벤트 시작"을 고르는지 확인(D-31). 다르면 손으로 고치지 않고 정수에게 알린다 | 메인 |
 | 3-9 | 로컬 SC-1·SC-3·SC-4 확인과 단계 리뷰. 서버를 띄워 API를 부르고 확정표의 숫자와 대조 | — | 12-11 완료 조건 3·4. 조건 5는 9장 Q7의 답에 따른다 | O(리뷰), 메인(검증) |
 
 **3-3의 테스트** (모두 `ScriptedLlm`·`ScriptedRag`로)
@@ -270,7 +270,7 @@ record CountRules(int windowDays, int minDenominator, int increaseMinCount, int 
 | 4-5 | 준비 카드 API. 등록(`runId` 돌려주기, 반영은 SSE 끝에서), `GET …/prep-card`, 항목 결정, 모두 승인 | `prepcard/**` | `fr07_registerTwiceYieldsOneCard`, `prepCardNotRegisteredBeforeStreamCompletes`, `itemDecisionBeforeRegisterIs409`, `fr11_oneApprovedOnePendingIsNotReady`, `fr11_twoApprovedIsReady`, `fr11_oneApprovedOneRejectedIsReady`, `fr11_twoRejectedIsRejected`, `fr11_singleItemApprovedIsReady`, `fr11_rejectedItemHasNoReadyLabels`, `fr10_cardCountsUnchangedAfterVisitorMove`, `currentCountsFollowVisitorMoveWithFixedBaseUpdate`, `registerOnNonPlannedUpdateIs400`, `prepCardMatchesApiShape`, `prepCardRunCompletedCarriesPrepCardId`, `timelineRegisteredAndPrepCardStatusAfterRegister`, `itemApprovedTwiceIs409AlreadyDecided`, `rejectedItemCanBeApprovedLater`, `itemUnknownEditableKeyIs400LockedField`, `itemRejectWithoutReasonIs400`, `approveAllBeforeRegisterIs409`, `itemDecisionResponseMatchesApiShape` | S(조회), O(등록·결정) |
 | 4-6 | 되돌리기와 정리. `POST /visitor/reset`(여섯 표), 30일 지난 방문자 상태 지우기 | `visitor/**` | `fr37_resetClearsOnlyThatVisitor`, `fr37_noEndpointWritesFixedData`, `resetRemovesVisitorIssues`, `visitorStateOlderThan30DaysIsPurged_recentKept`(보존 기간은 `ops:` 설정 값) | S |
 | 4-7 | 호출 0회 확인. 호출 횟수를 세는 구현을 끼우고 공개 화면의 모든 요청 종류를 한 번씩 보낸다 | `test/**` | `nfr11_everyPublicRequestKindMakesZeroPortCalls`(조회 전부, 재생, 승인·수정·반려, 옮기기, 등록, 되돌리기) | O |
-| 4-8 | 실제 ⑤·⑥ 실행(먼저 묻는다), 덤프·복원 스크립트(먼저 `verify`를 돌려 실패하면 덤프하지 않는다. 고정 데이터 표만 덤프, 복원 때 방문자 상태 표 비움), `Dockerfile`, CORS, 배포, 배포 URL에서 조회 응답 재기(NFR-10) | `backend/scripts/dump-fixed.sh`, `restore-fixed.sh`, `Dockerfile` | 키가 없고 RAG가 꺼진 배포 서버에서 API가 돈다. 12-12 완료 조건 4·5·6·7 | 메인, S(스크립트) |
+| 4-8 | 실제 ⑤·⑥ 실행(먼저 묻는다), `Dockerfile`, CORS, 배포, 배포 URL에서 조회 응답 재기(NFR-10). 시드 결과는 덤프·복원하지 않고 배포 서버의 seed 훅이 `process` → 백엔드 재시작 → `verify`로 만든다(`deploy/README.md`). 덤프·복원 스크립트는 만들지 않았다 | `Dockerfile`, `deploy/hooks/seed.sh.example` | 키가 없고 RAG가 꺼진 배포 서버에서 API가 돈다. 12-12 완료 조건 4·5·6·7 | 메인, S(스크립트) |
 | 4-9 | 단계 리뷰(전체) | — | — | O |
 
 ### 5단계 — 줄일 첫 후보 (시간이 남을 때만)
@@ -336,7 +336,7 @@ record CountRules(int windowDays, int minDenominator, int increaseMinCount, int 
 | # | 질문 | 추천 | 다른 선택 |
 |---|---|---|---|
 | Q1 | 이슈와 PR을 어떻게 나눌까 | **단계마다 이슈 하나, PR 하나**(1단계는 이미 만든 #22). 단계가 끝나면 PR을 만들고 머지는 정수가 말할 때 한다 | 전체를 이슈 하나로 |
-| Q2 | 이 컴퓨터에 PostgreSQL을 설치해도 되나 (`brew install postgresql@17`). 시드 처리와 `pg_dump`에 필요하다 | **설치한다.** 테스트는 내장 PostgreSQL로 돌려 설치와 무관하게 둔다 | 정수가 이미 쓰는 DB가 있으면 그 주소를 쓴다 |
+| Q2 | 이 컴퓨터에 PostgreSQL을 설치해도 되나 (`brew install postgresql@17`). 로컬에서 시드 명령을 미리 돌려 볼 때 필요하다(배포 결과는 서버 seed 훅이 만들어 `pg_dump`는 쓰지 않는다) | **설치한다.** 테스트는 내장 PostgreSQL로 돌려 설치와 무관하게 둔다 | 정수가 이미 쓰는 DB가 있으면 그 주소를 쓴다 |
 | Q3 | 1단계의 "먼저 올린다"는 어디까지인가 | **`develop`으로 가는 PR까지.** 건희는 `dev` 프로필로 로컬에서 띄워 붙는다(JDK 21만 있으면 됨). 뼈대 배포는 호스팅이 정해지면 4단계 전에 미리 한다 | 1단계부터 배포 URL까지 |
 | Q4 | 배포할 곳 (12-12 전에 필요, 지금 답하지 않아도 된다) | **Render(웹 서비스, Docker) + Neon(PostgreSQL).** 계정은 정수가 만들고 DB 주소와 비밀번호는 환경 변수로만 넣는다 | Railway, Fly.io, 이미 쓰는 곳 |
 | Q5 | 줄일 첫 후보 중 **타임라인의 `ungroupedHighCounts`와 목록의 긴급도 정렬**은 백엔드에서는 이미 세는 값의 필터와 정렬이라 비용이 작다. 반면 `ungroupedHighCounts`는 API 응답에 늘 있어야 하는 필드다 | **건수와 정렬은 1·4단계에서 바로 넣고, 목록 API(`GET …/ungrouped`)만 5단계로 둔다.** 화면에 쓸지는 프론트가 따로 정한다 | 5단계 전까지 `ungroupedHighCounts`를 `null`로 내리고 정렬은 글 수 → ID만 쓴다. 이 경우 `04-api.md`에 한 줄을 더하고 건희에게 알려야 한다 |
@@ -361,5 +361,5 @@ record CountRules(int windowDays, int minDenominator, int increaseMinCount, int 
 - `draft`의 유일 제약은 일반 유일과 부분 유일 색인을 함께 건다(ERD가 허용한 두 방법 중 하나).
 - 겹침 검사 스크립트는 `backend/scripts/check_seed_overlap.py`에 둔다(기능명세서는 `scripts/`라고만 적었고 루트는 이 작업의 범위 밖이다).
 - 개발용 데이터(`dev` 프로필)는 테스트용 문장으로 만든 작은 데이터이고 배포하지 않는다.
-- 측정 결과는 `docs/planning/measure-result.md`에 둔다.
+- 측정 결과는 `docs/planning/measure-result.md`에 둔다. 이 파일은 아직 저장소에 없다(미완료).
 - 2순위의 표와 열은 스키마에만 두고 API 1.7은 만들지 않는다(1장).
