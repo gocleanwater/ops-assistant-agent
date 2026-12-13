@@ -309,6 +309,39 @@ class PendingPostStageTests {
 		assertThat(llm().callCount()).isEqualTo(calls);
 	}
 
+	/** 처리가 끝난 뒤 추가 적재(load-pending)로 들어온 재생 대기 글만 처리하고, 앞서 처리한 글의 결과는 그대로 둔다. */
+	@Test
+	void pendingPostAddedAfterProcessingIsProcessedAlone() {
+		pending("Q-101", "유료 구역 들어가면 튕겨요");
+		scriptAttach("ISS-001", "첫 처리 요약");
+		stage.processAll(PKG);
+		PostJudgment first = judgments.findById("Q-101").orElseThrow();
+		String firstRunId = runs.findByPostId("Q-101").orElseThrow().getId();
+		int firstSteps = runSteps.findByIdRunIdOrderByIdSeq(firstRunId).size();
+		int callsBefore = llm().callCount();
+
+		pending("Q-102", "시간이 갱신이 안 돼요"); // load-pending이 넣은 새 행
+		llm().enqueue(CallType.TYPE_JUDGE, bug("시간 갱신 실패"));
+		llm().enqueue(CallType.GROUPING, attach("ISS-002"));
+		llm().enqueue(CallType.SUMMARY, summary("시간이 갱신되지 않음"));
+		llm().enqueue(CallType.INFO_CHECK,
+				info(keys("DEVICE", "CONFIRMED", "APP_VERSION", "CONFIRMED", "REPRO_STEPS", "CONFIRMED")));
+
+		List<String> done = stage.processAll(PKG);
+
+		assertThat(done).containsExactly("Q-102");
+		assertThat(llm().callCount()).isEqualTo(callsBefore + 4);
+		PostJudgment again = judgments.findById("Q-101").orElseThrow();
+		assertThat(again.getIssueId()).isEqualTo(first.getIssueId());
+		assertThat(again.getResult()).isEqualTo(first.getResult());
+		assertThat(again.getIssueSummaryAfter()).isEqualTo(first.getIssueSummaryAfter());
+		assertThat(runs.findByPostId("Q-101").orElseThrow().getId()).isEqualTo(firstRunId);
+		assertThat(runSteps.findByIdRunIdOrderByIdSeq(firstRunId)).hasSize(firstSteps);
+		assertThat(judgments.findById("Q-102").orElseThrow().getIssueId()).isEqualTo("ISS-002");
+		assertThat(fixedInquiryCount("ISS-001")).isEqualTo(1);
+		assertThat(fixedInquiryCount("ISS-002")).isEqualTo(1);
+	}
+
 	@Test
 	void twoPendingPostsOnSameIssueFailsSeed() {
 		pending("Q-101", "유료 구역 들어가면 튕겨요");
