@@ -43,10 +43,10 @@ d818329c-452e-4bf9-8c09-357ee4ae1652,REVIEW,INITIAL,39,타이틀 복귀 오류,G
 2bac48c2-2424-42fe-aaf0-1b664da206c7,REVIEW,INITIAL,42,타이틀 복귀 오류,GLL 무료 체험 중 이동할 때마다 시스템 오류
 35ed1c71-90aa-44fe-93f5-45e731c9cea4,REVIEW,INITIAL,43,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
 7ce5b0b2-86ee-454b-a1d0-9c8a7fe4e375,REVIEW,INITIAL,44,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
-854bce2b-36c0-43e2-9535-7efe548e2878,REVIEW,INITIAL,45,타이틀 복귀 오류,무엇을 해도 오류가 나고 되돌아감. 발생 단계는 넓지만 증상이 같음
+854bce2b-36c0-43e2-9535-7efe548e2878,REVIEW,INITIAL,45,HOLD,무엇을 해도 오류가 나고 되돌아감. 발생 단계가 글에 없어 보류
 896f4956-c0f8-4d18-83d7-18344fda5c0a,REVIEW,INITIAL,46,아일랜드 확대 표시,아일랜드가 확대된 채 돌아오지 않음
 Q-002,INQUIRY,INITIAL,47,타이틀 복귀 오류,GLL 방 이동 때 오류 뒤 타이틀 복귀(일본어)
-c1545fa6-d243-4d22-b545-8229e91cafcd,REVIEW,INITIAL,48,타이틀 복귀 오류,시스템 오류로 되돌아가는 일이 잦다는 추가 글
+c1545fa6-d243-4d22-b545-8229e91cafcd,REVIEW,INITIAL,48,HOLD,시스템 오류로 되돌아가는 일이 잦다는 글. 발생 단계가 글에 없어 보류
 Q-003,INQUIRY,INITIAL,49,타이틀 복귀 오류,GLL 방 이동 때 오류 뒤 처음 화면 복귀(한국어)
 1cb9727e-53fe-4bf5-9aee-52f6978a44f7,REVIEW,INITIAL,50,HOLD,오류가 많다는 말뿐이라 증상과 발생 단계를 알 수 없음
 51369bfc-56d9-47ef-819b-be8c529b38b4,REVIEW,INITIAL,51,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
