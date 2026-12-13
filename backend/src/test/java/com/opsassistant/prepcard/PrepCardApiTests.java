@@ -724,4 +724,23 @@ class PrepCardApiTests {
 		assertThat(((ForbiddenLlmAdapter) llm).callCount()).isZero();
 		assertThat(((ForbiddenRagAdapter) rag).callCount()).isZero();
 	}
+
+	@Test
+	void tooLongTextReturns400InvalidRequestAndStoresNothing() throws Exception {
+		registerAndStream(A);
+		ObjectNode longReason = JSON.createObjectNode().put("action", "REJECT").put("rejectReasonCode", "OTHER")
+				.put("rejectReasonText", "가".repeat(501));
+		expectError(decide(ITEM1, A, longReason.toString()), 400, "INVALID_REQUEST");
+		ObjectNode longText = JSON.createObjectNode().put("action", "APPROVE");
+		longText.putObject("editable").put("watchItem", "가".repeat(4001));
+		expectError(decide(ITEM1, A, longText.toString()), 400, "INVALID_REQUEST");
+		ObjectNode longListItem = JSON.createObjectNode().put("action", "APPROVE");
+		longListItem.putObject("editable").putArray("expectedInquiries").add("짧은 문의").add("가".repeat(4001));
+		expectError(decide(ITEM1, A, longListItem.toString()), 400, "INVALID_REQUEST");
+		assertThat(count("select count(*) from approval_record")).isZero();
+
+		ObjectNode ok = JSON.createObjectNode().put("action", "APPROVE");
+		ok.putObject("editable").put("watchItem", "가".repeat(4000)).putArray("expectedInquiries").add("가".repeat(4000));
+		decideOk(ITEM1, A, ok.toString());
+	}
 }

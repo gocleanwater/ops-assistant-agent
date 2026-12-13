@@ -318,6 +318,8 @@
 - `editable`에는 고친 칸만 보낸다. 고칠 수 없는 칸이나 모르는 키가 있으면 400 `LOCKED_FIELD`. 하나라도 원본과 다르면 "수정 후 승인"으로 기록한다.
 - `countsVersion`은 `GET /drafts/{id}`에서 받은 값. 현재 값과 다르면 409 `COUNTS_CHANGED`.
 - `REJECT`면 `rejectReasonCode`가 필수이고 `OTHER`면 `rejectReasonText`도 필수.
+- `rejectReasonText`는 500자까지다. 넘으면 400 `INVALID_REQUEST`.
+- `editable`의 문자열 값은 칸마다 4000자까지다. 넘으면 400 `INVALID_REQUEST`.
 - 이미 `APPROVED`면 409 `ALREADY_DECIDED`. `REJECTED`인 초안은 다시 결정할 수 있다.
 - `ANSWER` 초안은 이슈가 `RESOLVED`·`ANSWERED`가 아니면 409 `NOT_RESOLVED`.
 - 해결 확인을 한 번도 하지 않은 이슈의 ANSWER 초안은 `GET /drafts/{id}`도 404 `NOT_FOUND`.
@@ -381,7 +383,7 @@
 ```json
 { "action": "APPROVE", "editable": { "watchItem": "고친 문장" }, "rejectReasonCode": null, "rejectReasonText": null }
 ```
-규칙은 초안 결정과 같다. `countsVersion`은 쓰지 않는다(근거 건수가 고정 값이므로). 응답 200: `{ "item": <prep-card items[] 한 개와 같은 객체>, "cardStatus": "IN_PROGRESS" }`. `cardStatus`는 결정 뒤 계산한 카드 상태다. 등록 전이면 409 `NOT_REGISTERED`.
+규칙은 초안 결정과 같다. `rejectReasonText`는 500자까지, `editable`의 문자열 값은 칸마다(`expectedInquiries`는 항목마다) 4000자까지이고 넘으면 400 `INVALID_REQUEST`. `countsVersion`은 쓰지 않는다(근거 건수가 고정 값이므로). 응답 200: `{ "item": <prep-card items[] 한 개와 같은 객체>, "cardStatus": "IN_PROGRESS" }`. `cardStatus`는 결정 뒤 계산한 카드 상태다. 등록 전이면 409 `NOT_REGISTERED`.
 
 #### `POST /prep-cards/{cardId}/approve-all`
 아직 `PENDING`인 항목을 고치지 않고 모두 승인한다. 본문 없음. 응답 200: `GET /updates/{id}/prep-card`와 같은 형식. 등록 전이면 409 `NOT_REGISTERED`.
@@ -410,6 +412,7 @@
 - `status`: `DONE` / `FAILED` / `SKIPPED`. `FAILED`인 단계의 `summary`는 "이 단계를 처리하지 못했습니다. 글은 보류함으로 보냈습니다."
 - 저장된 단계가 `FAILED`여도 재생은 이어지고 `run.completed`(`post.result: "HOLD"`)로 끝난다. `run.failed`는 서버가 재생을 끝까지 보내지 못했을 때만 보낸다.
 - 방문자 상태에 반영하는 시점은 `run.completed`를 보내기 직전이다. `applied: false`면 이미 반영된 재생이라 건수가 바뀌지 않았다는 뜻이다. 준비 카드 재생의 `run.completed`는 `{ "runId", "applied", "prepCardId" }`.
+- `applied: false`는 두 경우에 온다. ① 그 방문자에게 이미 반영된 재생: 글 재생이면 `affectedIssueIds`와 `post`는 반영된 지금 상태 그대로 실린다. ② 스트림을 연 뒤 그 방문자가 되돌리기(`POST /visitor/reset`)를 한 경우: 아무것도 반영하지 않고, 글 재생이면 `affectedIssueIds`는 `[]`, `post`는 `null`이다. 준비 카드 재생은 두 경우 모두 `prepCardId`가 그대로 실린다.
 - 프론트는 `run.completed`를 받으면 타임라인과 `affectedIssueIds`의 이슈를 다시 불러온다(이슈 순서, `holdCounts`, `ungroupedHighCounts`, `played`가 바뀔 수 있다).
 - 서버는 `run.completed` 또는 `run.failed`를 보낸 뒤 연결을 닫는다. 프론트는 자동으로 다시 연결하지 않는다.
 - 종료 이벤트 없이 연결이 끊기면(EventSource `error`) 프론트는 `close()`로 스트림을 닫고 타임라인을 다시 불러온다. 그 글의 `played`(준비 카드 재생이면 그 업데이트의 `releaseNoteRegistered`)가 true면 반영된 것으로 보고 결과(이슈 목록 또는 `GET …/prep-card`)를 불러와 보여 준다. false면 "재생이 끊겼습니다. 다시 눌러 주세요."를 보여 준다. 다시 눌러도 중복 반영되지 않는다(`alreadyApplied`/`alreadyRegistered`).

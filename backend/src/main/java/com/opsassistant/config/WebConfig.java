@@ -1,7 +1,9 @@
 package com.opsassistant.config;
 
 import com.opsassistant.visitor.VisitorIdArgumentResolver;
+import com.opsassistant.visitor.VisitorService;
 import java.util.List;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
@@ -11,14 +13,16 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
 
 	private final OpsProperties ops;
+	private final VisitorService visitors;
 
-	public WebConfig(OpsProperties ops) {
+	public WebConfig(OpsProperties ops, @Lazy VisitorService visitors) {
 		this.ops = ops;
+		this.visitors = visitors;
 	}
 
 	@Override
 	public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
-		resolvers.add(new VisitorIdArgumentResolver());
+		resolvers.add(new VisitorIdArgumentResolver(visitors));
 	}
 
 	@Override

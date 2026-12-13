@@ -8,8 +8,8 @@ public final class GuardedLlm extends RetryingLlm implements UsageSource {
 
 	private final BudgetGuard guard;
 
-	public GuardedLlm(BudgetGuard guard, int retryCount) {
-		super(guard, retryCount);
+	public GuardedLlm(BudgetGuard guard, int retryCount, long backoffMs) {
+		super(guard, retryCount, backoffMs);
 		this.guard = guard;
 	}
 

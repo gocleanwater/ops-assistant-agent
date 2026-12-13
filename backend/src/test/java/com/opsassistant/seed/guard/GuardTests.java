@@ -14,6 +14,7 @@ import com.opsassistant.seed.port.PostHit;
 import com.opsassistant.seed.port.RagHealth;
 import com.opsassistant.seed.port.RagSearchPort;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -117,16 +118,16 @@ class GuardTests {
 	@Test
 	void retryOnceThenFail() {
 		FlakyLlm alwaysFails = new FlakyLlm(Integer.MAX_VALUE);
-		assertThatThrownBy(() -> new RetryingLlm(alwaysFails, 1).call(call(CallType.SUMMARY)))
+		assertThatThrownBy(() -> new RetryingLlm(alwaysFails, 1, 0).call(call(CallType.SUMMARY)))
 				.isInstanceOf(PortCallException.class);
 		assertThat(alwaysFails.calls.get()).isEqualTo(2);
 
 		FlakyLlm failsOnce = new FlakyLlm(1);
-		assertThat(new RetryingLlm(failsOnce, 1).call(call(CallType.SUMMARY)).json().get("ok").asBoolean()).isTrue();
+		assertThat(new RetryingLlm(failsOnce, 1, 0).call(call(CallType.SUMMARY)).json().get("ok").asBoolean()).isTrue();
 		assertThat(failsOnce.calls.get()).isEqualTo(2);
 
 		FlakyRag ragAlways = new FlakyRag(Integer.MAX_VALUE);
-		RetryingRag rag = new RetryingRag(ragAlways, 1);
+		RetryingRag rag = new RetryingRag(ragAlways, 1, 0);
 		assertThatThrownBy(() -> rag.searchPosts("t", "p", 8, List.of())).isInstanceOf(PortCallException.class);
 		assertThat(ragAlways.calls.get()).isEqualTo(2);
 		assertThatThrownBy(() -> rag.searchManual("q", 6)).isInstanceOf(PortCallException.class);
@@ -134,19 +135,19 @@ class GuardTests {
 		assertThat(ragAlways.calls.get()).isEqualTo(6);
 
 		FlakyRag ragOnce = new FlakyRag(1);
-		assertThat(new RetryingRag(ragOnce, 1).searchManual("q", 6)).hasSize(1);
+		assertThat(new RetryingRag(ragOnce, 1, 0).searchManual("q", 6)).hasSize(1);
 		assertThat(ragOnce.calls.get()).isEqualTo(2);
 	}
 
 	@Test
 	void retryCountZeroMeansNoRetry() {
 		FlakyLlm llm = new FlakyLlm(1);
-		assertThatThrownBy(() -> new RetryingLlm(llm, 0).call(call(CallType.SUMMARY)))
+		assertThatThrownBy(() -> new RetryingLlm(llm, 0, 0).call(call(CallType.SUMMARY)))
 				.isInstanceOf(PortCallException.class);
 		assertThat(llm.calls.get()).isEqualTo(1);
 
 		FlakyRag rag = new FlakyRag(1);
-		assertThatThrownBy(() -> new RetryingRag(rag, 0).health()).isInstanceOf(PortCallException.class);
+		assertThatThrownBy(() -> new RetryingRag(rag, 0, 0).health()).isInstanceOf(PortCallException.class);
 		assertThat(rag.calls.get()).isEqualTo(1);
 	}
 
@@ -157,9 +158,45 @@ class GuardTests {
 			calls.incrementAndGet();
 			throw new BudgetExceededException("예산 상한 도달");
 		};
-		assertThatThrownBy(() -> new RetryingLlm(broken, 3).call(call(CallType.SUMMARY)))
+		assertThatThrownBy(() -> new RetryingLlm(broken, 3, 0).call(call(CallType.SUMMARY)))
 				.isInstanceOf(BudgetExceededException.class);
 		assertThat(calls.get()).isEqualTo(1);
+	}
+
+	@Test
+	void retryBackoffDoublesPerAttemptUpToThirtySeconds() {
+		assertThat(RetryingCalls.delayMs(0, 5)).isZero();
+		assertThat(RetryingCalls.delayMs(2000, 0)).isEqualTo(2000);
+		assertThat(RetryingCalls.delayMs(2000, 1)).isEqualTo(4000);
+		assertThat(RetryingCalls.delayMs(2000, 3)).isEqualTo(16000);
+		assertThat(RetryingCalls.delayMs(2000, 4)).isEqualTo(30000);
+		assertThat(RetryingCalls.delayMs(2000, 60)).isEqualTo(30000);
+		assertThat(RetryingCalls.delayMs(Long.MAX_VALUE / 2, 3)).isEqualTo(30000);
+	}
+
+	@Test
+	void retryWaitsBeforeCallingAgain() {
+		FlakyLlm failsOnce = new FlakyLlm(1);
+		long started = System.nanoTime();
+
+		new RetryingLlm(failsOnce, 1, 150).call(call(CallType.SUMMARY));
+
+		assertThat(Duration.ofNanos(System.nanoTime() - started)).isGreaterThanOrEqualTo(Duration.ofMillis(150));
+		assertThat(failsOnce.calls.get()).isEqualTo(2);
+	}
+
+	@Test
+	void interruptStopsRetry() {
+		FlakyLlm failsOnce = new FlakyLlm(1);
+		Thread.currentThread().interrupt();
+		try {
+			assertThatThrownBy(() -> new RetryingLlm(failsOnce, 3, 60_000).call(call(CallType.SUMMARY)))
+					.isInstanceOf(PortCallException.class);
+			assertThat(failsOnce.calls.get()).isEqualTo(1);
+			assertThat(Thread.currentThread().isInterrupted()).isTrue();
+		} finally {
+			Thread.interrupted(); // 다른 테스트로 인터럽트 표시가 넘어가지 않게 지운다.
+		}
 	}
 
 	// ---------- 예산 ----------
@@ -285,7 +322,7 @@ class GuardTests {
 	}
 
 	static GuardedLlm guarded(LlmPort adapter, BigDecimal limit, int retry) {
-		return new GuardedLlm(new BudgetGuard(adapter, IN, OUT, limit), retry);
+		return new GuardedLlm(new BudgetGuard(adapter, IN, OUT, limit), retry, 0);
 	}
 
 	@Test
@@ -317,16 +354,29 @@ class GuardTests {
 	}
 
 	@Test
-	void nfr08_failureWithUnknownUsageCountsOnlyTheCall() {
+	void nfr08_failureWithUnknownUsageCountsMaxOutputTokensAsEstimate() {
 		AttemptLlm llm = new AttemptLlm().failWithoutUsage().ok(10, 5);
 		GuardedLlm port = guarded(llm, null, 1);
 
 		port.call(call(CallType.SUMMARY));
 
+		// 응답을 받지 못한 시도는 요청의 최대 출력 토큰(100)을 썼다고 어림한다.
 		BudgetGuard.Usage usage = port.usage();
 		assertThat(usage.totalCalls()).isEqualTo(2);
 		assertThat(usage.inputTokens()).isEqualTo(10L);
-		assertThat(usage.outputTokens()).isEqualTo(5L);
+		assertThat(usage.outputTokens()).isEqualTo(105L);
+	}
+
+	@Test
+	void nfr08_failuresWithUnknownUsageStillReachTheLimit() {
+		// 실패 한 번의 어림 = 50,000 출력 토큰 × $20 / 1M = $1.0 → 상한 $1.0에 닿는다.
+		AttemptLlm llm = new AttemptLlm().failWithoutUsage().ok(1, 1);
+		BudgetGuard guard = new BudgetGuard(llm, IN, OUT, new BigDecimal("1.00"));
+		LlmCall big = new LlmCall(CallType.SUMMARY, "s", "u", "{}", 50_000);
+
+		assertThatThrownBy(() -> guard.call(big)).isInstanceOf(PortCallException.class);
+		assertThatThrownBy(() -> guard.call(big)).isInstanceOf(BudgetExceededException.class);
+		assertThat(llm.calls).isEqualTo(1);
 	}
 
 	@Test

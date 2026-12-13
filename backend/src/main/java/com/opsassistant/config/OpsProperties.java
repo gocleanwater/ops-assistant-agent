@@ -51,7 +51,13 @@ public record OpsProperties(
 		@NotBlank String seedPlanFile,
 		@NotNull List<String> measurePostIds,
 		@NotNull LlmProvider llmProvider,
-		@NotBlank String claudeCliCommand) {
+		@NotBlank String claudeCliCommand,
+		/** 재시도 전에 기다리는 시간(ms). 시도마다 두 배, 최대 30초. 0이면 기다리지 않는다. */
+		@PositiveOrZero long retryBackoffMs,
+		/** RAG 검색 요청의 text·query 최대 글자 수(rag/app/config.py TEXT_MAX_CHARS와 같은 값). */
+		@Positive int ragTextMaxChars,
+		/** 재생 스트림(SSE)을 열어 두는 최대 시간(ms). */
+		@Positive long replayStreamTimeoutMs) {
 
 	public enum AdapterMode {
 		FORBIDDEN, FAKE, REAL

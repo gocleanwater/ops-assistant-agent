@@ -21,7 +21,8 @@ import org.slf4j.LoggerFactory;
  * <li>상한(ops.budget-limit-usd)이 있고 누적 비용이 상한 이상이면 시도 전에 {@link BudgetExceededException}을 던지고 "예산 상한 도달"을
  * 기록한다. 이 예외는 재시도하지 않는다. 상한이 없으면 멈추지 않는다.</li>
  * <li>성공한 시도는 응답의 토큰을 더한다. 실패한 시도도 호출 1회로 센다. 응답을 받은 뒤의 실패(stop_reason이 end_turn이 아님, JSON 아님)는
- * {@link PortCallException}에 실린 토큰을 더하고, 응답을 받지 못한 실패(시간 초과, HTTP 오류)는 토큰을 알 수 없어 호출 수만 센다.</li>
+ * {@link PortCallException}에 실린 토큰을 더하고, 응답을 받지 못한 실패(시간 초과, HTTP 오류)는 토큰을 알 수 없어
+ * 요청의 최대 출력 토큰(maxOutputTokens)을 출력 토큰으로 어림해 더한다(0으로 세면 상한이 늦게 걸린다).</li>
  * </ul>
  */
 public class BudgetGuard implements LlmPort, UsageSource {
@@ -92,7 +93,13 @@ public class BudgetGuard implements LlmPort, UsageSource {
 		try {
 			reply = delegate.call(call);
 		} catch (PortCallException e) {
-			record(call, e.inputTokens() == null ? 0 : e.inputTokens(), e.outputTokens() == null ? 0 : e.outputTokens());
+			if (e.inputTokens() == null && e.outputTokens() == null) {
+				// 응답을 받지 못해 사용량을 모른다. 0으로 세면 상한이 늦게 걸리므로 요청의 최대 출력 토큰만큼 썼다고 본다.
+				record(call, 0, Math.max(call.maxOutputTokens(), 0));
+			} else {
+				record(call, e.inputTokens() == null ? 0 : e.inputTokens(),
+						e.outputTokens() == null ? 0 : e.outputTokens());
+			}
 			throw e;
 		}
 		record(call, reply.inputTokens(), reply.outputTokens());
