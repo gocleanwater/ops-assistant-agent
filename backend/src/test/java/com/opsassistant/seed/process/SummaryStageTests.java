@@ -179,7 +179,7 @@ class SummaryStageTests {
 		data.review("R-4", PKG, Market.JP, "2026-11-20", 4, "정상 글");
 		List.of("R-1", "R-2", "R-3", "R-4").forEach(this::judged);
 		// 구조에 맞지 않으면 한 번 다시 요청하므로 글마다 두 번씩 준다.
-		for (String bad : List.of(reply(" ", "要約", "Summary"), reply("요약", "要約", "x".repeat(201)),
+		for (String bad : List.of(reply(" ", "要約", "Summary"), reply("요약", "要約", "x".repeat(SummaryStage.MAX_CHARS + 1)),
 				"{\"ko\":\"요약\",\"en\":\"Summary\"}")) {
 			llm().enqueue(CallType.POST_SUMMARY, bad);
 			llm().enqueue(CallType.POST_SUMMARY, bad);

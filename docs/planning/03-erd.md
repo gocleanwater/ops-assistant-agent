@@ -172,7 +172,7 @@ erDiagram
 | 열 | 형 | 설명 |
 |---|---|---|
 | `post_id` | text PK, FK → post (on delete cascade) | |
-| `ko` | text | 한국어 요약. 글쓴이가 무엇을 말하는지 한두 문장(1~200자) |
+| `ko` | text | 한국어 요약. 글쓴이가 무엇을 말하는지 한두 문장(1~400자) |
 | `ja` | text | 일본어 요약. 같은 내용 |
 | `en` | text | 영어 요약. 같은 내용 |
 | `created_at` | timestamptz | 만든 시각 |
