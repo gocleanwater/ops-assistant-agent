@@ -35,7 +35,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * 실패하면 run.failed를 보내고 닫는다.</li>
  * <li>스트림은 ops.replay-stream-timeout-ms까지만 열어 둔다. 그 시간이 지나면 끊긴 것으로 보고(DISCONNECTED) 반영하지 않는다.</li>
  * </ol>
- * 저장된 단계만 보내고 Claude·RAG 포트를 부르지 않는다. 로그에는 실행 ID와 결과만 남긴다(글 본문 없음).
+ * 지정된 문의의 실시간 모드는 LivePlay에서 단계를 받아 즉시 보낸다. 로그에는 실행 ID와 결과만 남긴다(글 본문 없음).
  */
 @Service
 public class RunStreamer {
@@ -123,6 +123,8 @@ public class RunStreamer {
 			Thread.currentThread().interrupt();
 			closeQuietly(emitter, e);
 			return Outcome.DISCONNECTED;
+		} catch (RuntimeException e) {
+			return failed(run, emitter, e);
 		}
 		// 반영 직전에 연결이 살아 있는지 주석 한 줄로 확인한다. 보내지 못하거나 닫힘 표시가 서면 반영하지 않는다.
 		// 끊긴 소켓에 쓰는 첫 쓰기는 성공할 수 있어서(그 뒤에야 끊김이 돌아온다), 잠깐 기다렸다가 한 번 더 보낸다.
@@ -155,14 +157,7 @@ public class RunStreamer {
 				return completion.complete(run, visitorId);
 			});
 		} catch (RuntimeException e) {
-			log.error("재생 반영 실패 runId={} type={}", run.getId(), e.getClass().getSimpleName());
-			try {
-				send(emitter, "run.failed", new RunFailedEvent(run.getId(), FAILED_MESSAGE));
-				emitter.complete();
-			} catch (IOException | IllegalStateException sendError) {
-				closeQuietly(emitter, sendError);
-			}
-			return Outcome.FAILED;
+			return failed(run, emitter, e);
 		}
 		try {
 			send(emitter, "run.completed", completed);
@@ -173,6 +168,17 @@ public class RunStreamer {
 			closeQuietly(emitter, e);
 			return Outcome.APPLIED_THEN_DISCONNECTED;
 		}
+	}
+
+	private Outcome failed(Run run, SseEmitter emitter, RuntimeException failure) {
+		log.error("처리 스트림 실패 runId={} type={}", run.getId(), failure.getClass().getSimpleName());
+		try {
+			send(emitter, "run.failed", new RunFailedEvent(run.getId(), FAILED_MESSAGE));
+			emitter.complete();
+		} catch (IOException | IllegalStateException sendError) {
+			closeQuietly(emitter, sendError);
+		}
+		return Outcome.FAILED;
 	}
 
 	private ProcessedPost emitSteps(Run run, String visitorId, List<RunStep> stored, RunCompletion completion,
@@ -218,7 +224,8 @@ public class RunStreamer {
 			if (closed.get()) {
 				throw new IOException("스트림 종료");
 			}
-			events.step(new StepLine(s.getStep(), s.getStatus(), s.getSummary(), s.getGapMs()));
+			send(emitter, "step.completed", new StepCompletedEvent(s.getSeq(), s.getStep(),
+					s.getStep().label(), s.getStatus(), s.getSummary()));
 		}
 		return null;
 	}
