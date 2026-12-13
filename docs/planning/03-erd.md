@@ -140,7 +140,7 @@ erDiagram
 | `app_version` | text null | 비어 있으면 버전 미상 |
 | `body` | text | 원문. API는 앞 200자만 |
 | `source_ref` | text null | 구글 플레이 리뷰 ID. API로 내보내지 않음. 유일 |
-| `seed_role` | text | `INITIAL` / `PENDING`(재생 대기) / `NONE`(처리하지 않는 리뷰). `PENDING`은 INQUIRY만이고, 적재 때 `PENDING`인 REVIEW가 있으면 적재를 멈춘다 |
+| `seed_role` | text | `INITIAL` / `PENDING`(재생 대기) / `NONE`(처리하지 않는 리뷰). `PENDING`은 INQUIRY만이고, 적재 때 `PENDING`인 REVIEW가 있으면 적재를 멈춘다. 적재가 끝난 DB에는 추가 적재(`load-pending`, 기능명세서 3.5)로 `PENDING` 행만 더할 수 있고, 기존 행은 바뀌지 않는다 |
 | `seed_order` | int null | 초기 글의 처리 순서 |
 | `answerable` | boolean | 답변할 수 있나. REVIEW는 `true`, INQUIRY는 시드 값 |
 | `synthetic` | boolean | REVIEW `false`, INQUIRY `true` |
