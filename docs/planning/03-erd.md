@@ -337,6 +337,7 @@ erDiagram
 | `visitor_id` | text FK → visitor | PK의 일부 |
 | `post_id` | text FK → post | PK의 일부. `seed_role = 'PENDING'`인 글만 |
 | `applied_at` | timestamptz | |
+| `live_result` | text, nullable | 실시간 판정 및 다섯 단계 JSON. 값이 있으면 이 방문자의 글 상태와 건수에 우선 적용한다. |
 
 - PK가 (방문자, 글)이라 두 번 반영되지 않는다.
 
