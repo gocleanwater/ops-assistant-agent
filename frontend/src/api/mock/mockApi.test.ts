@@ -19,6 +19,7 @@ import {
   ISSUES,
   MARKET_WINDOWS,
   PACKAGE_ID,
+  PENDING_REPLAYS,
   POSTS,
   PREP_CARDS,
   UPDATES,
@@ -278,7 +279,24 @@ describe('타임라인 (SC-1)', () => {
     expect(timeline.pendingPosts.map((p) => [p.id, p.channel, p.lang, p.played, p.synthetic])).toEqual([
       ['Q-021', 'INQUIRY', 'ko', false, true],
       ['Q-022', 'INQUIRY', 'ko', false, true],
+      ['Q-030', 'INQUIRY', 'ja', false, true],
+      ['Q-031', 'INQUIRY', 'ja', false, true],
+      ['Q-032', 'INQUIRY', 'ko', false, true],
+      ['Q-033', 'INQUIRY', 'ko', false, true],
+      ['Q-034', 'INQUIRY', 'ko', false, true],
+      ['Q-035', 'INQUIRY', 'ja', false, true],
+      ['Q-036', 'INQUIRY', 'ja', false, true],
+      ['Q-037', 'INQUIRY', 'ko', false, true],
+      ['Q-038', 'INQUIRY', 'ja', false, true],
+      ['Q-039', 'INQUIRY', 'ja', false, true],
+      ['Q-040', 'INQUIRY', 'ko', false, true],
+      ['Q-041', 'INQUIRY', 'ko', false, true],
+      ['Q-042', 'INQUIRY', 'ko', false, true],
+      ['Q-043', 'INQUIRY', 'ja', false, true],
+      ['Q-044', 'INQUIRY', 'ja', false, true],
+      ['Q-045', 'INQUIRY', 'ko', false, true],
     ])
+    expect(timeline.pendingPosts.every((p) => p.preview.length <= 40)).toBe(true)
     expect(timeline.pendingPosts[0].preview.startsWith('GLL 들어가면 튕겨요')).toBe(true)
     expect(timeline.pendingPosts[0].preview.length).toBeLessThanOrEqual(40)
   })
@@ -1382,5 +1400,160 @@ describe('고정 데이터 불변식: 일반 글(NOT_GROUPED)', () => {
     expect(count((p) => p.channel === 'INQUIRY' && p.lang === 'ja')).toBeGreaterThan(0)
     expect(count((p) => p.channel === 'INQUIRY' && p.lang === 'ko')).toBeGreaterThan(0)
     expect(count((p) => p.typeLabel === 'REPORT')).toBeGreaterThan(0)
+  })
+})
+
+describe('수집함의 대기 글 (가짜 응답 데이터)', () => {
+  const pendingPosts = POSTS.filter((post) => post.seedRole === 'PENDING')
+  const replayByPostId = new Map(PENDING_REPLAYS.map((replay) => [replay.postId, replay]))
+  const issueById = new Map(ISSUES.map((issue) => [issue.id, issue]))
+  const STEP_CODES = ['TYPE', 'CANDIDATES', 'GROUPING', 'ISSUE_UPDATE', 'IMPACT']
+  const attached = pendingPosts.filter((post) => post.result === 'ATTACHED')
+  const holds = pendingPosts.filter((post) => post.result === 'HOLD')
+  const notGrouped = pendingPosts.filter((post) => post.result === 'NOT_GROUPED')
+
+  /** 결과마다 몇 단계에서 끝나는지 (기능명세서 3.1: 1·3단계에서 끝나면 남은 단계는 SKIPPED) */
+  function doneStepsOf(post: (typeof pendingPosts)[number]): number {
+    if (post.result === 'NOT_GROUPED') return 1
+    if (post.result === 'HOLD') return post.holdReason === 'SYMPTOM_UNKNOWN' ? 1 : 3
+    return 5
+  }
+
+  it('대기 글은 14건 이상이고 Q-021, Q-022가 맨 앞이며 결과가 섞여 있다', () => {
+    expect(pendingPosts.length).toBeGreaterThanOrEqual(14)
+    expect(pendingPosts.slice(0, 2).map((post) => post.id)).toEqual(['Q-021', 'Q-022'])
+    expect(attached.length).toBeGreaterThanOrEqual(5)
+    expect(holds.some((post) => post.holdReason === 'SYMPTOM_UNKNOWN')).toBe(true)
+    expect(holds.some((post) => post.holdReason === 'STAGE_UNKNOWN')).toBe(true)
+    expect(notGrouped.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(pendingPosts.map((post) => post.lang))).toEqual(new Set(['ko', 'ja']))
+  })
+
+  it('모든 대기 글에 저장된 과정이 하나씩 있고, 과정은 대기 글만 가리킨다', () => {
+    expect(PENDING_REPLAYS.map((replay) => replay.postId)).toEqual(pendingPosts.map((post) => post.id))
+    for (const replay of PENDING_REPLAYS) {
+      expect(replay.runId, replay.postId).toBe(`RUN-post-${replay.postId}`)
+    }
+    expect(new Set(PENDING_REPLAYS.map((replay) => replay.runId)).size).toBe(PENDING_REPLAYS.length)
+  })
+
+  it('다섯 단계 형식: 순서와 이름, 끝난 단계까지 DONE이고 나머지는 SKIPPED', () => {
+    for (const post of pendingPosts) {
+      const steps = replayByPostId.get(post.id)?.steps ?? []
+      expect(steps.map((step) => [step.seq, step.step]), post.id).toEqual(STEP_CODES.map((code, i) => [i + 1, code]))
+      const done = doneStepsOf(post)
+      steps.forEach((step, index) => {
+        expect(step.status, `${post.id} ${step.step}`).toBe(index < done ? 'DONE' : 'SKIPPED')
+        if (index < done) expect(step.summary.trim().length, `${post.id} ${step.step}`).toBeGreaterThan(0)
+        expect(step.summary, post.id).not.toContain('—')
+      })
+      // 1단계 줄 끝에 긴급도가 붙는다(기능명세서 3.1)
+      expect(steps[0].summary, post.id).toMatch(/ · 긴급 (높음|보통|낮음)$/)
+    }
+  })
+
+  it('붙는 글은 실제 이슈를 가리키고, 이슈마다 대기 글이 하나뿐이며, 재생 뒤 요약은 원래 요약에 이어 쓴다', () => {
+    for (const post of attached) {
+      const issue = issueById.get(post.issueId ?? '')
+      expect(issue, post.id).toBeDefined()
+      const replay = replayByPostId.get(post.id)
+      expect(replay?.summaryAfter.startsWith(issue?.summary ?? '-'), post.id).toBe(true)
+      expect(replay?.summaryAfter.includes(post.id), post.id).toBe(true)
+      expect(replay?.steps[2].summary, post.id).toBe(`'${issue?.title}'에 붙임`)
+    }
+    const issueIds = attached.map((post) => post.issueId)
+    expect(new Set(issueIds).size).toBe(issueIds.length)
+  })
+
+  it('이슈 갱신 줄의 "가상 문의 n건 → n+1건"은 처음 상태의 건수와 맞다', async () => {
+    const { api } = setup()
+    for (const post of attached) {
+      const issue = await api.getIssue(post.issueId ?? '')
+      const n = issue.channelCounts.inquiry
+      expect(replayByPostId.get(post.id)?.steps[3].summary, post.id).toBe(`가상 문의 ${n}건 → ${n + 1}건`)
+    }
+  })
+
+  it('모두 넣으면 붙은 이슈의 문의만 1씩 늘고, 보류함·묶지 않은 글 목록에 들어간다. 리뷰 전후 건수는 그대로', async () => {
+    const { api } = setup()
+    const before = await api.getTimeline(PACKAGE_ID)
+    const issuesBefore = new Map<string, Awaited<ReturnType<ApiClient['getIssue']>>>()
+    for (const issue of ISSUES) issuesBefore.set(issue.id, await api.getIssue(issue.id))
+
+    for (const post of pendingPosts) {
+      const { play, log } = await playPost(api, post.id)
+      expect(play.alreadyApplied, post.id).toBe(false)
+      expect(log.steps.map((step) => step.status), post.id).toEqual(
+        replayByPostId.get(post.id)?.steps.map((step) => step.status),
+      )
+      const completed = log.completed[0] as PostRunCompleted
+      expect(completed.applied, post.id).toBe(true)
+      expect(completed.post, post.id).toMatchObject({
+        id: post.id,
+        result: post.result,
+        holdReason: post.holdReason,
+        issueId: post.issueId,
+      })
+      expect(completed.affectedIssueIds, post.id).toEqual(post.issueId ? [post.issueId] : [])
+    }
+
+    const after = await api.getTimeline(PACKAGE_ID)
+    expect(after.pendingPosts.every((post) => post.played)).toBe(true)
+    const countChannel = (posts: typeof pendingPosts, channel: 'REVIEW' | 'INQUIRY') =>
+      posts.filter((post) => post.channel === channel).length
+    expect(after.holdCounts).toEqual({
+      review: before.holdCounts.review + countChannel(holds, 'REVIEW'),
+      inquiry: before.holdCounts.inquiry + countChannel(holds, 'INQUIRY'),
+    })
+    const highNotGrouped = notGrouped.filter((post) => post.urgency === 'HIGH')
+    expect(highNotGrouped.length).toBeGreaterThan(0)
+    expect(after.ungroupedHighCounts).toEqual({
+      review: before.ungroupedHighCounts.review + countChannel(highNotGrouped, 'REVIEW'),
+      inquiry: before.ungroupedHighCounts.inquiry + countChannel(highNotGrouped, 'INQUIRY'),
+    })
+
+    for (const issue of ISSUES) {
+      const was = issuesBefore.get(issue.id)!
+      const now = await api.getIssue(issue.id)
+      const added = pendingPosts.filter((post) => post.issueId === issue.id)
+      expect(now.channelCounts, issue.id).toEqual({
+        review: was.channelCounts.review + countChannel(added, 'REVIEW'),
+        inquiry: was.channelCounts.inquiry + countChannel(added, 'INQUIRY'),
+      })
+      // 붙은 글은 모두 가상 문의라 리뷰 전후 건수와 판정은 그대로다
+      expect(now.impact.counts, issue.id).toEqual(was.impact.counts)
+      if (added.length > 0) {
+        expect(now.summary, issue.id).toBe(replayByPostId.get(added[added.length - 1].id)?.summaryAfter)
+      } else {
+        expect(now.summary, issue.id).toBe(was.summary)
+      }
+    }
+
+    /** 쪽마다 20건까지라 쪽을 이어 붙여 전부 모은다 */
+    async function allIds(load: (page: number) => Promise<{ items: { id: string }[]; total: number }>) {
+      const ids: string[] = []
+      for (let page = 0; ; page += 1) {
+        const result = await load(page)
+        ids.push(...result.items.map((post) => post.id))
+        if (result.items.length === 0 || ids.length >= result.total) return ids
+      }
+    }
+    const holdIds = await allIds((page) => api.getHolds(PACKAGE_ID, { page }))
+    for (const post of holds) expect(holdIds, post.id).toContain(post.id)
+    const ungroupedIds = await allIds((page) => api.getUngrouped(PACKAGE_ID, { page }))
+    for (const post of highNotGrouped) expect(ungroupedIds, post.id).toContain(post.id)
+    const notGroupedIds = await allIds((page) => api.getNotGrouped!(PACKAGE_ID, { page }))
+    for (const post of notGrouped) expect(notGroupedIds, post.id).toContain(post.id)
+  })
+
+  it('보류로 가는 대기 글을 넣으면 보류함 건수가 그 채널만 1 는다', async () => {
+    const { api } = setup()
+    const before = await api.getTimeline(PACKAGE_ID)
+    const target = holds[0]
+    await playPost(api, target.id)
+    const after = await api.getTimeline(PACKAGE_ID)
+    expect(after.holdCounts.inquiry).toBe(before.holdCounts.inquiry + 1)
+    expect(after.holdCounts.review).toBe(before.holdCounts.review)
+    expect(after.ungroupedHighCounts).toEqual(before.ungroupedHighCounts)
   })
 })

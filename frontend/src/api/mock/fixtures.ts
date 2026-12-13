@@ -1686,6 +1686,248 @@ export const POSTS: readonly FixturePost[] = [
       '앱을 켠 뒤 시간 갱신에서 넘어가지 않는다는 증상이 이 이슈의 글들과 같아 붙였습니다.',
     infoChecks: { DEVICE: 'MISSING' },
   }),
+
+  // 수집함에 더 모아 둔 재생 대기 글(Q-030~Q-045). 모두 가상 문의다.
+  // 대기 글은 데모 기준일(12-04)에 들어온 글인데, 그날이 든 3.2.0 후 기간의 JP·KR 분모(MARKET_WINDOWS.total)가
+  // 이미 가득 차 있어 REVIEW를 더하면 분모를 넘는다. 그래서 리뷰는 더하지 않았다.
+  // 결과가 고르게 섞이게 했다: 기존 이슈(ISS-003~ISS-009)에 하나씩 붙는 글 7건, 보류 4건, 묶지 않는 글 5건.
+  // ISS-001·ISS-002에는 붙이지 않는다(이슈 요약은 마지막에 재생한 글의 summaryAfter가 이기므로 Q-021·Q-022와 겹치지 않게).
+  inquiry({
+    ...ISS004_JUDGMENT,
+    id: 'Q-030',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ja',
+    body: '模様替えで島の右端のアイテムを大きいものに替えてから、リヴリーが島の外へ歩いていって戻ってきません。タップしても反応がなく、お世話ができません。iPhone 12、iOS 26.1、アプリは3.2.0です。',
+    reason:
+      '꾸미기로 섬 끝 아이템을 바꾼 뒤 리블리가 섬 밖으로 나가 돌아오지 않는다는 증상과 장면이 이 이슈의 글들과 같아 붙였습니다.',
+    summary: {
+      ko: '꾸미기로 섬 오른쪽 끝 아이템을 바꾼 뒤 리블리가 섬 밖으로 나가 돌아오지 않는다는 문의입니다.',
+      ja: '模様替えで島の右端のアイテムを替えたあと、リヴリーが島の外へ出て戻らないという問い合わせです。',
+      en: 'Says that after swapping an item at the right edge of the island, the Livly walks off the island and does not come back.',
+    },
+    infoChecks: inquiryChecks('CONFIRMED', 'CONFIRMED', 'CONFIRMED', 'CONFIRMED'),
+  }),
+  inquiry({
+    id: 'Q-031',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ja',
+    body: 'いつも癒やされています。毎日の水やりと散歩が楽しみです。これからもリヴリーたちをよろしくお願いします。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '게임이 즐겁다는 칭찬 문의라 버그 증상이 없어 유형만 기록했습니다.',
+    urgencyReason: '칭찬이라 따로 대응할 일이 없습니다.',
+    summary: {
+      ko: '물주기와 산책이 즐겁다는 칭찬 문의입니다.',
+      ja: '水やりと散歩が楽しいという感謝の問い合わせです。',
+      en: 'A thank-you message saying that watering and walks are fun.',
+    },
+  }),
+  inquiry({
+    id: 'Q-032',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ko',
+    body: '요즘 게임이 자꾸 이상하게 돌아가요. 빨리 고쳐 주세요.',
+    result: 'HOLD',
+    holdReason: 'SYMPTOM_UNKNOWN',
+    typeLabel: 'BUG',
+    urgency: 'NORMAL',
+    urgencyReason: '불편을 적었지만 무엇이 안 되는지는 알 수 없습니다.',
+    summary: {
+      ko: '게임이 이상하게 돌아가니 고쳐 달라는 문의입니다. 무엇이 안 되는지는 적혀 있지 않습니다.',
+      ja: 'ゲームの動きがおかしいので直してほしいという問い合わせです。何ができないのかは書かれていません。',
+      en: 'Says the game has been acting strangely and asks for a fix, without saying what is not working.',
+    },
+  }),
+  inquiry({
+    ...ISS003_JUDGMENT,
+    id: 'Q-033',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ko',
+    body: '가챠를 10연으로 돌리면 결과 화면에서 멈춰서 아무것도 안 눌려요. 갤럭시 S24, 안드로이드 16이고 앱은 3.2.0입니다. 10연 버튼을 누르고 연출이 끝나면 바로 멈춥니다.',
+    reason: '가챠 결과 화면에서 멈춘다는 증상과 단계가 이 이슈의 리뷰들과 같아 붙였습니다.',
+    infoChecks: inquiryChecks('CONFIRMED', 'CONFIRMED', 'CONFIRMED', 'CONFIRMED'),
+  }),
+  inquiry({
+    id: 'Q-034',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ko',
+    body: 'GP 가격이 너무 비싼 것 같아요. 옷 하나 사려면 몇 번을 결제해야 해서 부담됩니다.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: 'GP 가격이 비싸다는 과금 의견이라 고장 난 기능이 없어 이슈에 묶지 않았습니다.',
+    urgencyReason: '가격에 대한 의견이라 급하지 않습니다.',
+    summary: {
+      ko: 'GP 가격이 비싸 옷 하나 사기도 부담된다는 문의입니다.',
+      ja: 'GPの値段が高く、服一つ買うのも負担だという問い合わせです。',
+      en: 'Says GP is too expensive and buying even one outfit is a burden.',
+    },
+  }),
+  inquiry({
+    ...ISS005_JUDGMENT,
+    id: 'Q-035',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ja',
+    body: 'フレンドの島へ水やりのお返しに行こうとすると、読み込みの画面のまま進まなくなります。アプリを終了すれば戻れますが、お返しの途中からやり直しです。',
+    reason:
+      '물주기 답례로 친구 아일랜드에 갈 때 로딩에서 멈춘다는 증상과 단계가 이 이슈의 글들과 같아 붙였습니다.',
+    infoChecks: inquiryChecks('MISSING', 'MISSING', 'MISSING', 'CONFIRMED'),
+  }),
+  inquiry({
+    id: 'Q-036',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ja',
+    body: '持ち物に入れていたアイテムがいくつか消えています。いつ消えたのか、どの画面で起きたのかは分かりません。',
+    result: 'HOLD',
+    holdReason: 'STAGE_UNKNOWN',
+    typeLabel: 'BUG',
+    symptomKo: '소지품의 아이템 몇 개가 사라짐',
+    reason: '증상은 적혀 있지만 어느 단계에서 생기는지 읽을 수 없어 보류했습니다.',
+    urgency: 'HIGH',
+    urgencyReason: '갖고 있던 아이템이 사라졌다는 내용입니다.',
+    summary: {
+      ko: '소지품에 있던 아이템 몇 개가 사라졌다는 문의입니다. 언제, 어느 화면에서 사라졌는지는 모른다고 합니다.',
+      ja: '持ち物にあったアイテムがいくつか消えたという問い合わせです。いつ、どの画面で消えたかは分からないとのことです。',
+      en: 'Says several items in the inventory disappeared, and the user does not know when or on which screen.',
+    },
+  }),
+  inquiry({
+    ...ISS006_JUDGMENT,
+    id: 'Q-037',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ko',
+    body: '어젯밤에 스텝업 GP 세일 3단계를 결제했는데 GP가 들어오지 않았어요. 앱스토어 구매 내역에는 12월 3일 밤 11시 10분쯤 결제된 걸로 나옵니다.',
+    reason:
+      'GP 결제 뒤 GP가 들어오지 않았다는 증상과 단계가 이 이슈의 글들과 같아 붙였습니다.',
+    infoChecks: inquiryChecks('MISSING', 'MISSING', 'MISSING', 'CONFIRMED'),
+  }),
+  inquiry({
+    id: 'Q-038',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ja',
+    body: 'ホムの着せ替えを保存できる枠をもう少し増やしてほしいです。季節ごとに着せ替えを変えたいので。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '옷 갈아입기 저장 칸을 늘려 달라는 기능 요청이라 버그로 보지 않았습니다.',
+    urgencyReason: '편의 기능 요청이라 급하지 않습니다.',
+    summary: {
+      ko: '홈의 옷 갈아입기 저장 칸을 늘려 달라는 요청입니다.',
+      ja: 'ホムの着せ替えを保存する枠を増やしてほしいという要望です。',
+      en: 'Asks for more slots to save outfits for the Hom.',
+    },
+  }),
+  inquiry({
+    ...ISS007_JUDGMENT,
+    id: 'Q-039',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ja',
+    body: '散歩を始めてしばらくすると「システムエラーが発生しました」と出てアプリが終了します。拾った木の実も消えてしまいました。',
+    reason: '산책 도중 시스템 오류가 뜨고 앱이 꺼진다는 증상과 단계가 이 이슈의 글들과 같아 붙였습니다.',
+    infoChecks: inquiryChecks('MISSING', 'MISSING', 'MISSING', 'CONFIRMED'),
+  }),
+  inquiry({
+    id: 'Q-040',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ko',
+    body: '가끔 화면 글자가 깨져서 네모로 나와요. 어느 화면이었는지는 기억이 안 나요.',
+    result: 'HOLD',
+    holdReason: 'STAGE_UNKNOWN',
+    typeLabel: 'BUG',
+    symptomKo: '화면의 글자가 깨져 네모로 보임',
+    reason: '증상은 적혀 있지만 어느 화면에서 생기는지 읽을 수 없어 보류했습니다.',
+    urgency: 'NORMAL',
+    urgencyReason: '글자를 읽기 어렵지만 게임은 계속할 수 있습니다.',
+    summary: {
+      ko: '가끔 화면 글자가 깨져 네모로 보인다는 문의입니다. 어느 화면인지는 기억나지 않는다고 합니다.',
+      ja: 'ときどき画面の文字が化けて四角で表示されるという問い合わせです。どの画面かは覚えていないとのことです。',
+      en: 'Says text on screen sometimes shows up as boxes, and the user does not remember on which screen.',
+    },
+  }),
+  inquiry({
+    ...ISS008_JUDGMENT,
+    id: 'Q-041',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ko',
+    body: '다른 앱 알림을 보고 돌아오면 화면이 아래로 내려가서 아래쪽 버튼이 안 눌려요. 갤럭시 A35, 안드로이드 15이고 내비게이션은 3버튼입니다.',
+    reason:
+      '다른 앱에서 돌아오면 화면이 아래로 밀려 아래쪽 버튼을 누를 수 없다는 증상이 이 이슈의 글들과 같아 붙였습니다.',
+    infoChecks: inquiryChecks('CONFIRMED', 'CONFIRMED', 'MISSING', 'CONFIRMED'),
+  }),
+  inquiry({
+    id: 'Q-042',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ko',
+    body: '이번 이벤트 보상은 언제 받을 수 있나요? 공지에서 찾지 못했어요.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'NORMAL',
+    reason: '이벤트 보상을 받는 때를 묻는 문의라 버그 증상이 없어 유형만 기록했습니다.',
+    urgencyReason: '이벤트 일정 문의라 안내가 필요하지만 급하지는 않습니다.',
+    summary: {
+      ko: '이번 이벤트 보상을 언제 받는지 묻는 문의입니다.',
+      ja: '今回のイベント報酬をいつ受け取れるのかという問い合わせです。',
+      en: 'Asks when the current event rewards will be given.',
+    },
+  }),
+  inquiry({
+    ...ISS009_JUDGMENT,
+    id: 'Q-043',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ja',
+    body: '忘れ去られたサロンに入ると、BGMが止まって何も聞こえなくなります。ほかの場所に移動するとまた流れます。',
+    reason: '같은 장소에서 배경 음악만 나오지 않는다는 증상이 이 이슈의 글들과 같아 붙였습니다.',
+    infoChecks: inquiryChecks('MISSING', 'MISSING', 'MISSING', 'CONFIRMED'),
+  }),
+  inquiry({
+    id: 'Q-044',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ja',
+    body: '昨日からなんだか動きが変です。確認してもらえますか。',
+    result: 'HOLD',
+    holdReason: 'SYMPTOM_UNKNOWN',
+    typeLabel: 'BUG',
+    urgency: 'NORMAL',
+    urgencyReason: '무엇이 이상한지 적혀 있지 않아 영향을 알 수 없습니다.',
+    summary: {
+      ko: '어제부터 움직임이 이상하니 확인해 달라는 문의입니다. 무엇이 이상한지는 적혀 있지 않습니다.',
+      ja: '昨日から動きがおかしいので確認してほしいという問い合わせです。何がおかしいのかは書かれていません。',
+      en: 'Says something has felt off since yesterday and asks for a check, without saying what.',
+    },
+  }),
+  inquiry({
+    id: 'Q-045',
+    seedRole: 'PENDING',
+    postedOn: '2026-12-04',
+    lang: 'ko',
+    body: '휴대폰을 바꿨더니 예전 계정으로 들어갈 수가 없어요. 몇 년 동안 키운 리블리가 다 사라질까 봐 걱정입니다.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'ACCOUNT',
+    urgency: 'HIGH',
+    reason: '기기를 바꾼 뒤 계정에 들어갈 수 없다는 계정 문의라 버그 이슈에 묶지 않았습니다.',
+    urgencyReason: '계정을 쓸 수 없다는 내용입니다.',
+    summary: {
+      ko: '휴대폰을 바꾼 뒤 예전 계정으로 들어갈 수 없다는 문의입니다.',
+      ja: 'スマホを替えたあと、以前のアカウントに入れなくなったという問い合わせです。',
+      en: 'Says the user cannot get into their old account after switching phones.',
+    },
+  }),
 ]
 
 /* ------------------------------------------------------------------ */
@@ -1716,7 +1958,51 @@ function postSteps(
   ]
 }
 
-export const PENDING_REPLAYS: readonly PendingReplay[] = [
+/** 글 재생의 다섯 단계 코드와 이름. 순서가 단계 순서다 */
+const POST_STEP_DEFS = [
+  { step: 'TYPE', label: '유형 판단' },
+  { step: 'CANDIDATES', label: '후보 검색' },
+  { step: 'GROUPING', label: '묶기 판단' },
+  { step: 'ISSUE_UPDATE', label: '이슈 갱신' },
+  { step: 'IMPACT', label: '영향 판단' },
+] as const
+
+/**
+ * 1단계(묶지 않음, 증상 불명 보류)나 3단계(발생 단계 불명 보류)에서 끝난 글의 단계.
+ * 끝난 단계까지는 DONE, 남은 단계는 SKIPPED(요약 없음)다 (기능명세서 3.1)
+ */
+function stoppedPostSteps(...done: string[]): StepCompleted[] {
+  return POST_STEP_DEFS.map((def, index) => ({
+    seq: index + 1,
+    step: def.step,
+    label: def.label,
+    status: index < done.length ? 'DONE' : 'SKIPPED',
+    summary: done[index] ?? '',
+  }))
+}
+
+/** 기존 이슈에 붙은 글의 재생 결과. 재생 뒤 이슈 요약은 원래 요약 끝에 한 문장을 덧붙인 것이다 */
+function attachedReplay(
+  postId: string,
+  issueSummary: string,
+  addedSentence: string,
+  steps: StepCompleted[],
+): PendingReplay {
+  return {
+    postId,
+    runId: `RUN-post-${postId}`,
+    summaryAfter: `${issueSummary} ${addedSentence}`,
+    steps,
+  }
+}
+
+/** 이슈에 붙지 않은 글(보류, 묶지 않음)의 재생 결과. 바뀌는 이슈 요약이 없다 */
+function unattachedReplay(postId: string, steps: StepCompleted[]): PendingReplay {
+  return { postId, runId: `RUN-post-${postId}`, summaryAfter: '', steps }
+}
+
+/** 시연 SC-2의 두 글. 나머지 대기 글의 과정은 이슈 정의(ISSUES) 뒤의 PENDING_REPLAYS에 더한다 */
+const SC2_REPLAYS: readonly PendingReplay[] = [
   {
     postId: 'Q-021',
     runId: 'RUN-post-Q-021',
@@ -2131,6 +2417,172 @@ export const ISSUES: readonly FixtureIssue[] = [
     ticketDraftId: 'DRF-ISS-009-TICKET',
     questionDraftId: 'DRF-ISS-009-QUESTION',
   },
+]
+
+/* ------------------------------------------------------------------ */
+/* 수집함에 더 모아 둔 대기 글의 저장된 과정 (1.6)                         */
+/* ------------------------------------------------------------------ */
+
+function fixedIssue(issueId: string): FixtureIssue {
+  const issue = ISSUES.find((item) => item.id === issueId)
+  if (!issue) throw new Error(`없는 이슈: ${issueId}`)
+  return issue
+}
+
+function issueSummary(issueId: string): string {
+  return fixedIssue(issueId).summary
+}
+
+/** 붙은 이슈의 후보 검색·묶기 판단 줄. 후보 수는 SC-2의 두 글과 같은 3개다 */
+function candidateLine(title: string): string {
+  return `후보 이슈 3개 (비슷한 글에서: '${title}')`
+}
+
+const NO_SIMILAR_CANDIDATES = "후보 이슈 3개 (비슷한 글에서: 없음)"
+const HOLD_STAGE_UNKNOWN_LINE = '보류: 발생 단계를 읽을 수 없음'
+
+const ISS003_TITLE = fixedIssue('ISS-003').title
+const ISS004_TITLE = fixedIssue('ISS-004').title
+const ISS005_TITLE = fixedIssue('ISS-005').title
+const ISS006_TITLE = fixedIssue('ISS-006').title
+const ISS007_TITLE = fixedIssue('ISS-007').title
+const ISS008_TITLE = fixedIssue('ISS-008').title
+const ISS009_TITLE = fixedIssue('ISS-009').title
+
+/**
+ * 재생 대기 글마다 저장된 과정. 글 순서(POSTS)와 같은 순서로 둔다.
+ * 이슈 갱신 줄의 "n건 → n+1건"은 처음 상태의 가상 문의 건수 기준이다(다른 대기 글을 먼저 넣어도 같은 이슈에 붙는 글이 없어 그대로다)
+ */
+export const PENDING_REPLAYS: readonly PendingReplay[] = [
+  ...SC2_REPLAYS,
+  attachedReplay(
+    'Q-030',
+    issueSummary('ISS-004'),
+    '새로 들어온 일본어 가상 문의 1건(Q-030)도 꾸미기로 섬 오른쪽 끝 아이템을 바꾼 뒤 같은 증상이 생겼다고 적어 이 이슈에 붙었습니다.',
+    postSteps(
+      '버그 증상 있음: 리블리가 섬 밖으로 걸어 나가 돌아오지 않고 눌러지지 않음 · 긴급 보통',
+      candidateLine(ISS004_TITLE),
+      `'${ISS004_TITLE}'에 붙임`,
+      '가상 문의 3건 → 4건',
+      'JP 판정 그대로: 증가',
+    ),
+  ),
+  unattachedReplay(
+    'Q-031',
+    stoppedPostSteps('버그 증상 없음: 물주기와 산책이 즐겁다는 칭찬 · 긴급 낮음'),
+  ),
+  unattachedReplay(
+    'Q-032',
+    stoppedPostSteps('버그 증상 모름: 무엇이 안 되는지 적혀 있지 않음 · 긴급 보통'),
+  ),
+  attachedReplay(
+    'Q-033',
+    issueSummary('ISS-003'),
+    '새로 들어온 한국어 가상 문의 1건(Q-033)도 10연을 돌린 뒤 결과 화면에서 멈춘다고 기기와 OS를 적어 보내 이 이슈에 붙었습니다.',
+    postSteps(
+      '버그 증상 있음: 가챠를 돌린 뒤 결과 화면에서 멈춤 · 긴급 보통',
+      candidateLine(ISS003_TITLE),
+      `'${ISS003_TITLE}'에 붙임`,
+      '가상 문의 0건 → 1건',
+      'JP 판정 그대로: 비교 불가(수집 기간 부족)',
+    ),
+  ),
+  unattachedReplay(
+    'Q-034',
+    stoppedPostSteps('버그 증상 없음: GP 가격이 비싸다는 의견 · 긴급 낮음'),
+  ),
+  attachedReplay(
+    'Q-035',
+    issueSummary('ISS-005'),
+    '새로 들어온 일본어 가상 문의 1건(Q-035)도 답례하러 친구 섬에 가는 로딩에서 멈춘다고 적어 이 이슈에 붙었습니다.',
+    postSteps(
+      '버그 증상 있음: 친구 아일랜드로 이동하면 로딩 화면에서 넘어가지 않음 · 긴급 보통',
+      candidateLine(ISS005_TITLE),
+      `'${ISS005_TITLE}'에 붙임`,
+      '가상 문의 2건 → 3건',
+      'JP 판정 그대로: 변화 없음',
+    ),
+  ),
+  unattachedReplay(
+    'Q-036',
+    stoppedPostSteps(
+      '버그 증상 있음: 소지품의 아이템 몇 개가 사라짐 · 긴급 높음',
+      NO_SIMILAR_CANDIDATES,
+      HOLD_STAGE_UNKNOWN_LINE,
+    ),
+  ),
+  attachedReplay(
+    'Q-037',
+    issueSummary('ISS-006'),
+    '새로 들어온 한국어 가상 문의 1건(Q-037)도 스텝업 GP 세일 3단계를 결제한 뒤 GP가 들어오지 않았다고 결제 시각을 적어 보내 이 이슈에 붙었습니다.',
+    postSteps(
+      '버그 증상 있음: GP를 구매해 결제는 끝났는데 게임 안 GP가 늘지 않음 · 긴급 높음',
+      candidateLine(ISS006_TITLE),
+      `'${ISS006_TITLE}'에 붙임`,
+      '가상 문의 3건 → 4건',
+      'JP 판정 그대로: 비교 불가(수집 기간 부족)',
+    ),
+  ),
+  unattachedReplay(
+    'Q-038',
+    stoppedPostSteps('버그 증상 없음: 옷 갈아입기 저장 칸을 늘려 달라는 요청 · 긴급 낮음'),
+  ),
+  attachedReplay(
+    'Q-039',
+    issueSummary('ISS-007'),
+    '새로 들어온 일본어 가상 문의 1건(Q-039)도 산책 도중 시스템 오류가 뜨고 앱이 꺼졌다고 적어 이 이슈에 붙었습니다.',
+    postSteps(
+      '버그 증상 있음: 산책을 시작하고 얼마 뒤 시스템 오류가 뜨고 앱이 꺼짐 · 긴급 보통',
+      candidateLine(ISS007_TITLE),
+      `'${ISS007_TITLE}'에 붙임`,
+      '가상 문의 1건 → 2건',
+      'JP 판정 그대로: 비교 불가(처리 범위 밖)',
+    ),
+  ),
+  unattachedReplay(
+    'Q-040',
+    stoppedPostSteps(
+      '버그 증상 있음: 화면의 글자가 깨져 네모로 보임 · 긴급 보통',
+      NO_SIMILAR_CANDIDATES,
+      HOLD_STAGE_UNKNOWN_LINE,
+    ),
+  ),
+  attachedReplay(
+    'Q-041',
+    issueSummary('ISS-008'),
+    '새로 들어온 한국어 가상 문의 1건(Q-041)도 다른 앱에서 돌아오면 화면이 아래로 밀린다고 적었습니다. 내비게이션을 3버튼으로 쓰는 Android 기기이고, 같은 증상이라 이 이슈에 붙었습니다.',
+    postSteps(
+      '버그 증상 있음: 다른 앱에서 돌아오면 화면이 아래로 밀려 아래쪽 버튼이 안 눌림 · 긴급 보통',
+      candidateLine(ISS008_TITLE),
+      `'${ISS008_TITLE}'에 붙임`,
+      '가상 문의 2건 → 3건',
+      'JP 판정 그대로: 비교 불가(수집 기간 부족)',
+    ),
+  ),
+  unattachedReplay(
+    'Q-042',
+    stoppedPostSteps('버그 증상 없음: 이벤트 보상을 받는 때를 묻는 문의 · 긴급 보통'),
+  ),
+  attachedReplay(
+    'Q-043',
+    issueSummary('ISS-009'),
+    '새로 들어온 일본어 가상 문의 1건(Q-043)도 「忘れ去られたサロン」에서만 배경 음악이 멈춘다고 적어 이 이슈에 붙었습니다.',
+    postSteps(
+      '버그 증상 있음: 특정 장소에 들어가면 배경 음악이 나오지 않음 · 긴급 낮음',
+      candidateLine(ISS009_TITLE),
+      `'${ISS009_TITLE}'에 붙임`,
+      '가상 문의 2건 → 3건',
+      'JP 판정 그대로: 비교 불가(처리 범위 밖)',
+    ),
+  ),
+  unattachedReplay(
+    'Q-044',
+    stoppedPostSteps('버그 증상 모름: 무엇이 이상한지 적혀 있지 않음 · 긴급 보통'),
+  ),
+  unattachedReplay(
+    'Q-045',
+    stoppedPostSteps('버그 증상 없음: 기기를 바꾼 뒤 예전 계정에 들어갈 수 없다는 계정 문의 · 긴급 높음'),
+  ),
 ]
 
 export interface FixtureTicketDraft {
