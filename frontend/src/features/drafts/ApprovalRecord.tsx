@@ -106,17 +106,17 @@ export function ApprovalRecord({
       </p>
       <Disclosure summary={t('draft.showRecordedBody')}>
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold">{t('draft.recordedBodyLabel')}</h4>
+          <h3 className="text-xs font-semibold">{t('draft.recordedBodyLabel')}</h3>
           <RecordedBody kind={kind} editable={approval.body.editable} />
         </section>
       </Disclosure>
       <section className="space-y-1">
-        <h4 className="text-xs font-semibold">{t('draft.countsAtDecisionLabel')}</h4>
+        <h3 className="text-xs font-semibold">{t('draft.countsAtDecisionLabel')}</h3>
         <CountLines counts={approval.countsAtDecision} showVersionUnknown />
       </section>
       {showCompare && (
         <section className="space-y-1">
-          <h4 className="text-xs font-semibold">{t('draft.atDecisionVsNowLabel')}</h4>
+          <h3 className="text-xs font-semibold">{t('draft.atDecisionVsNowLabel')}</h3>
           {inquiryChanged && (
             <p>
               {inquiryChangeLine(
