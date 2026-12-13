@@ -1,4 +1,4 @@
-// 처리 과정 영역 (02-functional-spec 5.2 맨 아래, SC-2 ①⑤). 새 글 넣기 화면(ReplayRoute)의 "처리 과정" 칸에 들어간다.
+// 처리 과정 영역 (02-functional-spec 5.2 맨 아래, SC-2 ①⑤). 수집함 화면(ReplayRoute)의 "처리 과정" 칸에 들어간다.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -11,23 +11,9 @@ import { Callout } from '@/components/Callout'
 import { ClampedText } from '@/components/Disclosure'
 import { PostSummaryLine } from '@/components/PostSummaryLine'
 import { holdReasonLabel } from '@/lib/labels'
-import { attachedResultText, stepName } from './constants'
+import { LINK_CLASS, WIDE_QUERY, attachedResultText, findIssueTitle, stepName } from './constants'
 import { replayMessage, useReplay, type ReplayState, type ReplayTarget } from './replayContext'
 import { useT } from '@/i18n'
-
-/** 새 글 넣기 화면이 두 칸이 되는 최소 폭(Tailwind lg). 이보다 좁으면 재생 시작 때 이 영역으로 스크롤한다 */
-const WIDE_QUERY = '(min-width: 1024px)'
-
-const LINK_CLASS = 'font-medium text-accent underline underline-offset-2'
-
-function findIssueTitle(timeline: Timeline | undefined, issueId: string): string {
-  if (!timeline) return issueId
-  for (const update of timeline.updates) {
-    const issue = update.issues.find((i) => i.id === issueId)
-    if (issue) return issue.title
-  }
-  return timeline.unboundIssues.find((i) => i.id === issueId)?.title ?? issueId
-}
 
 /** 무엇을 재생하는지: 글이면 채널·preview, 릴리스 노트 등록이면 업데이트 이름 */
 function TargetLine({ target, timeline }: { target: ReplayTarget; timeline: Timeline | undefined }) {
@@ -78,7 +64,7 @@ function useClamped<T extends HTMLElement>() {
 }
 
 /** 도착한 단계 한 줄: 이름은 단계 코드로 사전에서 찾고(모르는 코드는 서버 label 그대로), summary는 서버가 준 그대로 */
-function ArrivedStep({ step }: { step: StepCompleted }) {
+export function ArrivedStep({ step }: { step: StepCompleted }) {
   const t = useT()
   const failed = step.status === 'FAILED'
   const skipped = step.status === 'SKIPPED'

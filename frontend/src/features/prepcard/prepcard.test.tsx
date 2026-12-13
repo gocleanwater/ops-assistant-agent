@@ -48,7 +48,7 @@ const READY = '준비됨'
 const REQUEST_RECORDED = '요청 기록됨'
 const SYNTHETIC = '데모용 가상 데이터'
 const FIXED_NOTICE =
-  '근거 기준 시각의 내용입니다. 새 글 넣기와 글 옮기기를 반영하지 않은 고정 데이터 기준입니다.'
+  '근거 기준 시각의 내용입니다. 수집함에서 넣은 글과 글 옮기기를 반영하지 않은 고정 데이터 기준입니다.'
 
 function Layout() {
   return (

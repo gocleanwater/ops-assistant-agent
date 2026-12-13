@@ -9,14 +9,18 @@ import { useT } from '@/i18n'
 
 /**
  * "처음으로 되돌리기" 버튼과 확인 창 (02-functional-spec 5.1, 4.6).
+ * onResetStart: 되돌리기 요청을 보내기 직전에 부른다. 진행 중인 재생과 모두 넣기를 먼저 멈춰,
+ *   되돌리는 동안 끝난 재생이 되돌린 새 상태에 다시 반영되지 않게 한다.
  * onReset: 되돌리기에 성공한 직후 부른다. 화면 상태(처리 과정 영역 등)를 처음 방문 상태로 비우는 데 쓴다.
  */
 export function ResetControl({
   packageId,
+  onResetStart,
   onReset,
   className = '',
 }: {
   packageId: string
+  onResetStart?: () => void
   onReset?: () => void
   className?: string
 }) {
@@ -33,6 +37,7 @@ export function ResetControl({
   }
 
   const runReset = async () => {
+    onResetStart?.()
     try {
       await reset.mutateAsync()
     } catch {

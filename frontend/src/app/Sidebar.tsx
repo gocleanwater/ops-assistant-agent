@@ -107,7 +107,7 @@ export function Sidebar({ packageId }: { packageId: string }) {
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 lg:mt-auto lg:flex-col lg:items-start lg:px-1.5">
         {meta.data && <span className="text-xs text-sub tabular-nums">{t('nav.demoDate', { date: meta.data.demoDate })}</span>}
-        <ResetControl packageId={packageId} onReset={replay.dismiss} />
+        <ResetControl packageId={packageId} onResetStart={replay.dismiss} onReset={replay.dismiss} />
         <LanguageSelect />
         {isMockMode && <Badge tone="orange">{t('common.mockModeNote')}</Badge>}
         {/* 화면 낭독기가 읽도록 영역은 늘 두고 글자만 넣고 뺀다 */}

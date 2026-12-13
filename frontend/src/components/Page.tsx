@@ -4,7 +4,7 @@ import { Link, type To } from 'react-router-dom'
 /** 화면 제목 요소에 붙는 표시. AppShell이 경로가 바뀌면 이 요소에 초점을 옮긴다 */
 export const PAGE_TITLE_ATTR = 'data-page-title'
 
-/** 본문 폭: normal은 최대 880px 한 칸, wide는 두 칸 화면(새 글 넣기)용 최대 1200px */
+/** 본문 폭: normal은 최대 880px 한 칸, wide는 두 칸 화면(수집함)용 최대 1200px */
 export type PageWidth = 'normal' | 'wide'
 
 const WIDTH_CLASSES: Record<PageWidth, string> = {

@@ -71,7 +71,7 @@ function PlannedUpdateRow({
 
 /**
  * 준비 카드 목록 화면. 타임라인의 예정(PLANNED) 업데이트를 서버 순서 그대로 한 행씩 둔다.
- * "릴리스 노트 등록"을 누르면 처리 과정이 보이도록 새 글 넣기 화면으로 옮기고,
+ * "릴리스 노트 등록"을 누르면 처리 과정이 보이도록 수집함 화면으로 옮기고,
  * 재생이 끝나면 ReplayProvider가 그 준비 카드로 보낸다.
  */
 export function PrepCardsRoute() {

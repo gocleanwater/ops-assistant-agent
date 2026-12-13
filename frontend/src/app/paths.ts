@@ -49,7 +49,7 @@ export function prepCardsPath(packageId: string): string {
   return `${appPath(packageId)}/${PREP_CARDS_SEGMENT}`
 }
 
-/** 새 글 넣기 화면(넣을 글 목록 + 처리 과정) */
+/** 수집함 화면(넣을 글 목록 + 처리 과정) */
 export function replayPath(packageId: string): string {
   return `${appPath(packageId)}/${REPLAY_SEGMENT}`
 }

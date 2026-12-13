@@ -119,11 +119,11 @@ describe('글 요약 (가짜 응답과 화면)', () => {
     expect(within(failed.parentElement!).queryByTestId('post-summary')).toBeNull()
   })
 
-  it('새 글 넣기: 재생이 끝나면 결과에 그 글의 요약을 보인다', async () => {
+  it('수집함: 재생이 끝나면 결과에 그 글의 요약을 보인다', async () => {
     const user = userEvent.setup()
     const result = renderApp(`/apps/${PACKAGE_ID}/replay`, undefined, { mockOptions: { stepGapMs: 0 } })
     restore = result.restore
-    const pending = await screen.findByRole('region', { name: '새 글 넣기' })
+    const pending = await screen.findByRole('region', { name: '수집한 글' })
     const row = (await within(pending).findAllByRole('listitem')).find((li) =>
       /GLL 들어가면 튕겨요/.test(li.textContent ?? ''),
     )
