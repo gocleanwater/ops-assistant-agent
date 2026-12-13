@@ -27,7 +27,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <ol>
  * <li>대상 검사: 없는 실행, 맡을 {@link RunCompletion}이 없는 종류, 공개 재생 대상이 아닌 실행이면 스트림을 열지 않고 404.</li>
  * <li>run.started → 단계마다 (저장된 간격과 replayGapMaxMs 중 작은 쪽만큼 기다린 뒤) step.completed.</li>
- * <li>마지막 단계를 보낸 뒤 SSE 주석 ": ping"을 보내 연결을 확인한다. 보내지 못하거나 닫혔으면 반영하지 않는다.</li>
+ * <li>마지막 단계를 보낸 뒤 SSE 주석 ": ping"을 짧은 간격으로 두 번 보내 연결을 확인한다. 보내지 못하거나 닫혔으면 반영하지 않는다.</li>
  * <li>연결이 살아 있으면 한 쓰기 트랜잭션에서 방문자 잠금 → (스트림을 열 때와 되돌리기 횟수가 같으면) {@link RunCompletion#complete},
  * 다르면 {@link RunCompletion#notApplied}(applied=false, FR-37) → run.completed → 닫기. 그 전에 끊기면 반영하지 않는다. 반영이
  * 실패하면 run.failed를 보내고 닫는다.</li>
@@ -41,6 +41,8 @@ public class RunStreamer {
 	static final String FAILED_MESSAGE = "재생이 끊겼습니다. 다시 눌러 주세요.";
 	/** 반영 직전 연결 확인용 SSE 주석(": ping"). */
 	static final String PING = "ping";
+	/** 첫 확인 주석과 둘째 확인 주석 사이에 기다리는 시간. 끊긴 연결의 응답이 돌아올 틈이다. */
+	static final long PING_CONFIRM_MS = 100;
 
 	private static final Logger log = LoggerFactory.getLogger(RunStreamer.class);
 
@@ -120,9 +122,16 @@ public class RunStreamer {
 			return Outcome.DISCONNECTED;
 		}
 		// 반영 직전에 연결이 살아 있는지 주석 한 줄로 확인한다. 보내지 못하거나 닫힘 표시가 서면 반영하지 않는다.
+		// 끊긴 소켓에 쓰는 첫 쓰기는 성공할 수 있어서(그 뒤에야 끊김이 돌아온다), 잠깐 기다렸다가 한 번 더 보낸다.
 		try {
 			emitter.send(SseEmitter.event().comment(PING));
+			Thread.sleep(PING_CONFIRM_MS);
+			emitter.send(SseEmitter.event().comment(PING));
 		} catch (IOException | IllegalStateException e) {
+			closeQuietly(emitter, e);
+			return Outcome.DISCONNECTED;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
 			closeQuietly(emitter, e);
 			return Outcome.DISCONNECTED;
 		}
