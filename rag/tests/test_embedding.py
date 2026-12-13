@@ -1,3 +1,4 @@
+import sys
 from types import SimpleNamespace
 
 import numpy as np
@@ -16,6 +17,7 @@ from app.config import (
 from app.embedding import (
     EmbeddingError,
     FakeEmbedder,
+    LocalEmbedder,
     OpenAIEmbedder,
     create_embedder,
 )
@@ -147,3 +149,110 @@ def test_create_embedder_fake는_for_query와_무관():
 def test_질의_임베딩_최악_시간이_Spring_제한보다_짧다():
     worst = OPENAI_QUERY_TIMEOUT_SECONDS * (OPENAI_QUERY_MAX_RETRIES + 1) + 1.0  # 여유 1초
     assert worst < SPRING_RAG_TIMEOUT_SECONDS
+
+
+class FakeEncoder:
+    """sentence-transformers 의 encode 를 흉내 낸다. 받은 인자를 기록한다."""
+
+    def __init__(self, dim=4, fail=False):
+        self.calls = []
+        self.dim = dim
+        self.fail = fail
+
+    def encode(self, texts, **kwargs):
+        self.calls.append((list(texts), kwargs))
+        if self.fail:
+            raise RuntimeError("비밀 글 본문 SECRET")
+        rows = [[float(len(t)), 1.0, 0.0, 0.0][: self.dim] for t in texts]
+        return np.array(rows, dtype=np.float64)
+
+
+def test_local_정규화_float32_batch_size_전달():
+    encoder = FakeEncoder()
+    e = LocalEmbedder("m", 4, 8, encoder=encoder)
+    out = e.embed(["a", "bbb", "cc"])
+    assert out.dtype == np.float32 and out.shape == (3, 4)
+    assert np.allclose(np.linalg.norm(out, axis=1), 1.0, atol=1e-5)
+    assert out[1, 0] > out[0, 0]
+    texts, kwargs = encoder.calls[0]
+    assert texts == ["a", "bbb", "cc"]
+    assert kwargs == {"batch_size": 8, "convert_to_numpy": True, "show_progress_bar": False}
+
+
+def test_local_model_name_형식():
+    assert LocalEmbedder("m", 4, 8, encoder=FakeEncoder()).model_name == "m@4"
+    assert LocalEmbedder("m", None, 8, encoder=FakeEncoder()).model_name == "m"
+
+
+def test_local_빈_목록은_호출_없음():
+    encoder = FakeEncoder()
+    assert LocalEmbedder("m", 4, 8, encoder=encoder).embed([]).shape == (0, 4)
+    assert LocalEmbedder("m", None, 8, encoder=encoder).embed([]).shape == (0, 0)
+    assert encoder.calls == []
+
+
+def test_local_차원이_다르면_오류():
+    e = LocalEmbedder("m", 1024, 8, encoder=FakeEncoder(dim=4))
+    with pytest.raises(EmbeddingError, match="EMBEDDING_DIMENSIONS"):
+        e.embed(["x"])
+
+
+def test_local_dimensions_없으면_차원_검사_안_함():
+    out = LocalEmbedder("m", None, 8, encoder=FakeEncoder(dim=3)).embed(["x"])
+    assert out.shape == (1, 3)
+
+
+def test_local_오류는_감싸고_본문을_숨김():
+    e = LocalEmbedder("m", 4, 8, encoder=FakeEncoder(fail=True))
+    with pytest.raises(EmbeddingError) as info:
+        e.embed(["x"])
+    assert "SECRET" not in str(info.value)
+
+
+def test_local_batch_size가_1_미만이면_오류():
+    with pytest.raises(ValueError):
+        LocalEmbedder("m", 4, 0, encoder=FakeEncoder())
+
+
+def test_local_sentence_transformers가_없으면_안내(monkeypatch):
+    monkeypatch.setitem(sys.modules, "sentence_transformers", None)  # import 실패를 흉내 낸다
+    with pytest.raises(EmbeddingError, match="requirements-local.txt"):
+        LocalEmbedder("m", 4, 8)
+
+
+def test_local_모델을_불러와_쓴다(monkeypatch):
+    loaded = []
+
+    class FakeSentenceTransformer:
+        def __init__(self, name):
+            loaded.append(name)
+
+        def encode(self, texts, **kwargs):
+            return np.ones((len(texts), 4), dtype=np.float32)
+
+    module = SimpleNamespace(SentenceTransformer=FakeSentenceTransformer)
+    monkeypatch.setitem(sys.modules, "sentence_transformers", module)
+    e = LocalEmbedder("BAAI/bge-m3", 4, 8)
+    assert loaded == ["BAAI/bge-m3"]
+    assert e.embed(["x"]).shape == (1, 4)
+
+
+def test_create_embedder_local은_키_없이_for_query와_무관(monkeypatch):
+    created = []
+
+    def fake_init(self, model, dimensions, batch_size, encoder=None):
+        created.append((model, dimensions, batch_size))
+        self.model_name = f"{model}@{dimensions}"
+
+    monkeypatch.setattr(LocalEmbedder, "__init__", fake_init)
+    settings = Settings(
+        _env_file=None,
+        embedding_provider="local",
+        embedding_model="BAAI/bge-m3",
+        embedding_dimensions=1024,
+        embedding_batch_size=16,
+        openai_api_key=None,
+    )
+    assert isinstance(create_embedder(settings), LocalEmbedder)
+    assert isinstance(create_embedder(settings, for_query=True), LocalEmbedder)
+    assert created == [("BAAI/bge-m3", 1024, 16)] * 2

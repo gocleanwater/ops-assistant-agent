@@ -35,11 +35,11 @@ pip install -r requirements-dev.txt
 | 이름 | 뜻 | 필수 여부 |
 |---|---|---|
 | `RAG_INTERNAL_TOKEN` | Spring과 공유하는 내부 토큰(헤더 `X-Internal-Token`). 없으면 서버가 시작하지 않는다 | 서버 실행 시 필수 |
-| `EMBEDDING_PROVIDER` | `openai` 또는 `fake`. 기본값 `openai` | 선택 |
+| `EMBEDDING_PROVIDER` | `openai`, `local` 또는 `fake`. 기본값 `openai` | 선택 |
 | `EMBEDDING_MODEL` | 임베딩 모델 이름. 기본값 `text-embedding-3-large` | 선택 |
 | `EMBEDDING_DIMENSIONS` | 임베딩 차원 수. 기본값 `1024` | 선택 |
 | `EMBEDDING_BATCH_SIZE` | 임베딩 요청 한 번에 보낼 글 수. 기본값 `100` | 선택 |
-| `OPENAI_API_KEY` | OpenAI 키. `EMBEDDING_PROVIDER=openai`일 때 필요 | openai일 때 필수 |
+| `OPENAI_API_KEY` | OpenAI 키. `EMBEDDING_PROVIDER=openai`일 때만 필요(`local`, `fake`는 불필요) | openai일 때 필수 |
 | `RAG_POST_IDS_PATH` | 색인 대상 글 목록 `post-ids.csv` 경로 | 색인 시 필수 |
 | `RAG_REVIEWS_PATH` | 실제 리뷰 `reviews.csv` 경로 (REVIEW 글이 있을 때) | 색인 시 필수 |
 | `RAG_INQUIRIES_PATH` | 가상 문의 `inquiries.jsonl` 경로 (INQUIRY 글이 있을 때) | 색인 시 필수 |
@@ -116,6 +116,26 @@ curl -X POST -H "X-Internal-Token: local-dev-token" -H "Content-Type: applicatio
 ```
 
 확인이 끝나면 서버를 `Ctrl+C`로 끈다.
+
+## 키 없이 로컬 모델로 돌리기
+
+`EMBEDDING_PROVIDER=local`은 OpenAI 키 없이 내 컴퓨터에서 sentence-transformers 모델(`BAAI/bge-m3`, 한국어·일본어 지원)로 임베딩을 만든다. `fake`와 달리 검색 품질이 의미 있다.
+
+```bash
+cd rag
+pip install -r requirements-local.txt
+export EMBEDDING_PROVIDER=local
+export EMBEDDING_MODEL=BAAI/bge-m3
+export EMBEDDING_DIMENSIONS=1024
+python -m app.build_index
+```
+
+PowerShell에서는 `export` 대신 `$env:이름 = "값"`으로 넣는다.
+
+- `requirements-local.txt`는 PyTorch를 함께 설치하므로 용량이 크다. 로컬 모델을 쓸 때만 설치한다.
+- 처음 실행하면 Hugging Face에서 모델(약 2GB)을 내려받는다. 이후에는 내려받은 파일을 쓴다.
+- GPU가 있으면 자동으로 쓰고, 없으면 CPU로 계산한다.
+- 모델이 다르면 벡터를 서로 비교할 수 없다. 모델을 바꾸면 반드시 `python -m app.build_index`로 색인을 다시 만든다. 다시 만들지 않으면 검색이 `503 index not ready`로 답한다.
 
 ## 진짜 파일로 색인하기
 

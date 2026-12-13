@@ -1,4 +1,4 @@
-"""임베딩 구현. 외부 호출 없는 FakeEmbedder 와 OpenAI 임베딩을 제공한다."""
+"""임베딩 구현. 외부 호출 없는 FakeEmbedder 와 OpenAI·로컬 임베딩을 제공한다."""
 from __future__ import annotations
 
 import hashlib
@@ -115,6 +115,55 @@ class OpenAIEmbedder:
         return _normalize_rows(np.concatenate(parts, axis=0))
 
 
+class LocalEmbedder:
+    """sentence-transformers 모델을 내 컴퓨터에서 돌려 임베딩을 만든다. API 키가 필요 없다."""
+
+    def __init__(
+        self,
+        model: str,
+        dimensions: int | None,
+        batch_size: int,
+        encoder=None,
+    ) -> None:
+        if batch_size < 1:
+            raise ValueError("batch_size 는 1 이상이어야 합니다")
+        self._dimensions = dimensions
+        self._batch_size = batch_size
+        self.model_name = f"{model}@{dimensions}" if dimensions else model
+        if encoder is None:
+            try:
+                from sentence_transformers import SentenceTransformer
+            except ImportError:
+                raise EmbeddingError(
+                    "sentence-transformers 가 설치되어 있지 않습니다. "
+                    "pip install -r requirements-local.txt 로 설치하세요"
+                ) from None
+            encoder = SentenceTransformer(model)
+        self._encoder = encoder
+
+    def embed(self, texts: list[str]) -> np.ndarray:
+        if not texts:
+            return np.zeros((0, self._dimensions or 0), dtype=np.float32)
+        try:
+            raw = self._encoder.encode(
+                texts,
+                batch_size=self._batch_size,
+                convert_to_numpy=True,
+                show_progress_bar=False,
+            )
+            matrix = np.asarray(raw, dtype=np.float32)
+        except Exception as exc:  # 모델 라이브러리 예외 종류가 많아 한곳에서 감싼다
+            raise EmbeddingError(f"로컬 임베딩 계산에 실패했습니다 ({type(exc).__name__})") from None
+        if matrix.ndim != 2 or matrix.shape[0] != len(texts):
+            raise EmbeddingError("로컬 임베딩 결과 모양이 요청과 다릅니다")
+        if self._dimensions is not None and matrix.shape[1] != self._dimensions:
+            raise EmbeddingError(
+                f"모델의 임베딩 차원({matrix.shape[1]})이 설정({self._dimensions})과 다릅니다. "
+                "EMBEDDING_DIMENSIONS 를 모델 차원에 맞게 고치세요"
+            )
+        return _normalize_rows(matrix)
+
+
 def create_embedder(settings: Settings, for_query: bool = False) -> Embedder:
     """for_query=True 면 질의용으로 짧은 제한 시간과 적은 재시도를 쓴다. 모델 이름은 같다."""
     provider = settings.embedding_provider
@@ -130,5 +179,11 @@ def create_embedder(settings: Settings, for_query: bool = False) -> Embedder:
             batch_size=settings.embedding_batch_size,
             max_retries=OPENAI_QUERY_MAX_RETRIES if for_query else OPENAI_MAX_RETRIES,
             timeout=OPENAI_QUERY_TIMEOUT_SECONDS if for_query else OPENAI_TIMEOUT_SECONDS,
+        )
+    if provider == "local":
+        return LocalEmbedder(
+            model=settings.embedding_model,
+            dimensions=settings.embedding_dimensions,
+            batch_size=settings.embedding_batch_size,
         )
     raise EmbeddingError(f"알 수 없는 EMBEDDING_PROVIDER 입니다: {provider}")
