@@ -4,9 +4,10 @@ import com.opsassistant.seed.guard.BudgetGuard;
 import java.util.List;
 
 /**
- * process 한 번의 결과. postsProcessed는 이번에 판정을 저장한 글 수, issuesProcessed는 이번에 처리한 이슈 ID.
- * stoppedAtLimit이면 ops.seed-process-limit에 닿아 이슈 단계를 돌지 않았다. usage는 이번 실행의 Claude 사용량(알 수 없으면 null).
+ * process 한 번의 결과. postsProcessed는 이번에 판정을 저장한 글 수, issuesProcessed는 이번에 처리한 이슈 ID,
+ * pendingProcessed는 ⑤에서 처리한 재생 대기 글 ID, prepCardsCreated는 ⑥에서 만든 준비 카드 ID.
+ * stoppedAtLimit이면 ops.seed-process-limit에 닿아 이슈 단계(④)·⑤·⑥을 돌지 않았다. usage는 이번 실행의 Claude 사용량(알 수 없으면 null).
  */
 public record ProcessReport(int postsProcessed, boolean stoppedAtLimit, List<String> issuesProcessed,
-		BudgetGuard.Usage usage) {
+		List<String> pendingProcessed, List<String> prepCardsCreated, BudgetGuard.Usage usage) {
 }

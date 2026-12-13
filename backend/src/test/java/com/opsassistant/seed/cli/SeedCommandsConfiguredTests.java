@@ -75,7 +75,7 @@ class SeedCommandsConfiguredTests {
 		assertThat(judgments.findAll()).extracting(PostJudgment::getPostId).containsExactlyInAnyOrder("R-1", "R-2");
 		assertThat(count("draft")).isZero();
 		assertThat(ports.llm().calls(CallType.TICKET)).isEmpty();
-		assertThat(output.getAll()).contains("처리 한도 2건").contains("이슈 단계는 돌지 않았습니다");
+		assertThat(output.getAll()).contains("처리 한도 2건").contains("이슈 단계·재생 대기 글·준비 카드는 돌지 않았습니다");
 
 		// 다시 돌리면 남은 R-3을 처리하고, 남은 글이 없으므로 이슈 단계까지 간다.
 		ports.llm().enqueue(CallType.TYPE_JUDGE, SeedCommandsTests.notBug());
@@ -85,6 +85,30 @@ class SeedCommandsConfiguredTests {
 		assertThat(next.postsProcessed()).isEqualTo(1);
 		assertThat(next.stoppedAtLimit()).isFalse();
 		assertThat(next.issuesProcessed()).containsExactly("ISS-001");
+	}
+
+	@Test
+	void processSkipsLaterStagesWhenPostsRemain() {
+		data.review("R-1", PKG, Market.JP, "2026-11-20", 1, "첫째 글");
+		data.review("R-2", PKG, Market.JP, "2026-11-21", 2, "둘째 글");
+		data.review("R-3", PKG, Market.JP, "2026-11-22", 3, "셋째 글");
+		jdbc.update("insert into post (id, channel, package_id, market, lang, posted_on, body, seed_role, answerable, "
+				+ "synthetic) values ('Q-P1', 'INQUIRY', ?, null, 'ko', '2026-11-25', '재생 대기 글', 'PENDING', true, true)",
+				PKG);
+		jdbc.update("insert into app_update (id, package_id, kind, label, base_date_estimated, planned, synthetic) "
+				+ "values ('UPD-pkg-3.3.0', ?, 'VERSION', '3.3.0', false, true, true)", PKG);
+		healthMatchesDb();
+		ports.llm().enqueue(CallType.TYPE_JUDGE, SeedCommandsTests.notBug());
+		ports.llm().enqueue(CallType.TYPE_JUDGE, SeedCommandsTests.notBug());
+
+		ProcessReport report = commands.process();
+
+		assertThat(report.stoppedAtLimit()).isTrue();
+		assertThat(report.pendingProcessed()).isEmpty();
+		assertThat(report.prepCardsCreated()).isEmpty();
+		assertThat(judgments.findById("Q-P1")).isEmpty();
+		assertThat(count("prep_card")).isZero();
+		assertThat(ports.llm().calls()).hasSize(2);
 	}
 
 	@Test

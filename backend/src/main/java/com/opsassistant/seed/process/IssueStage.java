@@ -56,7 +56,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * ⑤ 다음 할 일 ⑥ 티켓 초안 ⑦ 확인 질문 초안(m ≥ 1인 키가 있을 때)을 계산하고({@link #compute}, DB에 쓰지 않음), 결과를 한 트랜잭션으로
  * 저장한다. 포트 호출 실패({@link PortCallException})나 예산 초과({@link BudgetExceededException})는 잡지 않는다: 그 이슈의 변경은
  * 저장되지 않고 예외가 그대로 나가 시드 처리를 멈춘다. 재개는 티켓 초안이 없는 이슈부터({@link #processAll}).
- * 긴급도는 어떤 호출 입력에도 넣지 않는다(FR-48). 재생 대기 글과 PENDING_REPLAY 이슈는 다루지 않는다(4단계).
+ * 긴급도는 어떤 호출 입력에도 넣지 않는다(FR-48). 재생 대기 글의 새 이슈는 {@link PendingPostStage}가 이 계산을 다시 쓴다.
  */
 @Service
 public class IssueStage {
@@ -129,17 +129,23 @@ public class IssueStage {
 	public IssueResult processIssue(String issueId) {
 		Issue issue = issues.findById(issueId).orElseThrow(() -> new IllegalArgumentException("없는 이슈: " + issueId));
 		IssueResult result = compute(issue);
-		tx.executeWithoutResult(status -> save(result));
-		snapshots.invalidateAll();
+		saveResult(result);
 		return result;
 	}
 
 	/** ①~⑦을 계산한다. DB에는 쓰지 않는다. */
 	public IssueResult compute(Issue issue) {
+		FixedSnapshot s = snapshots.get(issue.getPackageId());
+		return compute(issue, s, VisibleState.basis(s));
+	}
+
+	/**
+	 * ①~⑦을 주어진 소속(state)으로 계산한다. 재생 대기 글이 만든 PENDING_REPLAY 이슈는 그 글을 재생한 소속으로 센다(3.5).
+	 * DB에는 쓰지 않는다.
+	 */
+	IssueResult compute(Issue issue, FixedSnapshot s, VisibleState basis) {
 		String issueId = issue.getId();
 		String summary = issue.getSummary() == null ? "" : issue.getSummary();
-		FixedSnapshot s = snapshots.get(issue.getPackageId());
-		VisibleState basis = VisibleState.basis(s);
 		List<PostFact> facts = basis.postsOf(issueId).stream().sorted(Comparator.comparing(PostFact::id)).toList();
 		List<String> postIds = facts.stream().map(PostFact::id).toList();
 		IssueAggregate aggregate = IssueAggregator.aggregate(issueId, basis, s, visibleStates.rules());
@@ -220,6 +226,12 @@ public class IssueStage {
 	}
 
 	// ---- 저장 ----
+
+	/** 계산 결과를 한 트랜잭션으로 저장한다. */
+	void saveResult(IssueResult r) {
+		tx.executeWithoutResult(status -> save(r));
+		snapshots.invalidateAll();
+	}
 
 	private void save(IssueResult r) {
 		impacts.save(r.impact());

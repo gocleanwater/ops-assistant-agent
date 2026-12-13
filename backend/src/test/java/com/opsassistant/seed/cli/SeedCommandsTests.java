@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.opsassistant.common.type.Channel;
+import com.opsassistant.common.type.ChangeKind;
 import com.opsassistant.common.type.ClauseKind;
 import com.opsassistant.common.type.Market;
 import com.opsassistant.common.type.PostResult;
 import com.opsassistant.common.type.SeedRole;
 import com.opsassistant.common.type.TypeLabel;
+import com.opsassistant.common.type.UpdateKind;
 import com.opsassistant.manual.ManualClause;
 import com.opsassistant.manual.ManualClauseRepository;
 import com.opsassistant.post.Post;
@@ -28,6 +30,12 @@ import com.opsassistant.seed.port.RagHealth;
 import com.opsassistant.seed.process.ProcessFixture;
 import com.opsassistant.seed.verify.SeedVerifier;
 import com.opsassistant.snapshot.FixedSnapshotProvider;
+import com.opsassistant.update.AppUpdate;
+import com.opsassistant.update.AppUpdateRepository;
+import com.opsassistant.update.ChangeItem;
+import com.opsassistant.update.ChangeItemRepository;
+import com.opsassistant.update.ReleaseNote;
+import com.opsassistant.update.ReleaseNoteRepository;
 import com.opsassistant.support.EmbeddedPostgresConfig;
 import com.opsassistant.support.ScriptedLlm;
 import java.math.BigDecimal;
@@ -70,6 +78,9 @@ class SeedCommandsTests {
 	@Autowired PostJudgmentRepository judgments;
 	@Autowired ManualClauseRepository clauses;
 	@Autowired FixedSnapshotProvider snapshots;
+	@Autowired AppUpdateRepository updates;
+	@Autowired ReleaseNoteRepository notes;
+	@Autowired ChangeItemRepository changeItems;
 	@Autowired JdbcTemplate jdbc;
 
 	@BeforeEach
@@ -139,6 +150,36 @@ class SeedCommandsTests {
 				List.of("REVIEW", "INQUIRY"), true));
 	}
 
+	/** 예정 업데이트 3.3.0과 릴리스 노트 r1, 변경 항목 하나. */
+	void plannedUpdate() {
+		updates.save(new AppUpdate("UPD-pkg-3.3.0", PKG, UpdateKind.VERSION, "3.3.0", null, false, null, true, true));
+		notes.save(new ReleaseNote("RN-pkg-3.3.0-r1", "UPD-pkg-3.3.0", 1, "hash-1", false, true));
+		changeItems.save(new ChangeItem("CHG-pkg-3.3.0-01", "UPD-pkg-3.3.0", "RN-pkg-3.3.0-r1", ChangeKind.EVENT,
+				"유료 구역 신규 이벤트", "유료 구역에 새 이벤트 추가", true));
+		snapshots.invalidateAll();
+	}
+
+	/** 근거 없는 준비 카드 항목 응답(PREP_ITEM). */
+	static String prepItemNone() {
+		ObjectNode n = JSON.createObjectNode();
+		n.put("basisIssueId", "");
+		n.putArray("basisClauseIds");
+		n.put("basisIssueReason", "");
+		n.put("basisClauseReason", "");
+		n.putArray("expectedInquiries").add("이벤트 보상이 안 들어와요");
+		n.put("preCheckRequest", "이벤트 입장 흐름을 확인해 주세요.");
+		n.put("answerTemplateKo", "확인 중입니다.");
+		n.put("answerTemplateJa", "確認中です。");
+		n.put("answerTemplateJaKo", "확인 중입니다.");
+		n.put("watchItem", "이벤트 보상 문의");
+		return JSON.writeValueAsString(n);
+	}
+
+	/** 재생 대기 글이 버그가 아닌 글로 처리되도록 대본을 준다(호출 1회). */
+	void scriptPendingNotBug() {
+		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+	}
+
 	static int indexOfBody(List<LlmCall> calls, String body) {
 		for (int i = 0; i < calls.size(); i++) {
 			if (calls.get(i).user().contains(body)) {
@@ -198,20 +239,22 @@ class SeedCommandsTests {
 		pending("Q-P1", "재생 대기 글");
 		background("R-9", "처리 대상이 아닌 글");
 		healthMatchesDb();
-		for (int i = 0; i < 3; i++) {
+		for (int i = 0; i < 4; i++) {
 			llm().enqueue(CallType.TYPE_JUDGE, notBug());
 		}
 
 		ProcessReport report = commands.process();
 
 		List<LlmCall> calls = llm().calls(CallType.TYPE_JUDGE);
-		assertThat(calls).hasSize(3);
+		assertThat(calls).hasSize(4);
 		assertThat(indexOfBody(calls, "첫째로 처리할 글")).isEqualTo(0);
 		assertThat(indexOfBody(calls, "둘째로 처리할 글")).isEqualTo(1);
 		assertThat(indexOfBody(calls, "셋째로 처리할 글")).isEqualTo(2);
+		// 재생 대기 글은 초기 글 뒤(⑤)에 처리한다.
+		assertThat(indexOfBody(calls, "재생 대기 글")).isEqualTo(3);
 		assertThat(report.postsProcessed()).isEqualTo(3);
 		assertThat(judgments.findAll()).extracting(PostJudgment::getPostId)
-				.containsExactlyInAnyOrder("R-1", "R-2", "R-3");
+				.containsExactlyInAnyOrder("R-1", "R-2", "R-3", "Q-P1");
 		assertThat(judgments.findById("R-1").orElseThrow().getResult()).isEqualTo(PostResult.NOT_GROUPED);
 	}
 
@@ -278,6 +321,106 @@ class SeedCommandsTests {
 	}
 
 	@Test
+	void processRunsPendingAndPrepAfterIssueStage(CapturedOutput output) {
+		data.review("R-1", PKG, Market.JP, "2026-11-20", 1, "유료 구역에 들어가면 타이틀로 돌아가요");
+		pending("Q-P1", "재생 대기 글");
+		plannedUpdate();
+		healthMatchesDb();
+		llm().enqueue(CallType.TYPE_JUDGE, ProcessFixture.bug("유료 구역 진입 시 타이틀 복귀"));
+		llm().enqueue(CallType.GROUPING, ProcessFixture.newIssue("타이틀 복귀 오류"));
+		llm().enqueue(CallType.SUMMARY, ProcessFixture.summary("유료 구역에 들어가면 타이틀로 돌아간다."));
+		llm().enqueue(CallType.ACTIONS, actions());
+		llm().enqueue(CallType.TICKET, ticket());
+		// ⑤ 재생 대기 글: 버그가 아닌 글
+		scriptPendingNotBug();
+		// ⑥ 준비 카드
+		llm().enqueue(CallType.PREP_ITEM, prepItemNone());
+
+		ProcessReport report = commands.process();
+
+		assertThat(report.postsProcessed()).isEqualTo(1);
+		assertThat(report.issuesProcessed()).containsExactly("ISS-001");
+		assertThat(report.pendingProcessed()).containsExactly("Q-P1");
+		assertThat(report.prepCardsCreated()).containsExactly("PRC-pkg-3.3.0-r1");
+		assertThat(judgments.findById("Q-P1").orElseThrow().getResult()).isEqualTo(PostResult.NOT_GROUPED);
+		assertThat(count("prep_card")).isEqualTo(1);
+		assertThat(count("prep_card_item")).isEqualTo(1);
+		// 순서: 이슈 단계(TICKET) 뒤에 ⑤(Q-P1 유형 판단), 그 뒤 ⑥(PREP_ITEM)
+		List<CallType> order = llm().calls().stream().map(LlmCall::type).toList();
+		assertThat(order.indexOf(CallType.TICKET)).isLessThan(order.lastIndexOf(CallType.TYPE_JUDGE));
+		assertThat(order.lastIndexOf(CallType.TYPE_JUDGE)).isLessThan(order.indexOf(CallType.PREP_ITEM));
+		assertThat(output.getAll()).contains("글 1건").contains("이슈 1건").contains("재생 대기 글 1건")
+				.contains("준비 카드 1건");
+
+		// 다시 돌리면 ⑤·⑥은 할 것이 없다.
+		ProcessReport again = commands.process();
+		assertThat(again.pendingProcessed()).isEmpty();
+		assertThat(again.prepCardsCreated()).isEmpty();
+		assertThat(llm().calls(CallType.PREP_ITEM)).hasSize(1);
+	}
+
+	@Test
+	void prepFailureReportsStageAndResumes(CapturedOutput output) {
+		pending("Q-P1", "재생 대기 글");
+		plannedUpdate();
+		healthMatchesDb();
+		scriptPendingNotBug();
+		llm().enqueueFailure(CallType.PREP_ITEM, new PortCallException("Claude 호출 실패: 본문-비밀", null));
+
+		assertThat(runner().execute(args("process"))).isEqualTo(1);
+
+		assertThat(output.getAll()).contains("⑥ 준비 카드 생성 실패. 다시 실행하면 이어서 합니다");
+		assertThat(output.getAll()).doesNotContain("본문-비밀");
+		// ⑤는 저장했고 카드는 저장하지 않았다.
+		assertThat(judgments.findById("Q-P1")).isPresent();
+		assertThat(count("prep_card")).isZero();
+
+		llm().enqueue(CallType.PREP_ITEM, prepItemNone());
+		ProcessReport report = commands.process();
+
+		assertThat(report.pendingProcessed()).isEmpty();
+		assertThat(report.prepCardsCreated()).containsExactly("PRC-pkg-3.3.0-r1");
+		assertThat(llm().calls(CallType.TYPE_JUDGE)).hasSize(1);
+		assertThat(count("prep_card")).isEqualTo(1);
+	}
+
+	@Test
+	void pendingTwoOnSameIssueKeepsOriginalGuidance(CapturedOutput output) {
+		data.issue("ISS-001", PKG, "타이틀 복귀 오류", "유료 구역에서 타이틀로 돌아감");
+		pending("Q-P1", "재생 대기 글 하나");
+		pending("Q-P2", "재생 대기 글 둘");
+		for (String id : List.of("Q-P1", "Q-P2")) {
+			judgments.save(new PostJudgment(id, TypeLabel.BUG, com.opsassistant.common.type.BugSymptom.HAS, "증상",
+					com.opsassistant.common.type.Urgency.NORMAL, "이유", "단계", PostResult.ATTACHED, null, "ISS-001",
+					"같은 증상", null));
+		}
+		snapshots.invalidateAll();
+		healthMatchesDb();
+
+		assertThat(runner().execute(args("process"))).isEqualTo(1);
+
+		assertThat(output.getAll()).contains("⑤ 재생 대기 글 처리 실패: 같은 이슈에 붙는 재생 대기 글이 두 건 이상입니다")
+				.contains("시드 확정표의 재생 대기 글 선택을 바꾼 뒤 재처리하세요")
+				.doesNotContain("다시 실행하면 이어서 합니다");
+	}
+
+	@Test
+	void prepPredictionTwiceKeepsOriginalMessage(CapturedOutput output) {
+		plannedUpdate();
+		healthMatchesDb();
+		ObjectNode bad = (ObjectNode) JSON.readTree(prepItemNone());
+		bad.put("watchItem", "예측: 문의가 늘 수 있다");
+		llm().enqueue(CallType.PREP_ITEM, JSON.writeValueAsString(bad));
+		llm().enqueue(CallType.PREP_ITEM, JSON.writeValueAsString(bad));
+
+		assertThat(runner().execute(args("process"))).isEqualTo(1);
+
+		assertThat(output.getAll())
+				.contains("⑥ 준비 카드 생성 실패: 다시 요청한 응답에도 금지 낱말이 있음: PRC-pkg-3.3.0-r1")
+				.doesNotContain("다시 실행하면 이어서 합니다");
+	}
+
+	@Test
 	void budgetStopKeepsFinishedPostsAndResumes() {
 		data.review("R-1", PKG, Market.JP, "2026-11-20", 1, "첫째 글");
 		data.review("R-2", PKG, Market.JP, "2026-11-21", 2, "둘째 글");
@@ -338,6 +481,7 @@ class SeedCommandsTests {
 		healthMatchesDb();
 		llm().enqueue(CallType.TYPE_JUDGE, notBug());
 		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+		scriptPendingNotBug();
 
 		ProcessReport report = commands.reprocess();
 
@@ -348,15 +492,59 @@ class SeedCommandsTests {
 		// 고정 데이터와 방문자 상태는 지워지고 처음부터 다시 처리했다.
 		for (String table : FIXED_AND_VISITOR_TABLES) {
 			int expected = switch (table) {
-				case "post_judgment", "run" -> 2;
-				case "run_step" -> 10;
+				case "post_judgment", "run" -> 3;
+				case "run_step" -> 15;
 				default -> 0;
 			};
 			assertThat(count(table)).as(table).isEqualTo(expected);
 		}
 		assertThat(report.postsProcessed()).isEqualTo(2);
 		assertThat(judgments.findById("R-1").orElseThrow().getResult()).isEqualTo(PostResult.NOT_GROUPED);
-		assertThat(llm().calls(CallType.TYPE_JUDGE)).hasSize(2);
+		assertThat(llm().calls(CallType.TYPE_JUDGE)).hasSize(3);
+	}
+
+	@Test
+	void reprocessClearsPendingAndPrepResults() {
+		pending("Q-P1", "재생 대기 글");
+		plannedUpdate();
+		data.issue("ISS-OLD", PKG, "옛 재생 이슈", "옛 요약");
+		jdbc.update("update issue set origin = 'PENDING_REPLAY' where id = 'ISS-OLD'");
+		jdbc.update("insert into post_judgment (post_id, type_label, result, issue_id, issue_summary_after) "
+				+ "values ('Q-P1', 'BUG', 'NEW_ISSUE', 'ISS-OLD', '옛 재생 뒤 요약')");
+		jdbc.update("insert into run (id, kind, post_id, model, executed_at, input_tokens, output_tokens) "
+				+ "values ('RUN-OLD-POST', 'POST', 'Q-P1', 'm', now(), 1, 1)");
+		jdbc.update("insert into run_step (run_id, seq, step, status, summary, gap_ms) "
+				+ "values ('RUN-OLD-POST', 1, 'TYPE', 'DONE', '옛 재생 줄', 0)");
+		jdbc.update("insert into draft (id, kind, issue_id, narrative) values ('DRF-OLD', 'TICKET', 'ISS-OLD', '{}'::jsonb)");
+		jdbc.update("insert into prep_card (id, release_note_id, basis_at) values ('PRC-OLD', 'RN-pkg-3.3.0-r1', now())");
+		jdbc.update("insert into prep_card_item (id, card_id, change_item_id, seq, basis_type, basis_clause_ids, narrative) "
+				+ "values ('PCI-OLD', 'PRC-OLD', 'CHG-pkg-3.3.0-01', 1, 'NONE', '{}', '{\"watchItem\":\"옛 항목\"}'::jsonb)");
+		jdbc.update("insert into run (id, kind, prep_card_id, model, executed_at, input_tokens, output_tokens) "
+				+ "values ('RUN-OLD-PREP', 'PREP_CARD', 'PRC-OLD', 'm', now(), 1, 1)");
+		jdbc.update("insert into run_step (run_id, seq, step, status, summary, gap_ms) "
+				+ "values ('RUN-OLD-PREP', 1, 'READ_NOTE', 'DONE', '옛 카드 줄', 0)");
+		snapshots.invalidateAll();
+		healthMatchesDb();
+		scriptPendingNotBug();
+		llm().enqueue(CallType.PREP_ITEM, prepItemNone());
+
+		ProcessReport report = commands.reprocess();
+
+		assertThat(count("issue")).isZero();
+		assertThat(count("draft")).isZero();
+		assertThat(jdbc.queryForList("select id from run order by id", String.class))
+				.containsExactly("RUN-PRC-pkg-3.3.0-r1", "RUN-post-Q-P1");
+		assertThat(jdbc.queryForList("select id from prep_card", String.class)).containsExactly("PRC-pkg-3.3.0-r1");
+		assertThat(count("prep_card_item")).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select count(*) from prep_card_item where narrative::text like '%옛%'",
+				Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("select count(*) from run_step where summary like '%옛%'", Integer.class))
+				.isZero();
+		PostJudgment j = judgments.findById("Q-P1").orElseThrow();
+		assertThat(j.getResult()).isEqualTo(PostResult.NOT_GROUPED);
+		assertThat(j.getIssueSummaryAfter()).isNull();
+		assertThat(report.pendingProcessed()).containsExactly("Q-P1");
+		assertThat(report.prepCardsCreated()).containsExactly("PRC-pkg-3.3.0-r1");
 	}
 
 	// ---------------------------------------------------------------- measure

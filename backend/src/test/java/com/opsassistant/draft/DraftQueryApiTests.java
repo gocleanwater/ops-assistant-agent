@@ -285,10 +285,7 @@ class DraftQueryApiTests {
 
 	@Test
 	void invisibleIssueDraftReturns404() throws Exception {
-		jdbc.update("""
-				insert into draft (id, kind, issue_id, post_id, lang, narrative)
-				values ('DRF-ISS-004-TICKET', 'TICKET', 'ISS-004', null, null,
-				  '{"title":"t","symptom":"s","reproHints":"r","severity":"LOW","severityReason":"x"}'::jsonb)""");
+		// ISS-004의 티켓 초안은 개발용 고정 데이터에 있다(Q-022를 재생한 방문자에게만 보인다).
 		for (String id : List.of("DRF-ISS-004-TICKET", "DRF-NO-SUCH")) {
 			mvc.perform(get("/api/v1/drafts/" + id).header("X-Visitor-Id", A))
 					.andExpect(status().isNotFound())
