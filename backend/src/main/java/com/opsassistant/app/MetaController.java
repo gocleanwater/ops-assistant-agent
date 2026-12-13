@@ -3,6 +3,8 @@ package com.opsassistant.app;
 import com.opsassistant.common.type.RejectReason;
 import com.opsassistant.config.OpsProperties;
 import com.opsassistant.visitor.VisitorId;
+import com.opsassistant.replay.LivePlaySettings;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -28,14 +30,17 @@ public class MetaController {
 
 	private final OpsProperties props;
 	private final AppRepository apps;
+	private final LivePlaySettings livePlay;
 
-	public MetaController(OpsProperties props, AppRepository apps) {
+	public MetaController(OpsProperties props, AppRepository apps, LivePlaySettings livePlay) {
 		this.props = props;
 		this.apps = apps;
+		this.livePlay = livePlay;
 	}
 
 	@GetMapping("/meta")
-	public MetaResponse meta(VisitorId visitorId) {
+	public MetaResponse meta(VisitorId visitorId, HttpServletResponse response) {
+		response.setHeader("X-Live-Play-Enabled", Boolean.toString(livePlay.enabled()));
 		List<AppDto> appDtos = apps.findAll().stream()
 				.sorted(Comparator.comparing(App::getPackageId))
 				.map(a -> new AppDto(a.getPackageId(), a.getNameKo(), a.getNameJa(), a.getProcessed()))
