@@ -20,6 +20,12 @@ spring:
     locations: classpath:db/migration
 
 ops:
+  live-play:
+    enabled: false
+    visitor-daily-limit: 2
+    global-daily-limit: 30
+    concurrency: 1
+    timeout-ms: 90000
   adapters: forbidden
   model: claude-opus-5-5
   # adapters=real일 때 Claude를 부르는 방법. api: Anthropic API(ANTHROPIC_API_KEY 필요), cli: 이 컴퓨터의 Claude CLI(로그인 필요, 키 불필요).
