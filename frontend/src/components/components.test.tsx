@@ -153,6 +153,22 @@ describe('ErrorNotice', () => {
 })
 
 describe('Pagination', () => {
+  it('누른 버튼이 끝 쪽에서 꺼지면 반대쪽 버튼으로 초점을 옮긴다', async () => {
+    const user = userEvent.setup()
+    function Pager() {
+      const [page, setPage] = useState(0)
+      return <Pagination page={page} size={20} total={30} onPageChange={setPage} />
+    }
+    render(<Pager />)
+    const next = screen.getByRole('button', { name: '다음' })
+    const prev = screen.getByRole('button', { name: '이전' })
+    await user.click(next)
+    expect(next).toBeDisabled()
+    expect(prev).toHaveFocus()
+    await user.click(prev)
+    expect(prev).toBeDisabled()
+    expect(next).toHaveFocus()
+  })
   it('표시 범위', () => {
     render(<Pagination page={1} size={20} total={45} onPageChange={() => {}} />)
     expect(screen.getByText('21–40 / 전체 45건')).toBeInTheDocument()
