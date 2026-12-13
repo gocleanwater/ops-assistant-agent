@@ -35,6 +35,7 @@ import com.opsassistant.post.PostJudgment;
 import com.opsassistant.post.PostJudgmentRepository;
 import com.opsassistant.post.PostViewAssembler;
 import com.opsassistant.update.ChangeItemRepository;
+import com.opsassistant.visitor.LiveResult.Judgment;
 import com.opsassistant.visitor.VisitorReplay;
 import com.opsassistant.visitor.VisitorReplayRepository;
 import java.util.ArrayList;
@@ -202,10 +203,10 @@ public class IssueQueryService {
 				.findAllById(pendingReplays.stream().map(VisitorReplay::getPostId).toList()).stream()
 				.collect(Collectors.toMap(PostJudgment::getPostId, Function.identity()));
 		return pendingReplays.stream()
-				.map(r -> judgmentById.get(r.getPostId()))
+				.map(r -> Judgment.effective(ctx.state().liveJudgment(r.getPostId()), judgmentById.get(r.getPostId())))
 				.filter(Objects::nonNull)
-				.filter(j -> ctx.issueId().equals(j.getIssueId()) && j.getIssueSummaryAfter() != null)
-				.map(PostJudgment::getIssueSummaryAfter)
+				.filter(j -> ctx.issueId().equals(j.issueId()) && j.issueSummaryAfter() != null)
+				.map(Judgment::issueSummaryAfter)
 				.findFirst()
 				.orElse(fixed);
 	}

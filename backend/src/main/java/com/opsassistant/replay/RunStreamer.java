@@ -10,6 +10,8 @@ import com.opsassistant.replay.dto.StepCompletedEvent;
 import com.opsassistant.visitor.Visitor;
 import com.opsassistant.visitor.VisitorRepository;
 import com.opsassistant.visitor.VisitorService;
+import com.opsassistant.seed.process.ProcessedPost;
+import com.opsassistant.seed.process.StepLine;
 import java.io.IOException;
 import java.util.EnumMap;
 import java.util.List;
@@ -33,7 +35,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * 실패하면 run.failed를 보내고 닫는다.</li>
  * <li>스트림은 ops.replay-stream-timeout-ms까지만 열어 둔다. 그 시간이 지나면 끊긴 것으로 보고(DISCONNECTED) 반영하지 않는다.</li>
  * </ol>
- * 저장된 단계만 보내고 Claude·RAG 포트를 부르지 않는다. 로그에는 실행 ID와 결과만 남긴다(글 본문 없음).
+ * 지정된 문의의 실시간 모드는 LivePlay에서 단계를 받아 즉시 보낸다. 로그에는 실행 ID와 결과만 남긴다(글 본문 없음).
  */
 @Service
 public class RunStreamer {
@@ -51,6 +53,7 @@ public class RunStreamer {
 		COMPLETED, DISCONNECTED, APPLIED_THEN_DISCONNECTED, FAILED
 	}
 
+	private final LivePlay live;
 	private final RunRepository runs;
 	private final RunStepRepository steps;
 	private final Map<RunKind, RunCompletion> completions = new EnumMap<>(RunKind.class);
@@ -61,7 +64,8 @@ public class RunStreamer {
 	private final long streamTimeoutMs;
 
 	public RunStreamer(RunRepository runs, RunStepRepository steps, List<RunCompletion> completions,
-			VisitorService visitors, VisitorRepository visitorRows, TransactionTemplate tx, OpsProperties props) {
+			VisitorService visitors, VisitorRepository visitorRows, TransactionTemplate tx, OpsProperties props, LivePlay live) {
+		this.live = live;
 		this.runs = runs;
 		this.steps = steps;
 		for (RunCompletion c : completions) {
@@ -92,7 +96,7 @@ public class RunStreamer {
 		// 스트림을 여는 때의 되돌리기 횟수. 반영 직전에 다르면 그 사이 되돌리기가 있었으므로 반영하지 않는다(FR-37).
 		int resetCountAtOpen = visitorRows.findResetCountById(visitorId).orElse(0);
 		// 스트림을 열어 두는 최대 시간(ops.replay-stream-timeout-ms). 넘으면 끊긴 것으로 보고 반영하지 않는다.
-		SseEmitter emitter = new SseEmitter(streamTimeoutMs);
+		SseEmitter emitter = new SseEmitter(live.eligible(run) ? streamTimeoutMs + live.timeoutMs() : streamTimeoutMs);
 		AtomicBoolean closed = new AtomicBoolean(false);
 		emitter.onCompletion(() -> closed.set(true));
 		emitter.onTimeout(() -> {
@@ -109,17 +113,9 @@ public class RunStreamer {
 
 	private Outcome stream(Run run, List<RunStep> stored, RunCompletion completion, String visitorId,
 			int resetCountAtOpen, SseEmitter emitter, AtomicBoolean closed) {
+		ProcessedPost result;
 		try {
-			send(emitter, "run.started", new RunStartedEvent(run.getId(), run.getKind(), true, REPLAY_LABEL,
-					stored.stream().map(RunStep::getStep).toList()));
-			for (RunStep s : stored) {
-				Thread.sleep(effectiveGapMs(s.getGapMs(), replayGapMaxMs));
-				if (closed.get()) {
-					return Outcome.DISCONNECTED;
-				}
-				send(emitter, "step.completed", new StepCompletedEvent(s.getSeq(), s.getStep(), s.getStep().label(),
-						s.getStatus(), s.getSummary()));
-			}
+			result = emitSteps(run, visitorId, stored, completion, emitter, closed);
 		} catch (IOException | IllegalStateException e) {
 			closeQuietly(emitter, e);
 			return Outcome.DISCONNECTED;
@@ -127,6 +123,8 @@ public class RunStreamer {
 			Thread.currentThread().interrupt();
 			closeQuietly(emitter, e);
 			return Outcome.DISCONNECTED;
+		} catch (RuntimeException e) {
+			return failed(run, emitter, e);
 		}
 		// 반영 직전에 연결이 살아 있는지 주석 한 줄로 확인한다. 보내지 못하거나 닫힘 표시가 서면 반영하지 않는다.
 		// 끊긴 소켓에 쓰는 첫 쓰기는 성공할 수 있어서(그 뒤에야 끊김이 돌아온다), 잠깐 기다렸다가 한 번 더 보낸다.
@@ -153,17 +151,13 @@ public class RunStreamer {
 				if (visitor.getResetCount() != resetCountAtOpen) {
 					return completion.notApplied(run, visitorId);
 				}
+				if (result != null && completion instanceof PostRunCompletion post) {
+					return post.completeLive(run, visitorId, result);
+				}
 				return completion.complete(run, visitorId);
 			});
 		} catch (RuntimeException e) {
-			log.error("재생 반영 실패 runId={} type={}", run.getId(), e.getClass().getSimpleName());
-			try {
-				send(emitter, "run.failed", new RunFailedEvent(run.getId(), FAILED_MESSAGE));
-				emitter.complete();
-			} catch (IOException | IllegalStateException sendError) {
-				closeQuietly(emitter, sendError);
-			}
-			return Outcome.FAILED;
+			return failed(run, emitter, e);
 		}
 		try {
 			send(emitter, "run.completed", completed);
@@ -174,6 +168,66 @@ public class RunStreamer {
 			closeQuietly(emitter, e);
 			return Outcome.APPLIED_THEN_DISCONNECTED;
 		}
+	}
+
+	private Outcome failed(Run run, SseEmitter emitter, RuntimeException failure) {
+		log.error("처리 스트림 실패 runId={} type={}", run.getId(), failure.getClass().getSimpleName());
+		try {
+			send(emitter, "run.failed", new RunFailedEvent(run.getId(), FAILED_MESSAGE));
+			emitter.complete();
+		} catch (IOException | IllegalStateException sendError) {
+			closeQuietly(emitter, sendError);
+		}
+		return Outcome.FAILED;
+	}
+
+	private ProcessedPost emitSteps(Run run, String visitorId, List<RunStep> stored, RunCompletion completion,
+			SseEmitter emitter, AtomicBoolean closed) throws IOException, InterruptedException {
+		var planned = stored.stream().map(RunStep::getStep).toList();
+		class Events implements LivePlay.Listener {
+			int sent;
+
+			void start(boolean replay, String label) throws IOException {
+				send(emitter, "run.started", new RunStartedEvent(run.getId(), run.getKind(), replay, label, planned));
+			}
+
+			public void started() throws IOException {
+				start(false, "실시간 처리");
+			}
+
+			public void step(StepLine line) throws IOException {
+				send(emitter, "step.completed", new StepCompletedEvent(++sent, line.step(), line.step().label(),
+						line.status(), line.summary()));
+			}
+		}
+		var events = new Events();
+		if (live.eligible(run) && completion instanceof PostRunCompletion post) {
+			if (post.alreadyApplied(visitorId, run.getPostId())) {
+				var previous = post.existingLive(visitorId, run.getPostId());
+				if (!previous.isEmpty()) {
+					events.start(true, "저장된 실시간 처리 결과");
+					for (var line : previous) {
+						events.step(line);
+					}
+					return null;
+				}
+			} else {
+				var result = live.attempt(run, visitorId, events, closed::get);
+				if (result != null) {
+					return result;
+				}
+			}
+		}
+		events.start(true, events.sent == 0 ? REPLAY_LABEL : REPLAY_LABEL + " · 남은 단계와 최종 결과");
+		for (RunStep s : stored.subList(events.sent, stored.size())) {
+			Thread.sleep(effectiveGapMs(s.getGapMs(), replayGapMaxMs));
+			if (closed.get()) {
+				throw new IOException("스트림 종료");
+			}
+			send(emitter, "step.completed", new StepCompletedEvent(s.getSeq(), s.getStep(),
+					s.getStep().label(), s.getStatus(), s.getSummary()));
+		}
+		return null;
 	}
 
 	private static void send(SseEmitter emitter, String name, Object data) throws IOException {

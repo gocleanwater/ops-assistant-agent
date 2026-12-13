@@ -3,6 +3,7 @@ package com.opsassistant.post;
 import com.opsassistant.config.OpsProperties;
 import com.opsassistant.counting.PostState;
 import com.opsassistant.counting.VisibleState;
+import com.opsassistant.visitor.LiveResult.Judgment;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -45,22 +46,22 @@ public class PostViewAssembler {
 				.collect(Collectors.toMap(PostSummary::getPostId, Function.identity()));
 		return orderedPostIds.stream()
 				.filter(id -> postById.containsKey(id) && state.stateOf(id).isPresent())
-				.map(id -> view(postById.get(id), judgmentById.get(id), summaryById.get(id),
+				.map(id -> view(postById.get(id), Judgment.effective(state.liveJudgment(id), judgmentById.get(id)), summaryById.get(id),
 						state.stateOf(id).orElseThrow()))
 				.toList();
 	}
 
-	private PostDto view(Post p, PostJudgment j, PostSummary s, PostState st) {
+	private PostDto view(Post p, Judgment j, PostSummary s, PostState st) {
 		Excerpt excerpt = Excerpt.of(p.getBody(), props.reviewExcerptChars());
 		return new PostDto(p.getId(), p.getChannel(), p.getMarket(), p.getLang(), p.getPostedOn(), p.getRating(),
 				p.getAppVersion(), excerpt.text(), excerpt.truncated(), null, p.getSynthetic(),
 				st.result(), st.holdReason(),
-				j == null ? null : j.getTypeLabel(),
-				j == null ? null : j.getSymptomKo(),
-				j == null ? null : j.getStage(),
-				j == null ? null : j.getReason(),
-				j == null ? null : j.getUrgency(),
-				j == null ? null : j.getUrgencyReason(),
+				j == null ? null : j.typeLabel(),
+				j == null ? null : j.symptomKo(),
+				j == null ? null : j.stage(),
+				j == null ? null : j.reason(),
+				j == null ? null : j.urgency(),
+				j == null ? null : j.urgencyReason(),
 				st.issueId(), st.moved(),
 				s == null ? null : new PostDto.Summary(s.getKo(), s.getJa(), s.getEn()));
 	}

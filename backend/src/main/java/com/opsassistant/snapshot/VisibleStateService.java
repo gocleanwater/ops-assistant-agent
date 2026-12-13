@@ -39,7 +39,7 @@ public class VisibleStateService {
 	public VisibleState forVisitor(String packageId, String visitorId) {
 		FixedSnapshot s = snapshots.get(packageId);
 		List<ReplayFact> replayFacts = replays.findByVisitorIdAndPackageId(visitorId, packageId).stream()
-				.map(r -> new ReplayFact(r.getPostId()))
+				.map(r -> new ReplayFact(r.getPostId(), r.getLiveResult() == null ? null : r.getLiveResult().judgment()))
 				.toList();
 		List<MoveFact> moveFacts = moves.findByVisitorIdAndPackageId(visitorId, packageId).stream()
 				.map(m -> new MoveFact(m.getId(), m.getPostId(), m.getFromIssueId(), m.getToIssueId(), m.getToState(),

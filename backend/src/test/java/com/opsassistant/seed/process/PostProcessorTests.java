@@ -28,6 +28,7 @@ import com.opsassistant.issue.Issue;
 import com.opsassistant.issue.IssueMembership;
 import com.opsassistant.issue.IssueMembershipRepository;
 import com.opsassistant.issue.IssueRepository;
+import com.opsassistant.post.PostRepository;
 import com.opsassistant.post.PostJudgment;
 import com.opsassistant.post.PostJudgmentRepository;
 import com.opsassistant.replay.Run;
@@ -44,6 +45,7 @@ import com.opsassistant.support.EmbeddedPostgresConfig;
 import com.opsassistant.support.ScriptedLlm;
 import com.opsassistant.support.ScriptedRag;
 import java.net.SocketTimeoutException;
+import java.util.ArrayList;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -124,6 +126,50 @@ class PostProcessorTests {
 		data.issue("ISS-001", PKG, "타이틀 복귀 오류", "유료 구역에서 타이틀로 돌아감");
 		data.inquiry("Q-001", PKG, "2026-11-20", 1, "유료 구역에서 튕겨요");
 		data.member("Q-001", "ISS-001");
+	}
+
+	@Autowired
+	PostRepository posts;
+
+	private LivePostProcessor live() {
+		return new LivePostProcessor(posts, processor, llm(), rag());
+	}
+
+	@Test
+	void liveNewCandidateEmitsHoldAndSkippedStepsWithoutWritingFixedData() {
+		data.inquiry("Q-021", PKG, "2026-11-25", 21, "유료 구역에서 튕겨요");
+		jdbc.update("update post set seed_role = 'PENDING' where id = 'Q-021'");
+		llm().enqueue(CallType.TYPE_JUDGE, bug("튕김"));
+		llm().enqueue(CallType.GROUPING, newIssue("유료 구역 튕김"));
+		List<StepLine> observed = new ArrayList<>();
+		ProcessedPost out = live().compute("Q-021", observed::add);
+
+		assertThat(out.judgment().getResult()).isEqualTo(PostResult.HOLD);
+		assertThat(out.judgment().getHoldReason()).isEqualTo(HoldReason.NEW_ISSUE_CANDIDATE);
+		assertThat(out.judgment().getIssueId()).isNull();
+		assertThat(out.steps()).containsExactlyElementsOf(observed);
+		assertThat(observed.get(2).summary()).isEqualTo("새 이슈 후보로 판단, 사람 확인 필요");
+		assertThat(observed).extracting(StepLine::status).containsExactly(StepStatus.DONE, StepStatus.DONE,
+				StepStatus.DONE, StepStatus.SKIPPED, StepStatus.SKIPPED);
+		assertThat(llm().calls(CallType.SUMMARY)).isEmpty();
+		assertThat(issues.count()).isZero();
+		assertThat(judgments.count()).isZero();
+		assertThat(runs.count()).isZero();
+	}
+
+	@Test
+	void liveRejectsOtherPostsAndPropagatesPortFailures() {
+		data.inquiry("Q-022", PKG, "2026-11-25", 22, "글");
+		LivePostProcessor live = live();
+		List<StepLine> observed = new ArrayList<>();
+		assertThatThrownBy(() -> live.compute("Q-001", observed::add)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> live.compute("Q-022", observed::add)).isInstanceOf(IllegalArgumentException.class);
+		jdbc.update("update post set seed_role = 'PENDING' where id = 'Q-022'");
+		llm().enqueue(CallType.TYPE_JUDGE, bug("튕김"));
+		rag().failWith(new PortCallException("RAG 장애", null));
+		assertThatThrownBy(() -> live.compute("Q-022", observed::add)).isInstanceOf(PortCallException.class);
+		assertThat(observed).extracting(StepLine::step).containsExactly(StepName.TYPE);
+		assertThat(judgments.count()).isZero();
 	}
 
 	// ---------------- FR-14 ----------------

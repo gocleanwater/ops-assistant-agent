@@ -26,7 +26,7 @@ public final class HoldAndUngroupedCounter {
 	public static List<PostFact> ungroupedHighPosts(VisibleState st, FixedSnapshot s) {
 		return st.notGroupedPosts().stream()
 				.filter(p -> {
-					JudgmentFact j = s.judgments().get(p.id());
+					JudgmentFact j = st.judgment(s, p.id());
 					return j != null && j.urgency() == Urgency.HIGH;
 				})
 				.toList();
