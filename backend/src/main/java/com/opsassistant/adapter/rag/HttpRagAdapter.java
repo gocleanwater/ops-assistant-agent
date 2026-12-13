@@ -2,9 +2,11 @@ package com.opsassistant.adapter.rag;
 
 import com.opsassistant.adapter.SecretEnv;
 import com.opsassistant.seed.port.ClauseHit;
+import com.opsassistant.seed.port.MissingCredential;
 import com.opsassistant.seed.port.PortCallException;
 import com.opsassistant.seed.port.PostHit;
 import com.opsassistant.seed.port.RagHealth;
+import com.opsassistant.seed.port.RagHttpFailure;
 import com.opsassistant.seed.port.RagSearchPort;
 import java.io.UncheckedIOException;
 import java.net.http.HttpClient;
@@ -57,8 +59,7 @@ public class HttpRagAdapter implements RagSearchPort {
 	public static HttpRagAdapter fromEnvironment(String baseUrl, int timeoutSec, SecretEnv env) {
 		String token = env.get(TOKEN_ENV);
 		if (token == null || token.isBlank()) {
-			throw new IllegalStateException(
-					"환경 변수 " + TOKEN_ENV + "가 없습니다. RAG를 부르는 시드 명령은 이 토큰이 있어야 합니다(load 명령은 토큰 없이 돕니다).");
+			throw new MissingCredential(MissingCredential.Kind.RAG);
 		}
 		return new HttpRagAdapter(baseUrl, token.strip(), Duration.ofSeconds(timeoutSec));
 	}
@@ -121,13 +122,13 @@ public class HttpRagAdapter implements RagSearchPort {
 			text = spec.exchange((request, response) -> {
 				int status = response.getStatusCode().value();
 				if (response.getStatusCode().isError()) {
-					throw new PortCallException("RAG 호출 실패: " + path + " HTTP " + status, null);
+					throw new RagHttpFailure(path, status);
 				}
 				return new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
 			});
 		} catch (RestClientException | UncheckedIOException e) {
 			throw new PortCallException("RAG 호출 실패: " + path + " (시간 초과 또는 연결 오류: " + e.getClass().getSimpleName() + ")",
-					null);
+					e);
 		}
 		try {
 			JsonNode node = MAPPER.readTree(text);

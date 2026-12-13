@@ -262,6 +262,17 @@ class LivePlayApiTests {
 		verifyNoInteractions(llm);
 	}
 
+	@Test
+	void missingRagTokenInsideAnAdapterInitializationFailureHasASafePublicReason() throws Exception {
+		when(rag.health()).thenThrow(new IllegalStateException("private diagnostic",
+				new com.opsassistant.seed.port.MissingCredential(com.opsassistant.seed.port.MissingCredential.Kind.RAG)));
+		List<Event> events = play(Q_021, A);
+		assertSaved(events);
+		assertThat(events.getFirst().data().path("label").asString())
+				.contains("백엔드에 RAG 인증 토큰 미설정").doesNotContain("private diagnostic");
+		verifyNoInteractions(llm);
+	}
+
 	@ParameterizedTest
 	@ValueSource(booleans = {false, true})
 	void claudeFailureOrBudgetExhaustionFallsBackAfterLiveProgress(boolean budgetExhausted) throws Exception {
@@ -280,6 +291,9 @@ class LivePlayApiTests {
 
 		assertSaved(events);
 		assertPost(events, "ATTACHED");
+		assertThat(events.stream().filter(e -> e.name().equals("run.started")).toList().getLast()
+				.data().path("label").asString()).contains(budgetExhausted ? "예산 초과" : "묶기 판단 실패")
+				.doesNotContain("test provider failure");
 		assertThat(events.stream().filter(e -> e.name().equals("run.started"))
 				.map(e -> e.data().path("replay").asBoolean())).containsExactly(false, true);
 	}

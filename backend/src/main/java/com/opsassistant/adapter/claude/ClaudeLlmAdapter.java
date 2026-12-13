@@ -15,6 +15,7 @@ import com.opsassistant.adapter.SecretEnv;
 import com.opsassistant.seed.port.LlmCall;
 import com.opsassistant.seed.port.LlmPort;
 import com.opsassistant.seed.port.LlmReply;
+import com.opsassistant.seed.port.MissingCredential;
 import com.opsassistant.seed.port.PortCallException;
 import java.time.Duration;
 import java.util.Map;
@@ -61,8 +62,7 @@ public class ClaudeLlmAdapter implements LlmPort, AutoCloseable {
 	public static ClaudeLlmAdapter fromEnvironment(String model, int timeoutSec, SecretEnv env) {
 		String key = env.get(API_KEY_ENV);
 		if (key == null || key.isBlank()) {
-			throw new IllegalStateException(
-					"환경 변수 " + API_KEY_ENV + "가 없습니다. Claude를 부르는 시드 명령은 이 키가 있어야 합니다(load 명령은 키 없이 돕니다).");
+			throw new MissingCredential(MissingCredential.Kind.CLAUDE);
 		}
 		return new ClaudeLlmAdapter(key.strip(), null, model, Duration.ofSeconds(timeoutSec));
 	}

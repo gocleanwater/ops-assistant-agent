@@ -21,17 +21,20 @@ class LivePlayQuota {
 		this.settings = settings;
 	}
 
-	boolean reserve(String visitorId) {
+	String reserve(String visitorId) {
 		LocalDate day = clock.instant().atZone(ZoneId.of("Asia/Seoul")).toLocalDate();
-		return Boolean.TRUE.equals(tx.execute(status -> {
+		return tx.execute(status -> {
 			jdbc.update("delete from live_play_daily_usage where usage_day < ?", day);
-			if (increment(day, "global", settings.globalDailyLimit())
-					&& increment(day, visitorId, settings.visitorDailyLimit())) {
-				return true;
+			if (!increment(day, "global", settings.globalDailyLimit())) {
+				status.setRollbackOnly();
+				return "서버 일일 실행 한도 도달";
 			}
-			status.setRollbackOnly();
-			return false;
-		}));
+			if (!increment(day, visitorId, settings.visitorDailyLimit())) {
+				status.setRollbackOnly();
+				return "방문자 일일 실행 한도 도달";
+			}
+			return null;
+		});
 	}
 
 	private boolean increment(LocalDate day, String key, int limit) {
