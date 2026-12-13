@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # 1분마다 cron 이 부른다. develop 에 새 커밋이 있고 GitHub Actions 검사(ci.yml)가 통과했으면 deploy.sh 로 올린다.
 # 상태 파일: .last-sha = 마지막으로 판정을 끝낸 커밋, .failed-run = 검사 실패로 본 "커밋 실행id 시도번호",
-#           .frontend-sha/.backend-sha = 실제로 올라간 커밋(deploy.sh 가 적는다).
+#           .frontend-sha/.backend-sha/.rag-sha/.seed-sha = 실제로 올라간(처리된) 커밋(deploy.sh 가 적는다).
+# rag·seed 는 서버에 훅($D/hooks/rag.sh, $D/hooks/seed.sh)이 실행 가능하게 있을 때만 대상이 된다.
 set -euo pipefail
-D=/home/irv-lab/deploy
+D=${DEPLOY_DIR:-/home/irv-lab/deploy}
 SRC=$D/src
 SLUG=gocleanwater/ops-assistant-agent
-REPO=https://github.com/$SLUG.git
+REPO=${DEPLOY_REPO:-https://github.com/$SLUG.git}
+API=${DEPLOY_API:-https://api.github.com}
 BRANCH=develop
 exec 8>"$D/.poll.lock"; flock -n 8 || exit 0
 log() { echo "$(date '+%F %T') $*" >> "$D/logs/poll.log"; }
@@ -23,7 +25,7 @@ if [[ "${failed%% *}" == "$new" && -n "$(find "$D/.failed-run" -mmin -5 2>/dev/n
 
 # 검사 결과: success 면 배포, failure 면 이 시도는 넘기고, 그 밖(진행 중, 취소, 시간 초과 등)은 다음 차례에 다시 본다.
 runs=$(curl -fsS -m 15 -H 'Accept: application/vnd.github+json' \
-  "https://api.github.com/repos/$SLUG/actions/workflows/ci.yml/runs?event=push&branch=$BRANCH&head_sha=$new&per_page=1" || true)
+  "$API/repos/$SLUG/actions/workflows/ci.yml/runs?event=push&branch=$BRANCH&head_sha=$new&per_page=1" || true)
 info=$(printf '%s' "$runs" | python3 -c 'import sys,json
 try:
     r=json.load(sys.stdin)["workflow_runs"]
@@ -43,7 +45,7 @@ esac
 [[ -d $SRC/.git ]] || git clone -q "$REPO" "$SRC"
 git -C "$SRC" fetch -q origin "$BRANCH"
 
-# 대상은 폴더마다 "실제로 올라간 커밋"(.frontend-sha / .backend-sha)과 새 커밋을 비교해 정한다.
+# 대상은 폴더마다 "실제로 올라간 커밋"(.frontend-sha / .backend-sha / .rag-sha)과 새 커밋을 비교해 정한다.
 # 그래야 검사·배포에 실패해 건너뛴 커밋의 변경도 다음 커밋 때 함께 올라간다.
 is_base() { [[ "$1" =~ ^[0-9a-f]{40}$ ]] && git -C "$SRC" cat-file -e "$1^{commit}" 2>/dev/null && git -C "$SRC" merge-base --is-ancestor "$1" "$new" 2>/dev/null; }
 changed() { ! git -C "$SRC" diff --quiet "$1" "$new" -- "$2/" 2>/dev/null; }
@@ -60,10 +62,23 @@ need() {
   # 올린 적이 없거나 기준 커밋을 찾을 수 없으면 새 커밋에 그 폴더가 있을 때만 올린다.
   git -C "$SRC" cat-file -e "$new:$dir" 2>/dev/null
 }
+hook_ready() { [[ -f $D/hooks/$1.sh && -x $D/hooks/$1.sh ]]; }
+# seed 는 마지막으로 처리를 끝낸 커밋(.seed-sha) 뒤로 backend/ 나 rag/ 가 바뀌었으면 다시 돈다.
+need_seed() {
+  local sha
+  sha=$(cat "$D/.seed-sha" 2>/dev/null || true)
+  is_base "$sha" || return 0
+  changed "$sha" backend || changed "$sha" rag
+}
 targets=""
-if need frontend; then targets="frontend"; fi
-if need backend; then targets="${targets:+$targets,}backend"; fi
-if [[ -z "$targets" ]]; then log "${new:0:7} frontend·backend 올릴 변경 없음"; echo "$new" > "$D/.last-sha"; exit 0; fi
+add() { targets="${targets:+$targets,}$1"; }
+if need frontend; then add frontend; fi
+if hook_ready rag && need rag; then add rag; fi
+if need backend; then add backend; fi
+seed_paused() { local n; n=$(cat "$D/.seed-failures" 2>/dev/null || true); [[ "$n" =~ ^[0-9]+$ ]] && (( n >= 2 )); }
+# process 가 2번 연달아 실패해 멈춰 둔 동안에는 seed 를 대상에 넣지 않는다(.seed-failures 를 지우면 다음 커밋부터 다시 넣는다).
+if hook_ready seed && ! seed_paused && { [[ ",$targets," == *,backend,* || ",$targets," == *,rag,* ]] || need_seed; }; then add seed; fi
+if [[ -z "$targets" ]]; then log "${new:0:7} 올릴 변경 없음$(hook_ready seed && seed_paused && echo " (seed 는 멈춰 둠: .seed-failures)" || true)"; echo "$new" > "$D/.last-sha"; exit 0; fi
 
 log "${new:0:7} 배포 시작($targets)"
 if SSH_ORIGINAL_COMMAND="deploy $new $targets" "$D/deploy.sh" >/dev/null 2>&1; then
