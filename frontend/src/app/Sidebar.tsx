@@ -32,7 +32,7 @@ function MenuRow({
       <Link
         to={to}
         aria-current={current ? 'page' : undefined}
-        className={`flex min-h-9 flex-col justify-center rounded-md px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 ${
+        className={`flex min-h-9 flex-col justify-center rounded-md px-2.5 py-1.5 text-sm text-ink transition-colors duration-100 focus-visible:-outline-offset-2 ${
           current ? 'bg-active font-medium' : 'hover:bg-hover'
         }`}
       >
