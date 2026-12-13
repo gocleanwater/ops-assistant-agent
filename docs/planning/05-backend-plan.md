@@ -6,7 +6,7 @@
 - 실행 방식: 메인 에이전트가 문서 해석, 구조 결정, 작업 나누기, 검증을 맡고, 구현은 작업마다 하위 에이전트에 넘긴다(8장). 하위 에이전트는 이 문서의 해당 작업 절과 3장(고정하는 것)을 함께 받는다.
 - 상태: **정수 확인 전.** 확인을 받기 전에는 코드를 쓰지 않는다. 9장의 질문에 답이 필요하다.
 
-**목표:** 시드 처리(로컬, Claude·RAG 호출)로 고정 데이터를 만들고, 공개 화면(배포, Claude·RAG 호출 0회)이 그 결과를 조회·재생하며 방문자의 승인·수정·반려·글 옮기기를 받는 Spring 서버를 12-12까지 배포한다.
+**목표:** 시드 처리(로컬, Claude·RAG 호출)로 고정 데이터를 만들고, 공개 화면(배포, 새 글 넣기의 실시간 모드 말고는 Claude·RAG 호출 0회)이 그 결과를 조회·재생하며 방문자의 승인·수정·반려·글 옮기기를 받는 Spring 서버를 12-12까지 배포한다.
 
 **구조 요약:** 외부 경계 두 곳(Claude, RAG)에만 포트를 두고 나머지는 Controller → Service → Repository다. 건수·판정·기준 업데이트·긴급도·정렬은 DB나 Spring에 기대지 않는 **순수 함수**(`counting` 패키지)로 만들어 단위 테스트로 고정한다. 공개 화면은 "고정 데이터 스냅샷(변하지 않으므로 메모리에 캐시) + 방문자 상태 덧씌우기"로 요청 때마다 다시 센다.
 
@@ -77,15 +77,17 @@ backend/
     │   ├── seed/        시드 처리 (공개 화면이 쓰지 않는 코드)
     │   │   ├── port/      LlmPort, RagSearchPort (포트는 쓰는 쪽 패키지에 둔다)
     │   │   ├── prompt/    PromptFactory, TagSanitizer
-    │   │   ├── load/      ReviewCsvLoader, ReleaseDateEstimator, InquiryLoader, UpdatesLoader, SeedPlanLoader, PostIdsExporter
+    │   │   ├── load/      SeedLoader(적재·post-ids.csv 내보내기), SeedFiles, LoadReport, SeedLoadException
     │   │   ├── process/   PostProcessor(다섯 단계), TypeJudgeStep, CandidateFinder, GroupingStep, IssueStage(영향 해석·매뉴얼 대조·초안), PendingPostStage, PrepCardStage
     │   │   ├── guard/     RetryingCalls, BudgetGuard
-    │   │   └── cli/       SeedRunner(명령 분기), SeedVerifier, MeasureReport
+    │   │   ├── cli/       SeedRunner(명령 분기), SeedCommands, ProcessReport
+    │   │   ├── verify/    SeedVerifier
+    │   │   └── measure/   SeedMeasurer
     │   └── adapter/     claude/ClaudeLlmAdapter, rag/HttpRagAdapter, fake/(FakeLlmAdapter, FakeRagAdapter), forbidden/(ForbiddenLlmAdapter, ForbiddenRagAdapter)
     ├── main/resources/
     │   ├── application.yml        (설정 값 한 곳: ops.*)
     │   ├── application-seed.yml, application-dev.yml   (프로필이 켜는 것만. 값은 두지 않는다)
-    │   ├── db/migration/V1__schema.sql
+    │   ├── db/migration/V1__schema.sql ~ V5__live_play_daily_usage.sql
     │   └── prompts/               system.md, type-judge.md, grouping.md, summary.md, impact.md, info-check.md, actions.md, ticket.md, question.md, prep-item.md
     └── test/java/com/opsassistant/
         ├── support/     TestFixtures(작은 가짜 시드), ScriptedLlm, ScriptedRag, JsonShape(키 집합 비교)
@@ -101,6 +103,7 @@ backend/
 | 개발 | 프로필 `dev` | 가짜(`Fake*`) | 켬 | 프론트가 붙어 보는 로컬 서버. 시작할 때 작은 개발용 데이터를 넣는다 |
 
 - 포트 구현은 설정 값 `ops.adapters`(`forbidden` 기본 / `fake` / `real`)로 고른다. 프로필 파일은 이 값과 웹 켬·끔만 바꾼다.
+- 예외: 새 글 넣기의 실시간 모드(`ops.live-play.enabled`)는 공개 모드에서도 별도 빈 `liveLlmPort`·`liveRagSearchPort`(진짜 어댑터)를 쓴다. 한도는 `ops.live-play.*`(방문자당 하루 2회, 전체 하루 30회).
 - 시드 처리 서비스(`seed.process`)는 어느 모드에서나 빈으로 뜨지만 HTTP 경로에서 닿지 않는다. 테스트는 `ScriptedLlm`·`ScriptedRag`를 끼워 이 서비스를 직접 부른다.
 - 개발용 데이터는 테스트의 `TestFixtures`와 같은 내용이고, 리뷰 자리에 "테스트용 문장"을 쓴다. 실제 리뷰가 아니며 배포하지 않는다. 배포 서버의 고정 데이터는 실제 시드 처리 결과뿐이다(NFR-11).
 - 시드 명령: `./gradlew bootRun --args='--spring.profiles.active=seed --seed.command=<명령>'`. 명령은 `load`(적재와 `post-ids.csv` 내보내기. 이미 적재된 DB에서는 멈춘다) / `load-pending`(적재가 끝난 DB에 확정표의 새 재생 대기 글만 더한다. 지우는 일이 없고 여러 번 돌려도 같다. 그 뒤 `process`→백엔드 재시작→`verify`. 새 글은 백엔드가 쓰는 스냅샷에 판정이 생긴 뒤에야 타임라인·재생 대상이 된다. 기능명세서 3.5·6.1) / `check`(RAG `/health` 건수 비교와 적재 값 검증) / `process`(③~⑥, 이어서 돌리기) / `reprocess`(고정 데이터와 방문자 상태를 지우고 ②부터. 프롬프트·설정만 고쳤을 때) / `reload`(시드 파일을 고쳤을 때: 적재한 표까지 모두 지우고 ①부터 다시 적재하고 `post-ids.csv`를 다시 내보낸다. 그 뒤 RAG 재색인과 `check`를 거쳐 `process`) / `verify`(시드 처리 끝 검사와 EV-04 값 비교. 덤프 전에 반드시 통과해야 한다) / `measure`(대표 글 10건).
