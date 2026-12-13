@@ -188,4 +188,17 @@ class CandidateFinderTests {
 		assertThat(c.summary()).isEqualTo("요약");
 		assertThat(c.representativeExcerpts()).containsExactly("가".repeat(200), "같은 날 늦은 ID");
 	}
+
+	@Test
+	void ragQueryIsCutToRagTextLimit() {
+		// RAG 요청 형식의 text 상한(4000자)을 넘는 글은 앞 4000자만 보낸다. 이모지가 경계에서 깨지지 않는다.
+		String body = "가".repeat(3999) + "😀" + "나".repeat(50);
+		Post longPost = data.inquiry("Q-101", PKG, "2026-11-25", 101, body);
+		rag().postsResult(List.of());
+
+		finder.find(longPost);
+
+		assertThat(rag().postSearches()).singleElement()
+				.satisfies(s -> assertThat(s.text()).isEqualTo("가".repeat(3999) + "😀"));
+	}
 }

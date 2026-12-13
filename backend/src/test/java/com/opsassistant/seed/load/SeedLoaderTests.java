@@ -82,7 +82,8 @@ class SeedLoaderTests {
 				o.seedProcessLimit(), o.replayGapMaxMs(), o.reviewExcerptChars(), o.postPageSize(),
 				o.pendingPreviewChars(), o.visitorRetentionDays(), o.banner(), o.corsAllowedOrigins(), o.ragBaseUrl(),
 				fx.seedDir.toString(), fx.privateDir.toString(), fx.planFile.toString(), o.measurePostIds(),
-				o.llmProvider(), o.claudeCliCommand());
+				o.llmProvider(), o.claudeCliCommand(), o.retryBackoffMs(), o.ragTextMaxChars(),
+				o.replayStreamTimeoutMs());
 		return new SeedLoader(p, apps, markets, posts, updates, changeItems, releaseNotes, clauses, tx, snapshots);
 	}
 

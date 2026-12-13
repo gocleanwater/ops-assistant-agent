@@ -41,7 +41,7 @@ public class AdapterConfig {
 			case REAL -> new GuardedLlm(
 					new BudgetGuard(realLlm(props, env),
 							props.priceInputPerMtokUsd(), props.priceOutputPerMtokUsd(), props.budgetLimitUsd()),
-					props.retryCount());
+					props.retryCount(), props.retryBackoffMs());
 		};
 	}
 
@@ -60,7 +60,8 @@ public class AdapterConfig {
 			case FORBIDDEN -> new ForbiddenRagAdapter();
 			case FAKE -> new FakeRagAdapter();
 			case REAL -> new RetryingRag(
-					HttpRagAdapter.fromEnvironment(props.ragBaseUrl(), props.ragTimeoutSec(), env), props.retryCount());
+					HttpRagAdapter.fromEnvironment(props.ragBaseUrl(), props.ragTimeoutSec(), env), props.retryCount(),
+					props.retryBackoffMs());
 		};
 	}
 }

@@ -31,6 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <li>연결이 살아 있으면 한 쓰기 트랜잭션에서 방문자 잠금 → (스트림을 열 때와 되돌리기 횟수가 같으면) {@link RunCompletion#complete},
  * 다르면 {@link RunCompletion#notApplied}(applied=false, FR-37) → run.completed → 닫기. 그 전에 끊기면 반영하지 않는다. 반영이
  * 실패하면 run.failed를 보내고 닫는다.</li>
+ * <li>스트림은 ops.replay-stream-timeout-ms까지만 열어 둔다. 그 시간이 지나면 끊긴 것으로 보고(DISCONNECTED) 반영하지 않는다.</li>
  * </ol>
  * 저장된 단계만 보내고 Claude·RAG 포트를 부르지 않는다. 로그에는 실행 ID와 결과만 남긴다(글 본문 없음).
  */
@@ -57,6 +58,7 @@ public class RunStreamer {
 	private final VisitorRepository visitorRows;
 	private final TransactionTemplate tx;
 	private final int replayGapMaxMs;
+	private final long streamTimeoutMs;
 
 	public RunStreamer(RunRepository runs, RunStepRepository steps, List<RunCompletion> completions,
 			VisitorService visitors, VisitorRepository visitorRows, TransactionTemplate tx, OpsProperties props) {
@@ -71,6 +73,7 @@ public class RunStreamer {
 		this.visitorRows = visitorRows;
 		this.tx = tx;
 		this.replayGapMaxMs = props.replayGapMaxMs();
+		this.streamTimeoutMs = props.replayStreamTimeoutMs();
 	}
 
 	/** 단계 사이 간격: 저장된 값과 replayGapMaxMs 중 작은 쪽(음수는 0). */
@@ -88,10 +91,14 @@ public class RunStreamer {
 		List<RunStep> stored = steps.findByIdRunIdOrderByIdSeq(runId);
 		// 스트림을 여는 때의 되돌리기 횟수. 반영 직전에 다르면 그 사이 되돌리기가 있었으므로 반영하지 않는다(FR-37).
 		int resetCountAtOpen = visitorRows.findResetCountById(visitorId).orElse(0);
-		SseEmitter emitter = new SseEmitter();
+		// 스트림을 열어 두는 최대 시간(ops.replay-stream-timeout-ms). 넘으면 끊긴 것으로 보고 반영하지 않는다.
+		SseEmitter emitter = new SseEmitter(streamTimeoutMs);
 		AtomicBoolean closed = new AtomicBoolean(false);
 		emitter.onCompletion(() -> closed.set(true));
-		emitter.onTimeout(() -> closed.set(true));
+		emitter.onTimeout(() -> {
+			closed.set(true);
+			emitter.complete();
+		});
 		emitter.onError(e -> closed.set(true));
 		Thread.ofVirtual().name("replay-" + runId).start(() -> {
 			Outcome outcome = stream(run, stored, completion, visitorId, resetCountAtOpen, emitter, closed);

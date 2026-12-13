@@ -55,7 +55,9 @@ public class CandidateFinder {
 	@Transactional(readOnly = true)
 	public CandidateResult find(Post post) {
 		String packageId = post.getPackageId();
-		List<PostHit> hits = rag.searchPosts(post.getBody(), packageId, ops.similarPostTopK(), List.of(post.getId()));
+		// RAG 요청 형식이 text 길이를 제한한다(04-api.md 2부). 넘는 글은 앞부분만 보낸다.
+		List<PostHit> hits = rag.searchPosts(excerpt(post.getBody(), ops.ragTextMaxChars()), packageId,
+				ops.similarPostTopK(), List.of(post.getId()));
 
 		// 같은 앱의 고정 이슈와 그 이슈들의 현재 고정 소속(같은 앱의 글만).
 		Map<String, Issue> appIssues = issues
