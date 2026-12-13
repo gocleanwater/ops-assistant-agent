@@ -139,13 +139,14 @@ def test_health(client, fixtures_dir, sample_clause_docs):
     resp = client.get(HEALTH, headers=H)
     assert resp.status_code == 200
     body = resp.json()
-    assert set(body) == {"status", "post_count", "clause_count", "embedding_model", "index_built_at"}
+    assert set(body) == {"status", "post_count", "clause_count", "embedding_model", "index_built_at", "fingerprint"}
     rows = (fixtures_dir / "post-ids.csv").read_text(encoding="utf-8").strip().splitlines()[1:]
     assert body["status"] == "ok"
     assert body["post_count"] == len(rows)
     assert body["clause_count"] == len(sample_clause_docs)
     assert body["embedding_model"] == FAKE_EMBEDDING_MODEL
     assert body["index_built_at"] == BUILT_AT
+    assert isinstance(body["fingerprint"], str) and len(body["fingerprint"]) == 64
 
 
 # ---------- 인증 ----------

@@ -60,6 +60,7 @@ class HealthResponse(BaseModel):
     clause_count: int
     embedding_model: str
     index_built_at: str
+    fingerprint: str | None = None
 
 
 class ErrorResponse(BaseModel):

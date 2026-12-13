@@ -240,7 +240,7 @@ def test_local_모델을_불러와_쓴다(monkeypatch):
 def test_create_embedder_local은_키_없이_for_query와_무관(monkeypatch):
     created = []
 
-    def fake_init(self, model, dimensions, batch_size, encoder=None):
+    def fake_init(self, model, dimensions, batch_size, encoder=None, device=None):
         created.append((model, dimensions, batch_size))
         self.model_name = f"{model}@{dimensions}"
 
@@ -256,3 +256,23 @@ def test_create_embedder_local은_키_없이_for_query와_무관(monkeypatch):
     assert isinstance(create_embedder(settings), LocalEmbedder)
     assert isinstance(create_embedder(settings, for_query=True), LocalEmbedder)
     assert created == [("BAAI/bge-m3", 1024, 16)] * 2
+
+
+def test_create_embedder_local_device를_모델에_넘김(monkeypatch):
+    seen = []
+
+    class FakeST:
+        def __init__(self, *args, **kwargs):
+            seen.append((args, kwargs))
+
+        def encode(self, texts, **kwargs):
+            return np.ones((len(texts), 4), dtype=np.float32)
+
+    monkeypatch.setitem(sys.modules, "sentence_transformers", SimpleNamespace(SentenceTransformer=FakeST))
+    base = dict(embedding_provider="local", embedding_model="m", embedding_dimensions=4)
+    create_embedder(Settings(**base, embedding_device="cuda:0"))
+    create_embedder(Settings(**base, embedding_device="  "))
+    create_embedder(Settings(**base))
+    assert seen[0] == (("m",), {"device": "cuda:0"})
+    assert seen[1] == (("m",), {})
+    assert seen[2] == (("m",), {})

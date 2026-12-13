@@ -1,6 +1,7 @@
 """벡터 색인(글·조항)의 만들기, 검색, 저장, 읽기."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -34,6 +35,7 @@ class VectorIndex:
     clause_vectors: np.ndarray
     embedding_model: str
     built_at: str
+    fingerprint: str | None = None  # 옛 색인 파일에는 없다
 
     def _check_query(self, query_vector: np.ndarray, vectors: np.ndarray) -> np.ndarray:
         query = np.asarray(query_vector, dtype=np.float32)
@@ -80,6 +82,7 @@ class VectorIndex:
             "clause_ids": self.clause_ids,
             "embedding_model": self.embedding_model,
             "built_at": self.built_at,
+            "fingerprint": self.fingerprint,
             "post_count": len(self.post_ids),
             "clause_count": len(self.clause_ids),
         }
@@ -118,6 +121,7 @@ class VectorIndex:
             clause_vectors=clause_vectors,
             embedding_model=meta["embedding_model"],
             built_at=meta["built_at"],
+            fingerprint=meta.get("fingerprint"),
         )
 
 
@@ -131,6 +135,12 @@ def _replace_with_retry(source: Path, target: Path) -> None:
             if attempt == INDEX_REPLACE_RETRIES:
                 raise
             time.sleep(INDEX_REPLACE_BACKOFF_SECONDS)
+
+
+def compute_fingerprint(post_ids: list[str], clause_ids: list[str]) -> str:
+    """순서가 있는 글 ID와 조항 ID로 만든 안정적인 해시. 개수가 같아도 내용이 바뀌면 달라진다."""
+    payload = json.dumps([post_ids, clause_ids], ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _check_unique(ids: list[str], label: str) -> None:
@@ -160,4 +170,5 @@ def build_index(
         clause_vectors=clause_vectors,
         embedding_model=embedder.model_name,
         built_at=built_at,
+        fingerprint=compute_fingerprint(post_ids, clause_ids),
     )

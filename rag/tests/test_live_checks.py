@@ -1,8 +1,8 @@
 """RAG 점검 테스트 (docs/planning/04-api.md 2.6). 실제 임베딩 키와 진짜 시드 파일이 있을 때만 돈다.
 
 실행: `python -m pytest -m live -s --tb=short` (시드 처리 전에 한 번 돌리고 결과를 PR 에 적는다).
-설정은 환경 변수나 rag/.env 어느 쪽에서든 읽는다. 키가 없거나 EMBEDDING_PROVIDER 가 fake 면 건너뛰고,
-키가 있는데 경로 설정·파일·색인이 없으면 건너뛰지 않고 실패한다(점검이 조용히 통과처럼 보이면 안 된다).
+설정은 환경 변수나 rag/.env 어느 쪽에서든 읽는다. openai 인데 키가 없거나 EMBEDDING_PROVIDER 가 fake 면 건너뛰고(local 은 키 없이 돈다),
+점검 대상이 있는데 경로 설정·파일·색인이 없으면 건너뛰지 않고 실패한다(점검이 조용히 통과처럼 보이면 안 된다).
 미리 `python -m app.build_index` 로 색인을 만들어 두어야 한다.
 출력에는 글 ID·조항 ID·점수만 넣고 본문은 넣지 않는다.
 """
@@ -245,15 +245,24 @@ class LivePaths:
     index_dir: Path
 
 
+def live_skip_reason(settings: Settings) -> str | None:
+    """제공자별 건너뛰기 조건. fake 는 항상, openai 는 키가 없을 때만 건너뛴다. local 은 키가 필요 없다."""
+    provider = settings.embedding_provider.lower()
+    if provider == "fake":
+        return "EMBEDDING_PROVIDER 가 fake 라 점검을 건너뜁니다"
+    if provider == "openai" and not settings.openai_api_key:
+        return "OPENAI_API_KEY 가 없어 점검을 건너뜁니다"
+    return None
+
+
 def resolve_live_paths(settings: Settings) -> LivePaths:
     """점검에 필요한 설정을 확인한다. 키가 없거나 fake 면 skip, 그 밖의 빠진 설정·파일·색인은 실패한다.
 
     실패 메시지에는 설정 이름만 넣는다(경로 값과 본문은 넣지 않는다).
     """
-    if not settings.openai_api_key:
-        pytest.skip("OPENAI_API_KEY 가 없어 점검을 건너뜁니다")
-    if settings.embedding_provider.lower() == "fake":
-        pytest.skip("EMBEDDING_PROVIDER 가 fake 라 점검을 건너뜁니다")
+    skip_reason = live_skip_reason(settings)
+    if skip_reason:
+        pytest.skip(skip_reason)
 
     def required(name: str, value: Path | None, is_dir: bool = False) -> Path:
         if value is None:
