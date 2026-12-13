@@ -27,8 +27,8 @@
 
 | HTTP | `code` | 언제 |
 |---|---|---|
-| 400 | `VISITOR_ID_REQUIRED` | 방문자 헤더 없음 |
-| 400 | `INVALID_REQUEST` | 필수 값 없음, 형식 오류, 허용하지 않는 쿼리 값(`at`, `missingInfoKey`, `page`, `size`) |
+| 400 | `VISITOR_ID_REQUIRED` | 방문자 헤더가 없거나 표준 UUID 형식(8-4-4-4-12)이 아님. 쿼리 `?visitorId=`는 SSE 경로에서만 받는다 |
+| 400 | `INVALID_REQUEST` | 필수 값 없음, 형식 오류, 허용하지 않는 쿼리 값(`at`, `missingInfoKey`, `page`, `size`), 그 경로가 받지 않는 HTTP 메서드 |
 | 400 | `LOCKED_FIELD` | 고칠 수 없는 칸을 고치려 함 |
 | 400 | `REJECT_REASON_REQUIRED` | 반려인데 사유가 없음, `OTHER`인데 글이 없음 |
 | 404 | `NOT_FOUND` | 없는 ID, 또는 그 방문자에게 보이지 않는 이슈·글(그 이슈의 초안, 이동 대상, 해결 확인 포함) |
@@ -156,11 +156,12 @@
   "unboundIssues": []
 }
 ```
-- `updates`의 순서: 예정 → 기준일 늦은 순 → `status: "DATE_UNKNOWN"`인 것(이때 `baseDate: null`).
+- `updates`의 순서: 예정 → 기준일 늦은 순 → `status: "DATE_UNKNOWN"`인 것(이때 `baseDate: null`). 기준일이 같거나 둘 다 `DATE_UNKNOWN`이면 업데이트 ID 순.
 - `status`: `PLANNED` / `WATCHING` / `CLOSED` / `DATE_UNKNOWN`.
-- `prepCardStatus`: 예정 업데이트에서 등록 뒤에만 `IN_PROGRESS` / `READY` / `REJECTED`.
+- `releaseNoteRegistered`: `PLANNED` 업데이트에서만 true/false, 그 밖은 null. `prepCardStatus`: 예정 업데이트에서 등록 뒤에만 `IN_PROGRESS` / `READY` / `REJECTED`, 그 밖은 null.
 - `issues[].counts`는 그 업데이트를 기준으로 센 값이다. `unboundIssues`는 기준 업데이트가 없는 이슈이고 `counts`가 빈 배열이다.
 - `pendingPosts[].preview`는 본문 앞 40자다.
+- `holdCounts`: 그 방문자에게 `HOLD`로 보이는 글의 채널별 건수다. `review + inquiry`는 `GET /apps/{id}/holds`의 `total`과 같다.
 - `ungroupedHighCounts`: 그 방문자에게 `NOT_GROUPED`로 보이는 글 중 `urgency = HIGH`인 글의 채널별 건수다. 버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글이 모두 들어간다. `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다. `review + inquiry`는 `GET /apps/{id}/ungrouped`의 `total`과 같다. 화면은 "긴급 높음(묶이지 않음): 리뷰 n · 문의 n"으로 보여 준다(FR-48). 줄일 첫 후보다(요구사항 1.2).
 - `notGroupedCounts`: 그 방문자에게 `NOT_GROUPED`로 보이는 글 전부의 채널별 건수다. 긴급도와 상관없고, 버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글이 모두 들어간다. `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다. `review + inquiry`는 `GET /apps/{id}/not-grouped`의 `total`과 같고, 항상 `ungroupedHighCounts`의 같은 채널 값 이상이다. 화면은 보류함의 "묶지 않은 글" 탭 옆에 "리뷰 n · 문의 n"으로 보여 준다(FR-48, D-36).
 - `issues[].urgency`: 그 방문자에게 보이는 묶인 글의 `urgency` 중 가장 높은 값. 글이 0건이거나 값이 있는 글이 없으면 null이고 화면은 "긴급도 없음".
@@ -194,8 +195,8 @@
   "countsVersion": "c3f1…"
 }
 ```
-- `origin`: `FIXED` / `PENDING_REPLAY` / `VISITOR`. `VISITOR`면 `summary: null`, `impact.relatedChangeItem: null`, `actions: []`, `drafts: []`이고 화면은 "해석 없음(정정으로 만든 이슈)", "초안 없음(방문자가 만든 이슈)"을 보여 준다.
-- `summaryStale`, `manualStale`, `impact.stale`이 `true`면 그 칸에 "정정 전 기준 · 다시 계산하지 않음"을 붙인다. 이슈의 현재 소속 글 집합이 (고정 소속 + 그 방문자의 재생 반영) 집합과 다르면 true다. 옮긴 기록이 있어도 집합이 같으면 false다.
+- `origin`: `FIXED` / `PENDING_REPLAY` / `VISITOR`. `VISITOR`면 `summary: null`, `impact.relatedChangeItem`·`impact.reason`·`impact.evidenceInsufficient`가 null, `actions: []`, `drafts: []`이고 화면은 "해석 없음(정정으로 만든 이슈)", "초안 없음(방문자가 만든 이슈)"을 보여 준다.
+- `summaryStale`, `manualStale`, `impact.stale`이 `true`면 그 칸에 "정정 전 기준 · 다시 계산하지 않음"을 붙인다. 이슈의 현재 소속 글 집합이 (고정 소속 + 그 방문자의 재생 반영) 집합과 다르면 true다. 옮긴 기록이 있어도 집합이 같으면 false다. 방문자가 만든 이슈(`origin: VISITOR`)는 비교할 고정 기준이 없으므로 항상 false다.
 - `typeLabel`은 1순위에서 항상 `BUG`.
 - `urgency`: 그 방문자에게 보이는 묶인 글의 `urgency` 중 가장 높은 값(`HIGH` > `NORMAL` > `LOW`). Spring이 요청 때마다 세고, 글이 없거나 값이 있는 글이 없으면 null이고 화면은 "긴급도 없음"이다. `countsVersion`에는 들어가지 않는다(FR-48).
 - `missingInfo[].required`가 n, `missing`이 m이다.
@@ -348,7 +349,7 @@
 #### `POST /updates/{updateId}/release-note/register`
 재생할 `runId`와 카드 ID를 돌려준다(FR-06). 이 요청만으로는 등록이 기록되지 않는다. `(방문자, 업데이트)` 등록은 이 `runId`의 SSE가 마지막 단계를 보낸 뒤 `run.completed` 직전에 한 번만 기록된다(기능명세서 4.5). 마지막 단계를 보내기 전에 연결이 끊기면 등록되지 않는다. 등록을 커밋한 뒤 `run.completed`가 도착하기 전에 끊길 수도 있으므로, 프론트는 타임라인의 `releaseNoteRegistered`로 등록 여부를 확인한다. 본문 없음. 이미 등록했어도 같은 응답을 준다(FR-07).
 ```json
-{ "prepCardId": "PRC-livly-3.3.0-r1", "runId": "RUN-prc-001", "alreadyRegistered": false }
+{ "prepCardId": "PRC-livly-3.3.0-r1", "runId": "RUN-PRC-livly-3.3.0-r1", "alreadyRegistered": false }
 ```
 - `alreadyRegistered`: 이미 등록이 기록된 방문자면 true.
 - 등록이 기록되기 전에는 `GET …/prep-card`가 `{ registered: false }`, 항목 결정과 `approve-all`은 409 `NOT_REGISTERED`.
@@ -364,7 +365,7 @@
   "status": "IN_PROGRESS", "basisAt": "2026-12-10T03:00:00Z", "synthetic": true,
   "items": [
     {
-      "id": "PCI-001", "seq": 1, "status": "PENDING",
+      "id": "PCI-livly-3.3.0-r1-01", "seq": 1, "status": "PENDING",
       "changeItem": { "id": "…", "kind": "EVENT", "title": "유료 구역 신규 이벤트", "description": "…", "synthetic": true },
       "basisType": "PAST_ISSUE",
       "basisReason": "…",
@@ -415,7 +416,7 @@
 ```json
 { "runId": "RUN-post-Q-021", "alreadyApplied": false }
 ```
-`postId`가 재생 대기 글(`seed_role = PENDING`)이 아니거나 없는 글이면 404 `NOT_FOUND`이고 `runId`를 돌려주지 않는다.
+`postId`가 재생 대기 글(`seed_role = PENDING`)이 아니거나 없는 글, 또는 백엔드가 지금 쓰는 고정 데이터 스냅샷에 판정이 없는 재생 대기 글(처리 전이라 타임라인 `pendingPosts`에 없는 글)이면 404 `NOT_FOUND`이고 `runId`를 돌려주지 않는다(기능명세서 3.5).
 
 #### `GET /runs/{runId}/events?visitorId={uuid}` (SSE)
 `Content-Type: text/event-stream`. 실시간 모드에서는 각 단계가 끝나는 즉시 보낸다. 저장된 재생의 단계 사이 간격은 저장된 값과 설정값 `replayGapMaxMs`(초기값 2000ms, 기능명세서 7) 중 작은 쪽.
@@ -427,11 +428,12 @@
 | `run.completed` | `{ "runId": "…", "applied": true, "affectedIssueIds": ["ISS-001"], "post": Post }` |
 | `run.failed` | `{ "runId": "…", "message": "재생이 끊겼습니다. 다시 눌러 주세요." }` |
 
-- 서버는 이벤트를 보내거나 방문자 상태를 바꾸기 전에 대상을 검사한다. `kind = POST`인 실행은 연결된 글이 `seed_role = PENDING`일 때만, `kind = PREP_CARD`인 실행은 예정 업데이트의 준비 카드일 때만 보낸다. 초기 글의 실행이나 없는 `runId`면 SSE를 열지 않고 404 `NOT_FOUND`를 돌려준다(초기 글의 과정은 공개 재생 대상이 아니다, NFR-04·D-19).
+- 서버는 이벤트를 보내거나 방문자 상태를 바꾸기 전에 대상을 검사한다. `kind = POST`인 실행은 연결된 글이 `seed_role = PENDING`이고 고정 데이터 스냅샷에 판정이 있을 때만, `kind = PREP_CARD`인 실행은 예정 업데이트의 준비 카드일 때만 보낸다. 초기 글의 실행이나 없는 `runId`면 SSE를 열지 않고 404 `NOT_FOUND`를 돌려준다(초기 글의 과정은 공개 재생 대상이 아니다, NFR-04·D-19).
 - `step`과 `label`: `TYPE` 유형 판단 / `CANDIDATES` 후보 검색 / `GROUPING` 묶기 판단 / `ISSUE_UPDATE` 이슈 갱신 / `IMPACT` 영향 판단. 준비 카드: `READ_NOTE` 릴리스 노트 읽기 / `FIND_ISSUES` 지난 이슈 찾기 / `PICK_BASIS` 근거 고르기 / `BUILD_CARD` 카드 만들기. `CANDIDATES` 단계의 `summary` 예: "후보 이슈 3개 (비슷한 글에서: '타이틀 복귀 오류')". 각 단계에서 계산한 문구를 보낸다. 저장된 재생에서는 저장된 문구를 쓴다. 긴급도는 `TYPE` 단계의 `summary` 끝에 저장된 문구로 실린다. 별도 필드는 없다.
 - `status`: `DONE` / `FAILED` / `SKIPPED`. `FAILED`인 단계의 `summary`는 "이 단계를 처리하지 못했습니다. 글은 보류함으로 보냈습니다."
 - 저장된 단계가 `FAILED`여도 재생은 이어지고 `run.completed`(`post.result: "HOLD"`)로 끝난다. `run.failed`는 서버가 재생을 끝까지 보내지 못했을 때만 보낸다.
 - 방문자 상태에 반영하는 시점은 `run.completed`를 보내기 직전이다. `applied: false`면 이미 반영된 재생이라 건수가 바뀌지 않았다는 뜻이다. 준비 카드 재생의 `run.completed`는 `{ "runId", "applied", "prepCardId" }`.
+- 반영 직전에 서버는 연결 확인용 SSE 주석 `: ping`을 짧은 간격으로 두 번 보낸다. 보내지 못하거나 연결이 닫혔으면 반영하지 않는다. EventSource는 주석을 무시하므로 프론트가 처리할 것은 없다.
 - `applied: false`는 두 경우에 온다. ① 그 방문자에게 이미 반영된 재생: 글 재생이면 `affectedIssueIds`와 `post`는 반영된 지금 상태 그대로 실린다. ② 스트림을 연 뒤 그 방문자가 되돌리기(`POST /visitor/reset`)를 한 경우: 아무것도 반영하지 않고, 글 재생이면 `affectedIssueIds`는 `[]`, `post`는 `null`이다. 준비 카드 재생은 두 경우 모두 `prepCardId`가 그대로 실린다.
 - 프론트는 `run.completed`를 받으면 타임라인과 `affectedIssueIds`의 이슈를 다시 불러온다(이슈 순서, `holdCounts`, `ungroupedHighCounts`, `notGroupedCounts`, `played`가 바뀔 수 있다).
 - 서버는 `run.completed` 또는 `run.failed`를 보낸 뒤 연결을 닫는다. 프론트는 자동으로 다시 연결하지 않는다.
@@ -525,9 +527,9 @@ RAG 서버는 색인을 스스로 만든다. 입력 파일은 기능명세서 6.
 
 ### 2.4 `GET /rag/v1/health`
 ```json
-{ "status": "ok", "post_count": …, "clause_count": 14, "embedding_model": "…", "index_built_at": "2026-12-10T02:00:00Z" }
+{ "status": "ok", "post_count": …, "clause_count": 10, "embedding_model": "…", "index_built_at": "2026-12-10T02:00:00Z", "fingerprint": "…" }
 ```
-Spring은 시드 처리를 시작하기 전에 이 값을 부른다. Spring은 이 값을 `post-ids.csv`의 행 수와 비교한다. `post_count`가 그 행 수와 같고 `clause_count`가 `manual_clause` 수와 같은지 확인한다. 다르면 시드 처리를 시작하지 않는다.
+Spring은 시드 처리를 시작하기 전에 이 값을 부른다. Spring은 `post_count`를 DB에서 `seed_role <> PENDING`인 글 수(= `post-ids.csv` 행 수)와 비교한다. `post_count`가 그 수와 같고 `clause_count`가 `manual_clause` 수와 같은지 확인한다. 다르면 시드 처리를 시작하지 않는다. `fingerprint`는 색인한 글·조항 ID 목록의 해시이고, 옛 색인 파일에는 없어 null일 수 있다.
 
 ### 2.5 오류
 | HTTP | 본문 | 언제 |
@@ -535,6 +537,8 @@ Spring은 시드 처리를 시작하기 전에 이 값을 부른다. Spring은 �
 | 400 | `{ "detail": "…" }` | 필수 값 없음, 범위 밖 |
 | 401 | `{ "detail": "unauthorized" }` | 토큰 틀림 |
 | 503 | `{ "detail": "index not ready" }` | 색인이 아직 없음 |
+| 503 | `{ "detail": "embedding failed" }` | 질의 임베딩을 만들지 못함(임베딩 API 실패) |
+| 500 | `{ "detail": "internal error" }` | 처리되지 않은 오류 |
 
 Spring은 재시도 뒤에도 실패하면, 글 처리(기능명세서 3.1) 중이면 그 글을 `HOLD(PROCESS_FAILED)`로 둔다. 이슈별 매뉴얼 검색(3.3)이나 준비 카드 검색(3.6) 중이면 시드 처리를 멈추고 로그를 남긴다. 실패를 빈 검색 결과나 "근거 없음"으로 저장하지 않는다.
 

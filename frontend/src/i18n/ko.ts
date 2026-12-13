@@ -285,6 +285,7 @@ export const ko = {
   'holdReason.APP_UNKNOWN': '앱 불명',
   'holdReason.INVALID_OUTPUT': '출력 검증 실패',
   'holdReason.PROCESS_FAILED': '처리 실패',
+  'holdReason.NEW_ISSUE_CANDIDATE': '새 이슈 후보',
   'updateStatus.PLANNED': '예정',
   'updateStatus.WATCHING': '출시됨(감시 중)',
   'updateStatus.CLOSED': '마감',
