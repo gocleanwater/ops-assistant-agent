@@ -42,6 +42,8 @@ import com.opsassistant.post.PostInfoCheckRepository;
 import com.opsassistant.post.PostJudgment;
 import com.opsassistant.post.PostJudgmentRepository;
 import com.opsassistant.post.PostRepository;
+import com.opsassistant.post.PostSummary;
+import com.opsassistant.post.PostSummaryRepository;
 import com.opsassistant.prepcard.PrepCard;
 import com.opsassistant.prepcard.PrepCardItem;
 import com.opsassistant.prepcard.PrepCardItemRepository;
@@ -105,6 +107,9 @@ public class DevFixture {
 	public static final String Q_023_ATTACHED = "Q-023";
 	public static final String Q_024_HOLD = "Q-024";
 
+	/** 판정은 있지만 글 요약(post_summary)을 넣지 않은 글: API의 summary가 null인 경우를 보여 준다. */
+	public static final String POST_WITHOUT_SUMMARY = "R-0302";
+
 	// ----- 준비 카드 (UPD-livly-3.3.0) -----
 	public static final String PREP_CARD_3_3_0 = "PRC-livly-3.3.0-r1";
 
@@ -128,6 +133,7 @@ public class DevFixture {
 	private final IssueRepository issues;
 	private final PostRepository posts;
 	private final PostJudgmentRepository judgments;
+	private final PostSummaryRepository summaries;
 	private final IssueMembershipRepository memberships;
 	private final ManualClauseRepository clauses;
 	private final PostInfoCheckRepository infoChecks;
@@ -147,7 +153,7 @@ public class DevFixture {
 			ManualClauseRepository clauses, PostInfoCheckRepository infoChecks, IssueImpactRepository impacts,
 			IssueActionRepository actions, DraftRepository drafts, FixedSnapshotProvider snapshots,
 			RunRepository runs, RunStepRepository runSteps, PrepCardRepository prepCards,
-			PrepCardItemRepository prepCardItems, JsonMapper json) {
+			PrepCardItemRepository prepCardItems, JsonMapper json, PostSummaryRepository summaries) {
 		this.apps = apps;
 		this.markets = markets;
 		this.updates = updates;
@@ -156,6 +162,7 @@ public class DevFixture {
 		this.issues = issues;
 		this.posts = posts;
 		this.judgments = judgments;
+		this.summaries = summaries;
 		this.memberships = memberships;
 		this.clauses = clauses;
 		this.infoChecks = infoChecks;
@@ -357,6 +364,9 @@ public class DevFixture {
 		posts.saveAllAndFlush(postRows);
 		judgments.saveAllAndFlush(judgmentRows);
 		memberships.saveAllAndFlush(membershipRows);
+		// 글 요약: 판정이 있는 글마다 한 건. POST_WITHOUT_SUMMARY 한 건만 뺀다.
+		summaries.saveAllAndFlush(judgmentRows.stream().map(PostJudgment::getPostId)
+				.filter(id -> !POST_WITHOUT_SUMMARY.equals(id)).map(DevFixture::summary).toList());
 
 		infoChecks.saveAllAndFlush(List.of(
 				new PostInfoCheck("R-0101", InfoKey.DEVICE, "bug-report#M-01", InfoStatus.CONFIRMED),
@@ -385,6 +395,12 @@ public class DevFixture {
 	private static Post inquiry(String id, String lang, String date, String body, SeedRole role, Integer seedOrder) {
 		return new Post(id, Channel.INQUIRY, LIVLY, null, lang, date(date), null, null, body, null, role, seedOrder,
 				true, true, null);
+	}
+
+	private static PostSummary summary(String postId) {
+		return new PostSummary(postId, "개발용 요약: 글 " + postId + "의 글쓴이가 겪은 문제를 적었다.",
+				"開発用の要約: 投稿 " + postId + " の投稿者が困っている内容を書いている。",
+				"Dev summary: the writer of post " + postId + " describes a problem they ran into.", CREATED_AT);
 	}
 
 	private static PostJudgment grouped(String postId, PostResult result, String issueId, Urgency urgency) {

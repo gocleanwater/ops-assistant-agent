@@ -48,7 +48,7 @@ class HoldsAndMoveApiTests {
 
 	static final Set<String> POST_KEYS = Set.of("id", "channel", "market", "lang", "postedOn", "rating",
 			"appVersion", "excerpt", "excerptTruncated", "excerptKo", "synthetic", "result", "holdReason",
-			"typeLabel", "symptomKo", "stage", "reason", "urgency", "urgencyReason", "issueId", "moved");
+			"typeLabel", "symptomKo", "stage", "reason", "urgency", "urgencyReason", "issueId", "moved", "summary");
 
 	@Autowired
 	MockMvc mvc;
@@ -279,6 +279,26 @@ class HoldsAndMoveApiTests {
 		assertThat(issue(ISS_001, B).get("summaryStale").asBoolean()).isFalse();
 		assertThat(((ForbiddenLlmAdapter) llm).callCount()).isEqualTo(llmBefore);
 		assertThat(((ForbiddenRagAdapter) rag).callCount()).isEqualTo(ragBefore);
+	}
+
+	// ---------------------------------------------------------------- FR-42 글 요약
+
+	@Test
+	void fr42_postsCarryStoredSummaryOrNull() throws Exception {
+		JsonNode page = holds(A);
+		assertThat(ids(page)).containsExactly("R-0301", "Q-004", "R-0302");
+		// 요약이 저장된 글: 세 언어 값이 있는 객체.
+		JsonNode summary = page.get("items").get(0).get("summary");
+		assertThat(Set.copyOf(summary.propertyNames())).isEqualTo(Set.of("ko", "ja", "en"));
+		assertThat(summary.get("ko").asString()).isEqualTo("개발용 요약: 글 R-0301의 글쓴이가 겪은 문제를 적었다.");
+		assertThat(summary.get("ja").asString()).contains("R-0301").startsWith("開発用の要約");
+		assertThat(summary.get("en").asString()).contains("R-0301").startsWith("Dev summary");
+		assertThat(page.get("items").get(1).get("summary").isObject()).isTrue();
+		// 요약이 없는 글(DevFixture.POST_WITHOUT_SUMMARY): 키는 있고 값은 null.
+		JsonNode without = page.get("items").get(2);
+		assertThat(without.get("id").asString()).isEqualTo(DevFixture.POST_WITHOUT_SUMMARY);
+		assertThat(without.has("summary")).isTrue();
+		assertThat(without.get("summary").isNull()).isTrue();
 	}
 
 	// ---------------------------------------------------------------- FR-48

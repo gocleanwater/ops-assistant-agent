@@ -35,7 +35,7 @@ class DraftQueryApiTests {
 
 	static final Set<String> POST_KEYS = Set.of("id", "channel", "market", "lang", "postedOn", "rating", "appVersion",
 			"excerpt", "excerptTruncated", "excerptKo", "synthetic", "result", "holdReason", "typeLabel", "symptomKo",
-			"stage", "reason", "urgency", "urgencyReason", "issueId", "moved");
+			"stage", "reason", "urgency", "urgencyReason", "issueId", "moved", "summary");
 	static final Set<String> DRAFT_KEYS = Set.of("id", "kind", "issueId", "status", "editable", "locked",
 			"narrativeStale", "countsVersion", "approval");
 

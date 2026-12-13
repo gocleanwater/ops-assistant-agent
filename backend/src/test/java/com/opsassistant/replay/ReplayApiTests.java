@@ -71,7 +71,7 @@ class ReplayApiTests {
 	static final JsonMapper JSON = JsonMapper.builder().build();
 	static final Set<String> POST_KEYS = Set.of("id", "channel", "market", "lang", "postedOn", "rating",
 			"appVersion", "excerpt", "excerptTruncated", "excerptKo", "synthetic", "result", "holdReason",
-			"typeLabel", "symptomKo", "stage", "reason", "urgency", "urgencyReason", "issueId", "moved");
+			"typeLabel", "symptomKo", "stage", "reason", "urgency", "urgencyReason", "issueId", "moved", "summary");
 	static final List<String> POST_STEPS = List.of("TYPE", "CANDIDATES", "GROUPING", "ISSUE_UPDATE", "IMPACT");
 
 	@LocalServerPort

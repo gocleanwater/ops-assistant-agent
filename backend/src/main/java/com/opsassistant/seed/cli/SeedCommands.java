@@ -17,6 +17,7 @@ import com.opsassistant.seed.process.IssueStage;
 import com.opsassistant.seed.process.PendingPostStage;
 import com.opsassistant.seed.process.PostProcessor;
 import com.opsassistant.seed.process.PrepCardStage;
+import com.opsassistant.seed.process.SummaryStage;
 import com.opsassistant.snapshot.FixedSnapshotProvider;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -30,7 +31,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * 시드 명령 check / process / reprocess / reload (기능명세서 1장 시드 처리 ①~⑥, 재개·재처리, 계획 3.2).
+ * 시드 명령 check / process / reprocess / reload (기능명세서 1장 시드 처리 ①~⑦, 재개·재처리, 계획 3.2).
  * 포트는 처음 쓸 때 만든다(@Lazy, ObjectProvider): load만 돌릴 때는 키가 필요 없다. 컨트롤러에서 닿지 않는다.
  * 로그에는 글 ID와 건수만 찍고 본문은 찍지 않는다.
  */
@@ -43,6 +44,11 @@ public class SeedCommands {
 	/** 방문자 상태 표(ERD 4장 전부). 방문자가 만든 이슈는 issue 표에 있어 고정 데이터와 함께 지워진다. */
 	static final List<String> VISITOR_TABLES = List.of("visitor", "visitor_replay", "visitor_post_move",
 			"visitor_release_note", "approval_record", "visitor_resolution");
+	/**
+	 * 글 요약 표(시드 처리 ⑦). 글 본문에만 달려 있어 reprocess로는 지우지 않고, reload에서 글과 함께 지운다
+	 * (post를 참조하므로 TRUNCATE 목록에 같이 넣어야 한다).
+	 */
+	static final List<String> SUMMARY_TABLES = List.of("post_summary");
 	/** 적재한 표. */
 	static final List<String> LOADED_TABLES = List.of("app", "app_market", "app_update", "release_note",
 			"change_item", "post", "manual_clause");
@@ -56,13 +62,15 @@ public class SeedCommands {
 	private final IssueStage issueStage;
 	private final PendingPostStage pendingStage;
 	private final PrepCardStage prepStage;
+	private final SummaryStage summaryStage;
 	private final AppRepository apps;
 	private final RagSearchPort rag;
 	private final ObjectProvider<LlmPort> llm;
 	private final FixedSnapshotProvider snapshots;
 
 	public SeedCommands(OpsProperties ops, JdbcTemplate jdbc, SeedLoader loader, PostProcessor processor,
-			IssueStage issueStage, PendingPostStage pendingStage, PrepCardStage prepStage, AppRepository apps, @Lazy RagSearchPort rag, ObjectProvider<LlmPort> llm,
+			IssueStage issueStage, PendingPostStage pendingStage, PrepCardStage prepStage, SummaryStage summaryStage,
+			AppRepository apps, @Lazy RagSearchPort rag, ObjectProvider<LlmPort> llm,
 			FixedSnapshotProvider snapshots) {
 		this.ops = ops;
 		this.jdbc = jdbc;
@@ -71,6 +79,7 @@ public class SeedCommands {
 		this.issueStage = issueStage;
 		this.pendingStage = pendingStage;
 		this.prepStage = prepStage;
+		this.summaryStage = summaryStage;
 		this.apps = apps;
 		this.rag = rag;
 		this.llm = llm;
@@ -101,9 +110,10 @@ public class SeedCommands {
 
 	/**
 	 * ① check ② 판정이 없는 초기 글을 seed_order 순서대로 한 건씩(글마다 트랜잭션) 처리 ③ 이슈별 처리 ④ 앱마다 재생 대기 글(⑤)과
-	 * 준비 카드(⑥) ⑦ 끝 줄. ops.seed-process-limit에 닿았는데 남은 글이 있으면 이슈 단계·⑤·⑥을 돌지 않고 멈춘다. 예산 초과·이슈 단계의
-	 * 포트 실패는 그대로 던진다. ⑤·⑥의 실패는 어느 단계인지 한국어 한 줄로 알리는 {@link SeedCommandException}으로 던진다
-	 * (저장한 것은 남고, 다시 돌리면 이어서 한다).
+	 * 준비 카드(⑥) ⑤ 글 요약(시드 처리 ⑦: 판정이 있고 요약이 없는 글) ⑥ 끝 줄. ops.seed-process-limit에 닿았는데 남은 글이 있으면 이슈 단계·⑤·⑥·⑦을
+	 * 돌지 않고 멈춘다. 예산 초과·이슈 단계의 포트 실패는 그대로 던진다. ⑤·⑥의 실패는 어느 단계인지 한국어 한 줄로 알리는
+	 * {@link SeedCommandException}으로 던진다(저장한 것은 남고, 다시 돌리면 이어서 한다). ⑦에서 글 하나의 요약 실패는 경고만 남기고
+	 * 넘어간다(요약이 없어도 처리는 성공이다).
 	 */
 	public ProcessReport process() {
 		check();
@@ -113,6 +123,7 @@ public class SeedCommands {
 		List<String> issuesDone = new ArrayList<>();
 		List<String> pendingDone = new ArrayList<>();
 		List<String> cardsDone = new ArrayList<>();
+		List<String> summariesDone = new ArrayList<>();
 		try {
 			Integer limit = ops.seedProcessLimit();
 			List<String> todo = unprocessedInitialPosts();
@@ -128,7 +139,7 @@ public class SeedCommands {
 						outcome.holdReason() == null ? "" : "(" + outcome.holdReason() + ")");
 			}
 			if (stoppedAtLimit) {
-				log.warn("처리 한도 {}건에 닿아 멈춥니다(남은 글 {}건). 이슈 단계·재생 대기 글·준비 카드는 돌지 않았습니다. 다시 process를 돌리면 이어서 합니다.",
+				log.warn("처리 한도 {}건에 닿아 멈춥니다(남은 글 {}건). 이슈 단계·재생 대기 글·준비 카드·글 요약은 돌지 않았습니다. 다시 process를 돌리면 이어서 합니다.",
 						limit, todo.size() - processed);
 			} else {
 				List<String> packageIds = apps.findAll().stream().map(App::getPackageId).sorted().toList();
@@ -150,15 +161,17 @@ public class SeedCommands {
 						log.info("준비 카드 {} 생성", cardId);
 					}
 				}
+				summariesDone.addAll(stage("⑦ 글 요약", summaryStage::processAll));
+				log.info("글 요약 {}건 저장", summariesDone.size());
 			}
 		} finally {
-			logSummary(processed, issuesDone.size(), pendingDone.size(), cardsDone.size(), start);
+			logSummary(processed, issuesDone.size(), pendingDone.size(), cardsDone.size(), summariesDone.size(), start);
 		}
 		return new ProcessReport(processed, stoppedAtLimit, List.copyOf(issuesDone), List.copyOf(pendingDone),
-				List.copyOf(cardsDone), usageSince(start));
+				List.copyOf(cardsDone), summariesDone.size(), usageSince(start));
 	}
 
-	/** 고정 데이터와 방문자 상태를 모두 지우고 process를 처음부터 돌린다. 적재한 표는 그대로. */
+	/** 고정 데이터와 방문자 상태를 모두 지우고 process를 처음부터 돌린다. 적재한 표와 글 요약(post_summary)은 그대로. */
 	public ProcessReport reprocess() {
 		List<String> tables = new ArrayList<>(FIXED_TABLES);
 		tables.addAll(VISITOR_TABLES);
@@ -173,6 +186,7 @@ public class SeedCommands {
 	public LoadReport reload() {
 		List<String> tables = new ArrayList<>(LOADED_TABLES);
 		tables.addAll(FIXED_TABLES);
+		tables.addAll(SUMMARY_TABLES);
 		tables.addAll(VISITOR_TABLES);
 		jdbc.execute("TRUNCATE " + String.join(", ", tables) + " RESTART IDENTITY");
 		snapshots.invalidateAll();
@@ -233,15 +247,16 @@ public class SeedCommands {
 		return start == null || now == null ? null : now.minus(start);
 	}
 
-	private void logSummary(int posts, int issues, int pending, int cards, BudgetGuard.Usage start) {
+	private void logSummary(int posts, int issues, int pending, int cards, int summaries, BudgetGuard.Usage start) {
 		BudgetGuard.Usage u = usageSince(start);
 		if (u == null) {
-			log.info("시드 처리 끝: 글 {}건, 이슈 {}건, 재생 대기 글 {}건, 준비 카드 {}건 처리. Claude 호출 수·토큰은 알 수 없습니다.", posts, issues,
-					pending, cards);
+			log.info("시드 처리 끝: 글 {}건, 이슈 {}건, 재생 대기 글 {}건, 준비 카드 {}건 처리, 글 요약 {}건 저장. Claude 호출 수·토큰은 알 수 없습니다.",
+					posts, issues, pending, cards, summaries);
 			return;
 		}
-		log.info("시드 처리 끝: 글 {}건, 이슈 {}건, 재생 대기 글 {}건, 준비 카드 {}건 처리, Claude 호출 {}회, 입력 토큰 {}, 출력 토큰 {}, 예상 비용 ${}",
-				posts, issues, pending, cards, u.totalCalls(), u.inputTokens(), u.outputTokens(), usd(u.costUsd()));
+		log.info("시드 처리 끝: 글 {}건, 이슈 {}건, 재생 대기 글 {}건, 준비 카드 {}건 처리, 글 요약 {}건 저장, Claude 호출 {}회, 입력 토큰 {}, 출력 토큰 {}, 예상 비용 ${}",
+				posts, issues, pending, cards, summaries, u.totalCalls(), u.inputTokens(), u.outputTokens(),
+				usd(u.costUsd()));
 	}
 
 	static String usd(BigDecimal cost) {

@@ -13,6 +13,8 @@ public class FakeLlmAdapter implements LlmPort {
 	private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
 	private static final Map<CallType, String> REPLIES = Map.of(
+			CallType.POST_SUMMARY, """
+					{"ko":"테스트용 글 요약","ja":"テスト用の投稿要約","en":"Test post summary"}""",
 			CallType.TYPE_JUDGE, """
 					{"typeLabel":"BUG","bugSymptom":"HAS","symptomKo":"테스트용 증상 문장","urgency":"NORMAL","urgencyReason":"테스트용 이유"}""",
 			CallType.GROUPING, """

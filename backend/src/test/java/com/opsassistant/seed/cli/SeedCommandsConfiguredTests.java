@@ -75,7 +75,7 @@ class SeedCommandsConfiguredTests {
 		assertThat(judgments.findAll()).extracting(PostJudgment::getPostId).containsExactlyInAnyOrder("R-1", "R-2");
 		assertThat(count("draft")).isZero();
 		assertThat(ports.llm().calls(CallType.TICKET)).isEmpty();
-		assertThat(output.getAll()).contains("처리 한도 2건").contains("이슈 단계·재생 대기 글·준비 카드는 돌지 않았습니다");
+		assertThat(output.getAll()).contains("처리 한도 2건").contains("이슈 단계·재생 대기 글·준비 카드·글 요약은 돌지 않았습니다");
 
 		// 다시 돌리면 남은 R-3을 처리하고, 남은 글이 없으므로 이슈 단계까지 간다.
 		ports.llm().enqueue(CallType.TYPE_JUDGE, SeedCommandsTests.notBug());
@@ -108,6 +108,9 @@ class SeedCommandsConfiguredTests {
 		assertThat(report.prepCardsCreated()).isEmpty();
 		assertThat(judgments.findById("Q-P1")).isEmpty();
 		assertThat(count("prep_card")).isZero();
+		// 글 요약(⑦)도 돌지 않는다.
+		assertThat(report.summariesCreated()).isZero();
+		assertThat(count("post_summary")).isZero();
 		assertThat(ports.llm().calls()).hasSize(2);
 	}
 

@@ -24,7 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class SchemaConstraintTests {
 
 	static final List<String> ALL_TABLES = List.of("app", "app_market", "app_update", "change_item",
-			"release_note", "post", "post_judgment", "issue", "issue_membership", "issue_impact",
+			"release_note", "post", "post_judgment", "post_summary", "issue", "issue_membership", "issue_impact",
 			"manual_clause", "post_info_check", "issue_action", "draft", "prep_card", "prep_card_item",
 			"run", "run_step", "visitor", "visitor_replay", "visitor_post_move", "visitor_release_note",
 			"approval_record", "visitor_resolution");
@@ -337,6 +337,7 @@ class SchemaConstraintTests {
 				"excerpt_ko"));
 		expected.put("post_judgment", Set.of("post_id", "type_label", "bug_symptom", "symptom_ko", "urgency",
 				"urgency_reason", "stage", "result", "hold_reason", "issue_id", "reason", "issue_summary_after"));
+		expected.put("post_summary", Set.of("post_id", "ko", "ja", "en", "created_at"));
 		expected.put("issue", Set.of("id", "package_id", "title", "summary", "origin", "visitor_id", "created_at"));
 		expected.put("issue_membership", Set.of("post_id", "issue_id"));
 		expected.put("issue_impact", Set.of("issue_id", "related_change_item_id", "reason", "evidence_insufficient",

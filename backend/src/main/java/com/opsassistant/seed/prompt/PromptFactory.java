@@ -64,6 +64,7 @@ public class PromptFactory {
 	private final String ticketSchema;
 	private final String questionSchema;
 	private final String prepItemSchema;
+	private final String postSummarySchema;
 
 	public PromptFactory(OpsProperties ops) {
 		if (ops.maxOutputTokens() == null) {
@@ -74,7 +75,8 @@ public class PromptFactory {
 		for (String name : List.of("type-judge-system", "type-judge-user", "grouping-system", "grouping-user",
 				"summary-system", "summary-user", "impact-system", "impact-user", "impact-retry", "info-check-system",
 				"info-check-user", "actions-system", "actions-user", "ticket-system", "ticket-user", "question-system",
-				"question-user", "prep-item-system", "prep-item-user", "prep-item-retry")) {
+				"question-user", "prep-item-system", "prep-item-user", "prep-item-retry", "post-summary-system",
+				"post-summary-user")) {
 			texts.put(name, load(name).strip());
 		}
 
@@ -122,6 +124,7 @@ public class PromptFactory {
 				"answerTemplateJa", string(),
 				"answerTemplateJaKo", string(),
 				"watchItem", string())));
+		postSummarySchema = json(object(props("ko", string(), "ja", string(), "en", string())));
 	}
 
 	// ---- 호출 ----
@@ -234,6 +237,14 @@ public class PromptFactory {
 		LlmCall first = prepItem(item, candidates, clauses);
 		return new LlmCall(first.type(), first.system(), first.user() + "\n\n" + texts.get("prep-item-retry"),
 				first.outputSchemaJson(), first.maxOutputTokens());
+	}
+
+	/** 글 요약(시드 처리 ⑦, FR-42). 입력은 본문과 언어만 쓴다. 본문은 &lt;user_post&gt;로 감싼다. */
+	public LlmCall postSummary(PostInput post) {
+		String user = fill("post-summary-user", Map.of(
+				"lang", orUnknown(post.lang()),
+				"post", TagSanitizer.wrap(USER_POST, post.body())));
+		return call(CallType.POST_SUMMARY, "post-summary-system", user, postSummarySchema);
 	}
 
 	// ---- 입력 글 만들기 ----

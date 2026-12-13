@@ -26,6 +26,7 @@ erDiagram
     app ||--o{ issue : "이슈"
 
     post ||--o| post_judgment : "처리 결과"
+    post ||--o| post_summary : "글 요약"
     post ||--o| issue_membership : "초기 소속"
     issue ||--o{ issue_membership : ""
     issue ||--o{ post_judgment : "붙은(붙을) 이슈"
@@ -166,6 +167,19 @@ erDiagram
 
 - `post_judgment`가 없는 REVIEW는 `UNPROCESSED`다.
 - 검사(시드 처리 ⑤ 끝, 기능명세서 3.5): `seed_role = PENDING`이고 `result = ATTACHED`인 글은 `issue_id`마다 한 건까지다.
+
+**`post_summary`** — 글 요약 (FR-42, 기능명세서 1장 시드 처리 ⑦). 처리한 글(`post_judgment`가 있는 글, 재생 대기 글 포함)마다 많아야 한 행
+| 열 | 형 | 설명 |
+|---|---|---|
+| `post_id` | text PK, FK → post (on delete cascade) | |
+| `ko` | text | 한국어 요약. 글쓴이가 무엇을 말하는지 한두 문장(1~200자) |
+| `ja` | text | 일본어 요약. 같은 내용 |
+| `en` | text | 영어 요약. 같은 내용 |
+| `created_at` | timestamptz | 만든 시각 |
+
+- 요약 생성이 실패했거나 응답이 검증을 통과하지 못한 글에는 행이 없다. 행이 없어도 시드 처리와 검증은 실패하지 않는다.
+- 글 본문에만 달려 있는 값이라 재처리(고정 데이터 지우기) 때 지우지 않는다. 글을 다시 적재하면(`post` 삭제) 함께 지워진다.
+- 고정 데이터 표와 함께 덤프해 배포 DB에 복원한다(D-34).
 
 **`issue`**
 | 열 | 형 | 설명 |
@@ -426,7 +440,7 @@ erDiagram
 | FR-27~29 | `manual_clause`, `post_info_check`, `issue_impact.clause_ids`, `issue_action` |
 | FR-30, FR-32~37 | `draft`, `approval_record`, `visitor` |
 | FR-38~41 | `visitor_resolution`, `draft`(ANSWER), `approval_record` |
-| FR-42 | `post.excerpt_ko` |
+| FR-42 | `post_summary`, `post.excerpt_ko`(2순위) |
 | NFR-02, NFR-03, NFR-04 | `synthetic` 열, 계정 표 없음, `post.body`·`post.source_ref` |
 | NFR-11 | `run`, `run_step`, `post_judgment.issue_summary_after` |
 

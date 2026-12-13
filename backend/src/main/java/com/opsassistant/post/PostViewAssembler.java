@@ -19,11 +19,14 @@ public class PostViewAssembler {
 
 	private final PostRepository posts;
 	private final PostJudgmentRepository judgments;
+	private final PostSummaryRepository summaries;
 	private final OpsProperties props;
 
-	public PostViewAssembler(PostRepository posts, PostJudgmentRepository judgments, OpsProperties props) {
+	public PostViewAssembler(PostRepository posts, PostJudgmentRepository judgments, PostSummaryRepository summaries,
+			OpsProperties props) {
 		this.posts = posts;
 		this.judgments = judgments;
+		this.summaries = summaries;
 		this.props = props;
 	}
 
@@ -37,13 +40,17 @@ public class PostViewAssembler {
 				.collect(Collectors.toMap(Post::getId, Function.identity()));
 		Map<String, PostJudgment> judgmentById = judgments.findAllById(orderedPostIds).stream()
 				.collect(Collectors.toMap(PostJudgment::getPostId, Function.identity()));
+		// 요약은 이 목록의 글만 한 번에 읽는다(글마다 따로 읽지 않는다).
+		Map<String, PostSummary> summaryById = summaries.findAllById(orderedPostIds).stream()
+				.collect(Collectors.toMap(PostSummary::getPostId, Function.identity()));
 		return orderedPostIds.stream()
 				.filter(id -> postById.containsKey(id) && state.stateOf(id).isPresent())
-				.map(id -> view(postById.get(id), judgmentById.get(id), state.stateOf(id).orElseThrow()))
+				.map(id -> view(postById.get(id), judgmentById.get(id), summaryById.get(id),
+						state.stateOf(id).orElseThrow()))
 				.toList();
 	}
 
-	private PostDto view(Post p, PostJudgment j, PostState st) {
+	private PostDto view(Post p, PostJudgment j, PostSummary s, PostState st) {
 		Excerpt excerpt = Excerpt.of(p.getBody(), props.reviewExcerptChars());
 		return new PostDto(p.getId(), p.getChannel(), p.getMarket(), p.getLang(), p.getPostedOn(), p.getRating(),
 				p.getAppVersion(), excerpt.text(), excerpt.truncated(), null, p.getSynthetic(),
@@ -54,6 +61,7 @@ public class PostViewAssembler {
 				j == null ? null : j.getReason(),
 				j == null ? null : j.getUrgency(),
 				j == null ? null : j.getUrgencyReason(),
-				st.issueId(), st.moved());
+				st.issueId(), st.moved(),
+				s == null ? null : new PostDto.Summary(s.getKo(), s.getJa(), s.getEn()));
 	}
 }
