@@ -16,27 +16,27 @@
 ## 이슈 규칙
 - 작업 시작 전 반드시 이슈를 먼저 생성합니다.
 - 이슈 제목: `[타입] 작업 내용` 형식
-  - 예: `[feat] 인박스 목록 조회 API`
-  - 예: `[feat] 사내 규정 검색 엔드포인트`
-  - 예: `[fix] 같은 항목 동시 실행 시 409가 안 나오는 문제`
+  - 예: `[feat] 업데이트 타임라인 조회 API`
+  - 예: `[feat] 업무 매뉴얼 조항 검색 엔드포인트`
+  - 예: `[fix] 글을 옮긴 뒤 이슈 건수가 다시 계산되지 않는 문제`
 - 라벨: `feat` / `fix` / `refactor` / `docs` / `test` / `chore` / `data`
 - 담당 영역 라벨도 함께 답니다: `backend` / `rag` / `frontend` / `planning`
 - 이슈 본문에 작업 내용과 완료 조건(체크리스트)을 작성합니다.
 
 ## 브랜치 전략
-- `main`: 배포 브랜치 (직접 push 금지)
-- `develop`: 개발 통합 브랜치
+- `main`: 안정 브랜치 (직접 push 금지)
+- `develop`: 개발 통합 브랜치. 머지되면 연구실 서버가 자동으로 받아 배포한다(`deploy/README.md`)
 - 작업 브랜치는 `develop`에서 분기합니다.
 
 브랜치명 규칙 (`#`은 셸에서 주석으로 해석될 수 있어 브랜치명에는 쓰지 않습니다):
 ```
-feat/이슈번호-기능명
-fix/이슈번호-버그명
+<타입>/<이슈번호>-<작업명>
 
-feat/12-inbox-list-api
-feat/15-policy-search
-fix/34-concurrent-run-409
+feat/12-update-timeline-api
+fix/34-recount-after-move
+docs/8-update-centric-design
 ```
+- `<타입>`은 커밋 타입과 같습니다(feat, fix, docs, data, refactor, test, chore 등).
 
 ## 커밋 컨벤션
 
@@ -54,29 +54,32 @@ fix/34-concurrent-run-409
 
 예시:
 ```
-feat: 인박스 목록 조회 API 추가 (#12)
-feat: 사내 규정 조항 단위 검색 추가 (#15)
-fix: 같은 항목 동시 실행 시 409 반환 (#34)
-data: 사내 업무 매뉴얼 가상 문서 추가 (#20)
+feat: 업데이트 타임라인 조회 API 추가 (#12)
+feat: 업무 매뉴얼 조항 단위 검색 추가 (#15)
+fix: 글을 옮긴 뒤 이슈 건수 다시 계산 (#34)
+data: 버그 제보 처리 매뉴얼 가상 문서 추가 (#20)
 ```
 
+- 커밋은 **내용별로 나눕니다.** 한 커밋에는 한 가지 변경만 담고, 서로 관계없는 변경을 한 커밋에 섞지 않습니다. 같은 이슈의 작업이어도 내용이 다르면 커밋을 나눕니다.
+  - 예: 요구사항 명세서 작성 / README 진행 상황 갱신 / 규칙 문서 수정은 각각 다른 커밋
+  - 예: 기능 구현 / 그 기능의 테스트 / 관계없는 오타 수정은 각각 다른 커밋
+  - PR은 Squash로 합쳐지지만, 리뷰할 때 커밋 단위로 따라갈 수 있게 나눕니다. AI 도구가 커밋할 때도 같습니다.
 - 커밋은 작업한 사람(정수 또는 건희)의 git 계정으로만 남깁니다. AI 도구(Claude, Codex 등)를 작성자나 `Co-Authored-By`로 넣지 않습니다.
 
 ## PR 규칙
 - PR 제목: 커밋 컨벤션과 동일한 형식
-  - 예: `feat: 인박스 목록 조회 API 추가 (#12)`
-- PR 본문에 작성할 내용:
-  - 작업 내용 요약
-  - 관련 이슈 번호 (`closes #12`)
-  - 테스트 방법 / 스크린샷 (화면 변경 시)
-  - API 형식을 바꿨다면 `docs/planning/04-api.md` 변경 여부
+  - 예: `feat: 업데이트 타임라인 조회 API 추가 (#12)`
+- PR 본문은 `.github/pull_request_template.md` 양식을 따릅니다(PR을 만들면 자동으로 채워집니다).
+  - 📌 작업 내용: 무엇을 왜 바꿨는지 한두 줄
+  - 🔍 작업 상세: 바꾼 항목을 체크리스트로
+  - 🧪 테스트 결과: 실행한 명령과 결과. 실패한 테스트가 있으면 개수와 원인을 그대로 적습니다. 화면 변경은 스크린샷
+  - 🗨 기타 참고 사항: 관련 이슈 번호(`closes #12`), 빠뜨린 것과 이유, API 형식을 바꿨다면 `docs/planning/04-api.md` 변경 여부
 - PR 본문에 AI 생성 문구를 붙이지 않습니다.
-- 리뷰어: 본인 제외 1명(팀원) 승인 후 머지
-- 셀프 머지 금지
+- 승인 없이 본인이 머지할 수 있습니다(해커톤 기간, 2인 팀). 다른 사람 폴더를 건드렸거나 `docs/planning/04-api.md`를 바꿨다면 머지 전에 상대에게 알립니다.
 - 머지 방식: Squash and Merge
 - 머지 후 작업 브랜치는 삭제합니다.
-- 모든 PR은 `develop` 브랜치를 대상으로 생성합니다.
-- `main` 브랜치로의 PR은 배포 시점에만 생성합니다.
+- 작업 PR: 작업 브랜치 → `develop`.
+- `develop` → `main` PR은 안정 시점에만 만듭니다. 배포는 `develop` 머지로 이뤄지므로 이 PR이 배포를 일으키지 않습니다.
 
 ## 코드 컨벤션
 
@@ -86,27 +89,27 @@ data: 사내 업무 매뉴얼 가상 문서 추가 (#20)
 
 ### backend (Java / Spring)
 - 클래스명은 PascalCase를 사용합니다.
-  - 예: InboxController, AgentRunner
+  - 예: UpdateTimelineController, IssueGroupingService
 - 메서드명과 변수명은 camelCase를 사용합니다.
-  - 예: tryStartProcessing(), itemId
+  - 예: countBeforeAfter(), issueId
 - 상수는 UPPER_SNAKE_CASE를 사용합니다.
-  - 예: MAX_TURNS
+  - 예: WINDOW_DAYS
 - 패키지명은 소문자로, 기능(도메인)별로 나눕니다.
-  - 예: com.opsassistant.inbox, com.opsassistant.agent
+  - 예: com.opsassistant.issue, com.opsassistant.prepcard
 - Controller, Service, Repository 계층을 분리합니다.
 - 외부 시스템(Claude API, RAG 서버)은 포트(인터페이스) 뒤에서만 호출하고, 구현은 어댑터로 분리합니다.
 - DTO는 Request/Response를 분리해서 작성합니다.
-  - 예: DecisionRequest, InboxItemResponse
+  - 예: ApprovalRequest, IssueCardResponse
 - 도메인 객체를 API 응답으로 직접 반환하지 않습니다.
 
 ### rag (Python)
 - PEP 8을 따릅니다. 함수·변수는 snake_case, 클래스는 PascalCase, 상수는 UPPER_SNAKE_CASE.
-  - 예: search_policies(), PolicyChunk, TOP_K
+  - 예: search_manual_clauses(), ManualClause, TOP_K
 - 요청·응답 모델은 Pydantic 모델로 정의하고 `04-api.md`와 필드 이름을 맞춥니다.
 
 ### frontend (TypeScript / React)
 - 컴포넌트와 타입은 PascalCase, 함수·변수는 camelCase.
-  - 예: InboxList.tsx, AgentEvent, openRun()
+  - 예: UpdateTimeline.tsx, IssueCard, openIssue()
 - API 호출은 `src/api/`에만 둡니다. 컴포넌트에서 fetch를 직접 부르지 않습니다.
 - API 타입은 `04-api.md`와 같은 이름을 씁니다.
 
@@ -118,5 +121,5 @@ data: 사내 업무 매뉴얼 가상 문서 추가 (#20)
 ```
 git checkout develop
 git pull origin develop
-git checkout -b feat/12-inbox-list-api
+git checkout -b feat/12-update-timeline-api
 ```

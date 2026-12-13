@@ -1,0 +1,17 @@
+{
+  "_notice": "앱 이름과 패키지 ID는 구글 플레이의 공개 정보다. 마켓 대응은 기능명세서 6.2 표와 같다.",
+  "apps": [
+    { "package_id": "jp.cocone.pocketcolony", "name_ko": "포케코로", "name_ja": "ポケコロ", "processed": false,
+      "markets": [ { "csv_app": "ポケコロ", "lang": "ja", "market": "JP" } ] },
+    { "package_id": "jp.cocone.p2", "name_ko": "포케코로 트윈", "name_ja": "ポケコロツイン", "processed": false,
+      "markets": [ { "csv_app": "ポケコロツイン", "lang": "ja", "market": "JP" } ] },
+    { "package_id": "jp.cocone.p4", "name_ko": "포케유니", "name_ja": "ポケユニ", "processed": false,
+      "markets": [ { "csv_app": "ポケユニ", "lang": "ja", "market": "JP" } ] },
+    { "package_id": "jp.cocone.livly", "name_ko": "리블리 아일랜드", "name_ja": "リヴリーアイランド", "processed": true,
+      "markets": [ { "csv_app": "リヴリーアイランド", "lang": "ja", "market": "JP" },
+                   { "csv_app": "리블리 아일랜드", "lang": "ko", "market": "KR" } ] },
+    { "package_id": "jp.cocone.sweetdays", "name_ko": "헬로키티 스윗파티", "name_ja": "ハロースイートデイズ", "processed": false,
+      "markets": [ { "csv_app": "ハロースイートデイズ", "lang": "ja", "market": "JP" },
+                   { "csv_app": "헬로키티 스윗파티", "lang": "ko", "market": "KR" } ] }
+  ]
+}

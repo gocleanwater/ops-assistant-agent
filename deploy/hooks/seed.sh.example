@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# seed 훅. deploy.sh 가 대상에 seed 가 있을 때 "process" 를 먼저, 성공하면 백엔드를 다시 띄운 뒤 "verify" 로 부른다.
+# 설치: cp seed.sh.example ~/deploy/hooks/seed.sh && chmod +x ~/deploy/hooks/seed.sh
+# 받는 값: $1 = process | verify, 환경 변수 DEPLOY_DIR, SRC, SHA. 작업 폴더는 $DEPLOY_DIR, 입력은 없다.
+#
+# compose.yml 의 seed 서비스를 한 번 띄워 명령을 실행하고 끝낸다. 이 서비스는 방금 올라간 백엔드 이미지를 쓰고,
+# Claude 는 서버에 로그인한 Claude CLI 로 부른다(키 없음). 시드 파일과 확정표는 ~/ops-assistant-agent 를 읽는다.
+# SeedRunner 는 명령이 실패하면(멈춤, 검사 어긋남) 코드 1, 모르는 명령이면 2, 성공이면 0 으로 끝난다.
+#
+# 절대 넣지 말 것: reprocess, reload 는 저장된 처리 결과와 방문자 상태를 지운다. 사람이 손으로만 돌린다.
+# load-pending(재생 대기 글 추가 적재)도 넣지 않는다. 시드 파일을 고친 뒤 사람이 한 번 돌린다(deploy/README.md).
+set -euo pipefail
+
+cmd=${1:-}
+case "$cmd" in
+  process|verify) ;;
+  *) echo "seed 훅: process 나 verify 만 받는다(받은 값: $cmd)" >&2; exit 2 ;;
+esac
+
+cd "$DEPLOY_DIR"
+# 스프링 시작 기록은 줄이고 시드 명령의 기록만 남긴다. 종료 코드는 시드 명령의 것을 그대로 돌려준다.
+set +e
+docker compose --profile seed run --rm -T seed --seed.command="$cmd" 2>&1 | grep -E "Seed|ERROR|WARN" 
+code=${PIPESTATUS[0]}
+set -e
+exit "$code"

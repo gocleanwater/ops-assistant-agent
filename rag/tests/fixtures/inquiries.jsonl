@@ -1,0 +1,6 @@
+{"id": "Q-001", "package_id": "jp.cocone.livly", "lang": "ko", "posted_on": "2026-11-20", "body": "지역 화면에 들어가면 앱이 튕겨요.", "answerable": true, "seed_role": "INITIAL", "synthetic": true}
+{"id": "Q-002", "package_id": "jp.cocone.livly", "lang": "ja", "posted_on": "2026-11-20", "body": "エリアに入るとアプリが落ちてタイトルに戻ります。", "answerable": true, "seed_role": "INITIAL", "synthetic": true}
+{"id": "Q-003", "package_id": "jp.cocone.sweetdays", "lang": "ko", "posted_on": "2026-11-21", "body": "시간 갱신이 안 돼서 이벤트가 열리지 않아요.", "answerable": true, "seed_role": "INITIAL", "synthetic": true}
+{"id": "Q-004", "package_id": "jp.cocone.sweetdays", "lang": "ja", "posted_on": "2026-11-21", "body": "時間の更新ができず、イベントが始まりません。", "answerable": true, "seed_role": "INITIAL", "synthetic": true}
+{"id": "Q-005", "package_id": "jp.cocone.livly", "lang": "ko", "posted_on": "2026-11-22", "body": "가격이 너무 비싸다고 느껴져요.", "answerable": false, "seed_role": "INITIAL", "synthetic": true}
+{"id": "Q-006", "package_id": "jp.cocone.livly", "lang": "ja", "posted_on": "2026-11-23", "body": "アップデート後にまた落ちるようになりました。", "answerable": true, "seed_role": "PENDING", "synthetic": true}

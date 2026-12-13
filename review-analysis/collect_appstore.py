@@ -1,4 +1,6 @@
 import json, urllib.request, csv, time, sys
+from pathlib import Path
+HERE = Path(__file__).resolve().parent  # 실행 위치와 관계없이 이 폴더에 결과를 쓴다
 APPS = [
  ("ポケコロ",451684733,"jp"),("ポケコロツイン",1475221397,"jp"),("リヴリーアイランド",1553045339,"jp"),
  ("ハロースイートデイズ",1230053723,"jp"),("ポケユニ",6757843721,"jp"),
@@ -25,6 +27,7 @@ for name,aid,c in APPS:
             n+=1
         time.sleep(0.3)
     print(name,c,n)
-with open("review-analysis/reviews_appstore.csv","w",newline="") as f:
+if not rows: sys.exit("수집된 리뷰가 없습니다")
+with open(HERE/"reviews_appstore.csv","w",newline="") as f:
     w=csv.DictWriter(f,fieldnames=rows[0].keys()); w.writeheader(); w.writerows(rows)
 print("total",len(rows))

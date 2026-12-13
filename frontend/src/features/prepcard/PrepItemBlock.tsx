@@ -1,0 +1,333 @@
+// 준비 카드의 변경 항목 한 덩어리 (기능명세서 3.6 세 구역의 표, 5.4, SC-5 ②~⑤·⑧).
+// 숫자는 서버가 준 값을 그대로 보여 주고, 근거 기준과 현재 값은 비교만 한다.
+
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { basisIssuePath } from "@/app/paths";
+import type {
+  ClauseRef,
+  Count,
+  CountPeriod,
+  Observed,
+  PrepCardItem,
+} from "@/api/types";
+import { Badge, DraftStatusBadge, SyntheticBadge } from "@/components/Badge";
+import { SectionLabel } from "@/components/Page";
+import { Callout } from "@/components/Callout";
+import { ClampedText, Disclosure } from "@/components/Disclosure";
+import { CountLines } from "@/components/CountLines";
+import { formatCountLine, formatShortDate } from "@/lib/format";
+import {
+  basisTypeLabel,
+  changeKindLabel,
+  verdictLabel,
+} from "@/lib/labels";
+import { ClauseButton } from "@/features/issue/ClauseButton";
+import { canDecide } from "./editable";
+import {
+  FROM_PARAM,
+  countCompareText,
+  countFullCompareText,
+  inquiryCompareText,
+  inquiryText,
+  linkedChangeText,
+} from "./text";
+import { useT, type Translate } from "@/i18n";
+
+// 세 구역: 한 칸 화면이라 위아래로 쌓는다. 구역 사이는 가는 선 하나
+function SubSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="min-w-0 space-y-2 border-t border-line py-4 break-words first:border-t-0 first:pt-0">
+      <SectionLabel as="h2">{title}</SectionLabel>
+      <div className="space-y-2 text-sm text-ink">{children}</div>
+    </section>
+  );
+}
+
+function basisIssueLink(
+  packageId: string,
+  issueId: string,
+  updateId: string,
+): string {
+  const search = new URLSearchParams({ [FROM_PARAM]: updateId });
+  return `${basisIssuePath(packageId, issueId)}?${search.toString()}`;
+}
+
+function samePeriod(a: CountPeriod, b: CountPeriod): boolean {
+  return a.related === b.related && a.total === b.total;
+}
+
+/** 전 기간·후 기간 건수나 판정 중 하나라도 근거 기준과 현재에서 다른 마켓만 고른다. 비교만 하고 계산하지 않는다 */
+function changedMarkets(t: Translate, counts: Count[], currentCounts: Count[]) {
+  return counts.flatMap((basis) => {
+    const current = currentCounts.find((c) => c.market === basis.market);
+    if (!current) return [];
+    const same =
+      samePeriod(basis.before, current.before) &&
+      samePeriod(basis.after, current.after) &&
+      verdictLabel(t, basis) === verdictLabel(t, current);
+    return same ? [] : [{ basis, current }];
+  });
+}
+
+/** 마켓 이름을 뺀 "전 a/b → 후 c/d · 판정" */
+function periodsText(t: Translate, count: Count): string {
+  return formatCountLine(t, count).slice(count.market.length + 1);
+}
+
+/** 후 기간만 달라졌으면 문서 예시처럼 짧게, 전 기간이나 판정도 달라졌으면 전후와 판정을 모두 보여 준다 */
+function compareLine(t: Translate, basis: Count, current: Count): string {
+  const onlyAfter =
+    samePeriod(basis.before, current.before) &&
+    verdictLabel(t, basis) === verdictLabel(t, current);
+  return onlyAfter
+    ? countCompareText(t, basis.market, basis.after, current.after)
+    : countFullCompareText(
+        t,
+        basis.market,
+        periodsText(t, basis),
+        periodsText(t, current),
+      );
+}
+
+function ObservedBody({
+  observed,
+  packageId,
+  updateId,
+}: {
+  observed: Observed | null;
+  packageId: string;
+  updateId: string;
+}) {
+  const t = useT();
+  if (!observed) return <p className="text-faint">{t("prep.noPastIssue")}</p>;
+  const base = observed.baseUpdate;
+  const diffs = changedMarkets(t, observed.counts, observed.currentCounts);
+  const basisInquiry = observed.channelCounts.inquiry;
+  const currentInquiry = observed.currentChannelCounts.inquiry;
+  return (
+    <>
+      <p className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-sub">{t("prep.basisIssuePrefix")}</span>
+        <Link
+          to={basisIssueLink(packageId, observed.issue.id, updateId)}
+          className="font-medium text-accent underline underline-offset-2"
+        >
+          {observed.issue.title}
+        </Link>
+      </p>
+      <p>{observed.evidenceLabel}</p>
+      {base ? (
+        <p className="text-sub">
+          {t("prep.baseUpdatePrefix")}: {base.label} ({t("prep.baseDatePrefix")}{" "}
+          {formatShortDate(base.baseDate)}
+          {base.baseDateEstimated ? ` · ${t("common.estimatedDateNote")}` : ""})
+        </p>
+      ) : (
+        <p className="text-sub">{t("common.noBaseUpdate")}</p>
+      )}
+      {/* 기준 업데이트가 없으면 건수도 비어 있다. 같은 안내를 두 번 그리지 않는다 */}
+      {(base || observed.counts.length > 0) && (
+        <CountLines counts={observed.counts} />
+      )}
+      {diffs.length > 0 && (
+        <Callout tone="orange" className="px-3 py-2">
+          <ul className="space-y-0.5 font-medium tabular-nums">
+            {diffs.map(({ basis, current }) => (
+              <li key={basis.market}>{compareLine(t, basis, current)}</li>
+            ))}
+          </ul>
+        </Callout>
+      )}
+      {basisInquiry !== currentInquiry ? (
+        <Callout tone="orange" className="px-3 py-2">
+          <p className="font-medium tabular-nums">
+            {inquiryCompareText(t, basisInquiry, currentInquiry)}
+          </p>
+        </Callout>
+      ) : (
+        <p>{inquiryText(t, basisInquiry)}</p>
+      )}
+    </>
+  );
+}
+
+function ClauseItems({
+  clauses,
+  onOpenClause,
+}: {
+  clauses: ClauseRef[];
+  onOpenClause: (clauseId: string) => void;
+}) {
+  return (
+    <ul className="space-y-1">
+      {clauses.map((clause) => (
+        <li
+          key={clause.id}
+          className="flex flex-wrap items-center gap-1.5 break-words"
+        >
+          <ClauseButton clause={clause} onOpen={onOpenClause} />
+          <span>{clause.title}</span>
+          {clause.synthetic && <SyntheticBadge />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function LinkedBody({
+  item,
+  onOpenClause,
+}: {
+  item: PrepCardItem;
+  onOpenClause: (clauseId: string) => void;
+}) {
+  const t = useT();
+  const linked = item.linkedChange;
+  if (linked) {
+    return (
+      <>
+        <p className="flex flex-wrap items-center gap-1.5">
+          <Badge tone="blue">{t("prep.linkedPossibility")}</Badge>
+          <span>{linkedChangeText(t, linked.updateLabel, linked.title)}</span>
+          {linked.synthetic && <SyntheticBadge />}
+        </p>
+        <p className="text-xs text-sub">{t("prep.linkedPossibilityNote")}</p>
+      </>
+    );
+  }
+  if (item.basisType === "MANUAL" && item.clauses.length > 0) {
+    return (
+      <>
+        <p className="text-xs text-sub">{t("prep.manualClausesNote")}</p>
+        <ClauseItems clauses={item.clauses} onOpenClause={onOpenClause} />
+      </>
+    );
+  }
+  return <p className="text-faint">{t("prep.noLinkedChange")}</p>;
+}
+
+function ActionBody({ item }: { item: PrepCardItem }) {
+  const t = useT();
+  // 승인 기록이 있을 때만 서버가 준 기록 이름("준비됨", "요청 기록됨")을 보여 준다(SC-5 ⑥)
+  const labels =
+    item.approval?.action === "APPROVE" ? item.approval.recordLabels : [];
+  return (
+    <>
+      <div className="space-y-0.5">
+        <p className="text-xs text-sub">{t("prep.preCheckPrefix")}</p>
+        <ClampedText
+          text={item.editable.preCheckRequest}
+          lines={2}
+          moreLabel={t("prep.morePreCheck")}
+        />
+      </div>
+      <p>{t("prep.templatesReadyText")}</p>
+      <p className="text-xs text-sub">{t("prep.fullTextNote")}</p>
+      {labels.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-sub">{t("prep.recordPrefix")}</span>
+          {labels.map((label) => (
+            <Badge key={label} tone="green">
+              {label}
+            </Badge>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function PrepItemBlock({
+  item,
+  packageId,
+  updateId,
+  onOpenClause,
+}: {
+  item: PrepCardItem;
+  packageId: string;
+  updateId: string;
+  onOpenClause: (clauseId: string) => void;
+}) {
+  const t = useT();
+  const change = item.changeItem;
+  const basisClauses = item.basisType === "PAST_ISSUE" ? item.clauses : [];
+  return (
+    <article
+      aria-label={change.title}
+      className="min-w-0 space-y-4 break-words"
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge>{changeKindLabel(t, change.kind)}</Badge>
+        {change.synthetic && <SyntheticBadge />}
+        <DraftStatusBadge status={item.status} />
+      </div>
+
+      <div className="space-y-1 text-sm">
+        <p className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-sub">{t("prep.basisPrefix")}</span>
+          <Badge tone="blue">{basisTypeLabel(t, item.basisType)}</Badge>
+        </p>
+        <Disclosure summary={t("prep.showBasis")}>
+          <div className="space-y-2">
+            <p className="text-sub">{change.description}</p>
+            {item.basisReason && <p className="text-ink">{item.basisReason}</p>}
+            {basisClauses.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs text-sub">{t("prep.basisClausesPrefix")}</p>
+                <ClauseItems
+                  clauses={basisClauses}
+                  onOpenClause={onOpenClause}
+                />
+              </div>
+            )}
+          </div>
+        </Disclosure>
+      </div>
+
+      <div className="min-w-0">
+        <SubSection title={t("prep.sectionObserved")}>
+          <ObservedBody
+            observed={item.observed}
+            packageId={packageId}
+            updateId={updateId}
+          />
+        </SubSection>
+        <SubSection title={t("prep.sectionLinked")}>
+          <LinkedBody item={item} onOpenClause={onOpenClause} />
+        </SubSection>
+        <SubSection title={t("prep.sectionAction")}>
+          <ActionBody item={item} />
+        </SubSection>
+      </div>
+
+      {/* 결정할 수 있을 때는 아래 결정 구역의 입력란이 같은 글을 보여 주므로 여기서 되풀이하지 않는다 */}
+      {!canDecide(item) && (
+        <Disclosure summary={t("prep.showExpected")}>
+          <div className="space-y-1 text-sm">
+            <SectionLabel as="h3">{t("prep.sectionExpected")}</SectionLabel>
+            {item.editable.expectedInquiries.length === 0 ? (
+              <p className="text-faint">{t("prep.noExpected")}</p>
+            ) : (
+              <ul className="list-disc space-y-0.5 pl-5 text-ink">
+                {item.editable.expectedInquiries.map((text, i) => (
+                  <li key={`${i}-${text}`}>{text}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="space-y-1 text-sm">
+            <SectionLabel as="h3">{t("prep.sectionWatch")}</SectionLabel>
+            <p className="text-ink">{item.editable.watchItem}</p>
+          </div>
+        </Disclosure>
+      )}
+    </article>
+  );
+}

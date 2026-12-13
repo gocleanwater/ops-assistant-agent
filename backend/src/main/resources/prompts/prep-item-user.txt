@@ -1,0 +1,8 @@
+변경 항목
+{{item}}
+
+후보 이슈
+{{candidates}}
+
+매뉴얼 조항
+{{clauses}}

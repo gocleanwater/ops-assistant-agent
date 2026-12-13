@@ -1,0 +1,10 @@
+app,store,lang,id,date,rating,version,body,dev_reply,synthetic
+livly,GP,ko,fake-gp-001,2026-11-20,1,1.0.0,지역에 들어가면 계속 튕겨요,,true
+livly,GP,ja,fake-gp-002,2026-11-20,1,1.0.0,エリアに入ると落ちてしまいます,,true
+livly,GP,ko,fake-gp-003,2026-11-21,2,1.0.0,시간 갱신이 실패했다고 떠요,,true
+livly,GP,ja,fake-gp-004,2026-11-21,2,1.0.0,時間の更新に失敗します,,true
+sweetdays,GP,ko,fake-gp-005,2026-11-22,3,2.0.0,가격이 좀 부담돼요,,true
+sweetdays,GP,ja,fake-gp-006,2026-11-22,3,2.0.0,価格が高いと感じます,,true
+sweetdays,GP,ko,fake-gp-007,2026-11-23,1,2.0.0,이벤트 화면에서 앱이 멈춰요,,true
+sweetdays,GP,ja,fake-gp-008,2026-11-23,1,2.0.0,イベント画面でフリーズします,,true
+livly,GP,ko,fake-gp-009,2026-11-24,5,1.0.0,이 행은 색인 목록에 없는 글이에요,,true
