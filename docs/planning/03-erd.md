@@ -341,6 +341,8 @@ erDiagram
 
 - PK가 (방문자, 글)이라 두 번 반영되지 않는다.
 
+**`live_play_daily_usage`** — 한국 날짜와 범위(방문자 ID 또는 전체)를 키로 실시간 처리 시도 횟수를 센다. 되돌리기 뒤에도 유지한다.
+
 **`visitor_post_move`** — 옮긴 기록 (FR-18, FR-19)
 | 열 | 형 | 설명 |
 |---|---|---|
@@ -405,8 +407,8 @@ erDiagram
 
 | 값 | 계산에 쓰는 표 |
 |---|---|
-| 방문자에게 보이는 소속 | `issue_membership` + `visitor_replay`(→ `post_judgment.issue_id`) + `visitor_post_move` |
-| 방문자에게 보이는 글 상태(`result`, `issueId`, `holdReason`) | ① `INITIAL`·`NONE` 글은 `post_judgment` 값(없으면 `UNPROCESSED`). `PENDING` 글은 그 방문자의 `visitor_replay`가 없으면 보이지 않고(보류함·건수에서도 빠짐), 있으면 `post_judgment` 값. ② 그 위에 그 방문자의 마지막 `visitor_post_move`를 적용한다. `to_state = ISSUE`면 `ATTACHED`·`to_issue_id`·`holdReason` null, `OTHER`면 `NOT_GROUPED`·`issueId` null·`holdReason` null. 보류 건수, 보류함 목록, `OTHER` 이동 가능 여부는 이 값을 쓴다. 분모는 이 값과 관계없이 C-5대로 센다 |
+| 방문자에게 보이는 소속 | `issue_membership` + `visitor_replay`(실시간 판정 또는 `post_judgment.issue_id`) + `visitor_post_move` |
+| 방문자에게 보이는 글 상태(`result`, `issueId`, `holdReason`) | ① `INITIAL`·`NONE` 글은 `post_judgment` 값(없으면 `UNPROCESSED`). `PENDING` 글은 그 방문자의 `visitor_replay`가 없으면 보이지 않고(보류함·건수에서도 빠짐), 있으면 `live_result`의 판정, 이 값이 비어 있으면 `post_judgment` 값. ② 그 위에 그 방문자의 마지막 `visitor_post_move`를 적용한다. `to_state = ISSUE`면 `ATTACHED`·`to_issue_id`·`holdReason` null, `OTHER`면 `NOT_GROUPED`·`issueId` null·`holdReason` null. 보류 건수, 보류함 목록, `OTHER` 이동 가능 여부는 이 값을 쓴다. 분모는 이 값과 관계없이 C-5대로 센다 |
 | 분모 | `post`(REVIEW, 앱·마켓·기간) |
 | 분자, 판정, 기간 겹침, 기준 업데이트 | 위 소속 + `post` + `app_update` + `app_market` + 설정의 처리 범위(`processedFrom`/`processedTo`, `app.processed`) |
 | 영향 버전, 버전 미상 | 위 소속 + `post.app_version` |

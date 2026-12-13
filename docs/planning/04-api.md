@@ -90,7 +90,7 @@
 }
 ```
 - `result`: `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` / `UNPROCESSED`. `result`, `holdReason`, `issueId`는 모두 그 방문자 기준 현재 상태다. 이슈로 옮기면(기존·새 이슈) `ATTACHED`·`holdReason: null`, "그 외로 닫기"면 `NOT_GROUPED`·`issueId: null`. `reason`은 시드 처리 때의 원래 이유이고(시드 처리 결과가 `ATTACHED`·`NEW_ISSUE`면 비어 있지 않다. 묶기 판단까지 가지 않은 글은 `null`), 화면은 옮긴 글의 소속 이유 자리에 "운영자가 옮김"을 보여 준다.
-- `holdReason`: `result`가 `HOLD`일 때 `SYMPTOM_UNKNOWN` 증상 불명 / `STAGE_UNKNOWN` 발생 단계 불명 / `APP_UNKNOWN` 앱 불명 / `INVALID_OUTPUT` 출력 검증 실패 / `PROCESS_FAILED` 처리 실패 중 하나이고, 그 밖은 null이다. 화면은 보류함에서 이 한국어 이름을 보여 준다(FR-18). `APP_UNKNOWN`은 3순위 직접 입력(CUSTOM)에서만 생기고 1순위에서는 나오지 않는다.
+- `holdReason`: `result`가 `HOLD`일 때 `SYMPTOM_UNKNOWN` 증상 불명 / `STAGE_UNKNOWN` 발생 단계 불명 / `APP_UNKNOWN` 앱 불명 / `INVALID_OUTPUT` 출력 검증 실패 / `PROCESS_FAILED` 처리 실패 / `NEW_ISSUE_CANDIDATE` 새 이슈 후보로 판단, 사람 확인 필요 중 하나이고, 그 밖은 null이다. 화면은 보류함에서 이 한국어 이름을 보여 준다(FR-18). `APP_UNKNOWN`은 3순위 직접 입력(CUSTOM)에서만 생기고 1순위에서는 나오지 않는다.
 - `typeLabel`(글): `BUG` 버그 / `ACCOUNT` 계정·정지 / `REPORT` 신고 관련 / `OTHER` 그 외. 1단계 값이 저장되지 않은 글(`PROCESS_FAILED`, 유형이 목록 밖이었던 `INVALID_OUTPUT`, `UNPROCESSED`)은 null이고 화면은 "유형 없음". `symptomKo`는 버그 증상이 "있음"일 때만, `stage`는 3단계까지 간 글에만 있고 그 밖은 null. 버그 증상이 없어 묶지 않은 `NOT_GROUPED` 글은 `symptomKo`·`stage`·`reason`이 null이다. 방문자가 "그 외로 닫기" 한 보류 글은 시드 처리 때의 `symptomKo`·`stage`·`reason`을 그대로 두고 `moved: true`다. 두 경우 모두 `issueId`는 null이다.
 - `urgency`: `HIGH` 긴급 높음 / `NORMAL` 보통 / `LOW` 낮음. 시드 처리 때 정한 글의 긴급도이고 방문자가 글을 옮겨도 바뀌지 않는다. 표시와 정렬에만 쓴다. null인 글: `PROCESS_FAILED` 보류 글, 긴급도 값이 목록 밖이었던 글, `UNPROCESSED` 글. 그 밖에는 값이 있다. 긴급도 값이 목록 밖이거나 비어도 글은 보류되지 않고 나머지 결과는 그대로다. null이면 화면은 "긴급도 없음"으로 보여 준다. `urgencyReason`은 글의 언어와 관계없이 한국어 한 문장이고 null일 수 있다(FR-48).
 - INQUIRY는 `market`, `rating`, `appVersion`이 `null`이다.
@@ -403,7 +403,7 @@
 
 ### 1.6 재생
 
-준비된 문의 Q-021·Q-022는 실시간 모드에서 고정 데이터를 기준으로 RAG 검색과 Claude 판단을 수행한다. 단계가 끝날 때마다 전송하고 방문자별 결과를 반영한다. 새 이슈 후보는 HOLD(NEW_ISSUE_CANDIDATE)로 보내 사람이 확인한다. 모드 꺼짐, 서비스 장애·시간 초과, 호출 예산·실행 한도 초과 시 저장된 과정으로 전환한다. 이미 전송한 단계가 있으면 저장된 재생 시작을 알리고 저장된 단계를 처음부터 보낸다. 실시간 시작은 `replay: false`, 라벨은 “실시간 처리”다. 기본은 꺼짐이며 방문자 하루 2회, 서버 하루 30회, 동시 1건, 실행당 90초다.
+준비된 문의 Q-021·Q-022는 실시간 모드에서 고정 데이터를 기준으로 RAG 검색과 Claude 판단을 수행한다. 단계가 끝날 때마다 전송하고 방문자별 결과를 반영한다. 새 이슈 후보는 HOLD(NEW_ISSUE_CANDIDATE)로 보내 사람이 확인한다. 모드 꺼짐, 서비스 장애·시간 초과, 호출 예산·실행 한도 초과 시 저장된 과정으로 전환한다. 이미 전송한 단계가 있으면 저장된 재생 시작을 알리고 남은 단계와 최종 결과를 저장된 실행에서 보낸다. 실시간 시작은 `replay: false`, 라벨은 “실시간 처리”다. 기본은 꺼짐이며 방문자 하루 2회, 서버 하루 30회, 동시 1건, 실행당 90초다.
 
 
 #### `POST /pending-posts/{postId}/play`
@@ -414,7 +414,7 @@
 `postId`가 재생 대기 글(`seed_role = PENDING`)이 아니거나 없는 글이면 404 `NOT_FOUND`이고 `runId`를 돌려주지 않는다.
 
 #### `GET /runs/{runId}/events?visitorId={uuid}` (SSE)
-`Content-Type: text/event-stream`. 저장된 단계를 순서대로 보낸다. 간격은 저장된 값과 설정값 `replayGapMaxMs`(초기값 2000ms, 기능명세서 7) 중 작은 쪽.
+`Content-Type: text/event-stream`. 실시간 모드에서는 각 단계가 끝나는 즉시 보낸다. 저장된 재생의 단계 사이 간격은 저장된 값과 설정값 `replayGapMaxMs`(초기값 2000ms, 기능명세서 7) 중 작은 쪽.
 
 | 이벤트 | `data` |
 |---|---|
@@ -424,7 +424,7 @@
 | `run.failed` | `{ "runId": "…", "message": "재생이 끊겼습니다. 다시 눌러 주세요." }` |
 
 - 서버는 이벤트를 보내거나 방문자 상태를 바꾸기 전에 대상을 검사한다. `kind = POST`인 실행은 연결된 글이 `seed_role = PENDING`일 때만, `kind = PREP_CARD`인 실행은 예정 업데이트의 준비 카드일 때만 보낸다. 초기 글의 실행이나 없는 `runId`면 SSE를 열지 않고 404 `NOT_FOUND`를 돌려준다(초기 글의 과정은 공개 재생 대상이 아니다, NFR-04·D-19).
-- `step`과 `label`: `TYPE` 유형 판단 / `CANDIDATES` 후보 검색 / `GROUPING` 묶기 판단 / `ISSUE_UPDATE` 이슈 갱신 / `IMPACT` 영향 판단. 준비 카드: `READ_NOTE` 릴리스 노트 읽기 / `FIND_ISSUES` 지난 이슈 찾기 / `PICK_BASIS` 근거 고르기 / `BUILD_CARD` 카드 만들기. `CANDIDATES` 단계의 `summary` 예: "후보 이슈 3개 (비슷한 글에서: '타이틀 복귀 오류')". 저장된 문구를 그대로 보낸다. 긴급도는 `TYPE` 단계의 `summary` 끝에 저장된 문구로 실린다. 별도 필드는 없다.
+- `step`과 `label`: `TYPE` 유형 판단 / `CANDIDATES` 후보 검색 / `GROUPING` 묶기 판단 / `ISSUE_UPDATE` 이슈 갱신 / `IMPACT` 영향 판단. 준비 카드: `READ_NOTE` 릴리스 노트 읽기 / `FIND_ISSUES` 지난 이슈 찾기 / `PICK_BASIS` 근거 고르기 / `BUILD_CARD` 카드 만들기. `CANDIDATES` 단계의 `summary` 예: "후보 이슈 3개 (비슷한 글에서: '타이틀 복귀 오류')". 각 단계에서 계산한 문구를 보낸다. 저장된 재생에서는 저장된 문구를 쓴다. 긴급도는 `TYPE` 단계의 `summary` 끝에 저장된 문구로 실린다. 별도 필드는 없다.
 - `status`: `DONE` / `FAILED` / `SKIPPED`. `FAILED`인 단계의 `summary`는 "이 단계를 처리하지 못했습니다. 글은 보류함으로 보냈습니다."
 - 저장된 단계가 `FAILED`여도 재생은 이어지고 `run.completed`(`post.result: "HOLD"`)로 끝난다. `run.failed`는 서버가 재생을 끝까지 보내지 못했을 때만 보낸다.
 - 방문자 상태에 반영하는 시점은 `run.completed`를 보내기 직전이다. `applied: false`면 이미 반영된 재생이라 건수가 바뀌지 않았다는 뜻이다. 준비 카드 재생의 `run.completed`는 `{ "runId", "applied", "prepCardId" }`.
