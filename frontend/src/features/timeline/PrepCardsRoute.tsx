@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import type { TimelineUpdate } from '@/api/types'
-import { prepCardPath, replayPath } from '@/app/paths'
+import { prepCardPath } from '@/app/paths'
 import { SyntheticBadge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
-import { EmptyNote, Page } from '@/components/Page'
+import { EmptyNote, Page, SectionLabel } from '@/components/Page'
+import { ProcessPanel } from '@/features/replay/ProcessPanel'
 import { useReplay } from '@/features/replay/replayContext'
 import { prepCardStatusLabel } from '@/lib/labels'
 import { UpdateDateLine } from './UpdateRow'
@@ -71,20 +72,17 @@ function PlannedUpdateRow({
 
 /**
  * 준비 카드 목록 화면. 타임라인의 예정(PLANNED) 업데이트를 서버 순서 그대로 한 행씩 둔다.
- * "릴리스 노트 등록"을 누르면 처리 과정이 보이도록 수집함 화면으로 옮기고,
+ * "릴리스 노트 등록"을 누르면 이 화면의 목록 아래에 처리 과정이 쌓이고,
  * 재생이 끝나면 ReplayProvider가 그 준비 카드로 보낸다.
  */
 export function PrepCardsRoute() {
   const t = useT()
   const { packageId = '' } = useParams()
-  const navigate = useNavigate()
   const timeline = useTimeline(packageId)
   const replay = useReplay()
 
-  const register = (updateId: string) => {
-    replay.registerReleaseNote(updateId)
-    navigate(replayPath(packageId))
-  }
+  // 등록 재생(진행 중이거나 실패·끊김으로 끝난 것)이 있을 때만 처리 과정 칸을 보인다. 글 넣기의 과정은 수집함에서 본다
+  const showProcess = replay.state.target?.kind === 'PREP_CARD' && replay.state.phase !== 'idle'
 
   let body: ReactNode
   if (timeline.isPending) {
@@ -108,7 +106,7 @@ export function PrepCardsRoute() {
                 packageId={packageId}
                 update={update}
                 locked={replay.busy}
-                onRegister={register}
+                onRegister={replay.registerReleaseNote}
               />
             ))}
           </ul>
@@ -117,5 +115,15 @@ export function PrepCardsRoute() {
     )
   }
 
-  return <Page title={t('prepCardsRoute.prepCardsTitle')}>{body}</Page>
+  return (
+    <Page title={t('prepCardsRoute.prepCardsTitle')}>
+      {body}
+      {showProcess && (
+        <section aria-label={t('replay.processRegionLabel')} className="mt-8 space-y-3 border-t border-line pt-6">
+          <SectionLabel>{t('replay.processRegionLabel')}</SectionLabel>
+          <ProcessPanel packageId={packageId} />
+        </section>
+      )}
+    </Page>
+  )
 }
