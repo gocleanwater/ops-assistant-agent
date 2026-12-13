@@ -11,15 +11,18 @@ export function Disclosure({
   children,
   defaultOpen = false,
   className = '',
+  summaryAriaLabel,
 }: {
   summary: string
   children: ReactNode
   defaultOpen?: boolean
   className?: string
+  /** 같은 글자의 접기가 여러 개일 때 구분하는 이름(예: 글 ID를 붙인 이름). 보이는 글자로 시작하게 쓴다 */
+  summaryAriaLabel?: string
 }) {
   return (
     <details open={defaultOpen || undefined} className={`group ${className}`}>
-      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-xs text-sub select-none hover:text-ink lg:min-h-7 [&::-webkit-details-marker]:hidden">
+      <summary aria-label={summaryAriaLabel} className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-xs text-sub select-none hover:text-ink lg:min-h-7 [&::-webkit-details-marker]:hidden">
         <span aria-hidden="true" className="group-open:hidden">
           ▸
         </span>
@@ -49,6 +52,7 @@ export function ClampedText({
   prefix,
   after,
   lang,
+  buttonAriaLabel,
 }: {
   text: string
   lines?: 2 | 3
@@ -61,6 +65,8 @@ export function ClampedText({
   after?: ReactNode
   /** 글의 언어(예: 일본어 원문이면 'ja'). 한자가 그 언어의 글꼴로 그려지게 한다 */
   lang?: string
+  /** 같은 글자의 버튼이 여러 개일 때 구분하는 이름을 만든다(보이는 글자를 받아 글 ID 등을 붙인다) */
+  buttonAriaLabel?: (visibleLabel: string) => string
 }) {
   const t = useT()
   const ref = useRef<HTMLParagraphElement>(null)
@@ -91,6 +97,7 @@ export function ClampedText({
         <button
           type="button"
           aria-expanded={expanded}
+          aria-label={buttonAriaLabel?.(expanded ? (lessLabel ?? t('common.collapse')) : moreLabel)}
           onClick={() => setExpanded((v) => !v)}
           className="inline-flex min-h-9 items-center rounded-md text-xs text-sub hover:text-ink lg:min-h-7"
         >

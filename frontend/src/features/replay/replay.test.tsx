@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ApiClient } from '@/api/client'
-import { PACKAGE_ID } from '@/api/mock/fixtures'
+import { PACKAGE_ID, POSTS } from '@/api/mock/fixtures'
 import { createMockApi, type MockRunFault } from '@/api/mock/mockApi'
 import { createMemoryStorage, createRunGate, renderApp } from '@/test/renderApp'
 
@@ -42,16 +42,16 @@ function open(
 }
 
 const processRegion = () => screen.getByRole('region', { name: '처리 과정' })
-const pendingRegion = () => screen.getByRole('region', { name: '새 글 넣기' })
+const pendingRegion = () => screen.getByRole('region', { name: '수집한 글' })
 const menu = () => within(screen.getByRole('navigation', { name: '메뉴' }))
 const menuLink = (name: string) => menu().getByRole('link', { name: new RegExp(`^${name}`) })
 
 /** 메뉴로 화면을 옮긴다 */
-function goTo(name: '이슈' | '준비 카드' | '새 글 넣기') {
+function goTo(name: '이슈' | '준비 카드' | '수집함') {
   fireEvent.click(menuLink(name))
 }
 
-/** 새 글 넣기 화면의 넣을 글 목록이 그려질 때까지 기다린다 */
+/** 수집함 화면의 넣을 글 목록이 그려질 때까지 기다린다 */
 async function waitPending() {
   await waitFor(() => expect(within(pendingRegion()).getAllByRole('listitem').length).toBeGreaterThan(0))
 }
@@ -73,9 +73,9 @@ async function issueCard() {
   return within(update).getByRole('link', { name: /타이틀 복귀 오류/ })
 }
 
-/** 새 글 넣기 화면으로 돌아온다 */
+/** 수집함 화면으로 돌아온다 */
 async function backToReplay() {
-  goTo('새 글 넣기')
+  goTo('수집함')
   await waitPending()
 }
 
@@ -90,7 +90,7 @@ async function waitResult() {
   return within(await within(processRegion()).findByRole('group', { name: '재생 결과' }))
 }
 
-describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
+describe('수집함 재생 (SC-2 ①⑤)', () => {
   it('넣기 → 다섯 단계가 순서대로 쌓이고, 끝나면 문의 3건·다시 보기·결과 요약', async () => {
     open({}, `/apps/${PACKAGE_ID}`)
     expect(within(await issueCard()).getByText('문의 2건')).toBeInTheDocument()
@@ -99,7 +99,7 @@ describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
     fireEvent.click(pendingButton(Q021_TEXT))
 
     // 넣기를 눌러도 화면은 그대로이고, 같은 화면의 오른쪽 칸에 처리 과정이 보인다
-    expect(screen.getByRole('heading', { level: 1, name: '새 글 넣기' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '수집함' })).toBeInTheDocument()
     expect(await within(processRegion()).findByRole('list', { name: '처리 단계' })).toBeInTheDocument()
     const result = await waitResult()
     expect(within(processRegion()).getByText(RUN_LABEL_TEXT)).toBeInTheDocument()
@@ -164,19 +164,19 @@ describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
     expect(button).toBeDisabled()
     expect(pendingButton(Q022_TEXT)).toBeDisabled()
     expect(await within(processRegion()).findByText('재생 중…')).toBeInTheDocument()
-    // 새 글 넣기 화면에 있는 동안에는 메뉴에 "처리 중"을 덧붙이지 않는다
-    expect(menuLink('새 글 넣기')).not.toHaveTextContent('처리 중')
+    // 수집함 화면에 있는 동안에는 메뉴에 "처리 중"을 덧붙이지 않는다
+    expect(menuLink('수집함')).not.toHaveTextContent('처리 중')
 
     // 다른 화면으로 옮겨도 재생은 이어지고, 등록 버튼은 잠기며 메뉴에 "처리 중"이 보인다
     goTo('준비 카드')
     const planned = await screen.findByRole('article', { name: PLANNED_UPDATE })
     expect(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ })).toBeDisabled()
-    expect(menuLink('새 글 넣기')).toHaveTextContent('처리 중')
+    expect(menuLink('수집함')).toHaveTextContent('처리 중')
 
     await waitFor(() =>
       expect(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ })).toBeEnabled(),
     )
-    expect(menuLink('새 글 넣기')).not.toHaveTextContent('처리 중')
+    expect(menuLink('수집함')).not.toHaveTextContent('처리 중')
     expect(playCalls).toBe(1)
     await backToReplay()
     await waitResult()
@@ -257,7 +257,7 @@ describe('run.completed의 post가 null일 때', () => {
     expect(
       result.getByText('이미 반영되었거나 되돌리기로 반영되지 않았습니다.'),
     ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1, name: '새 글 넣기' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '수집함' })).toBeInTheDocument()
   })
 })
 
@@ -286,11 +286,11 @@ describe('지금 단계 표시', () => {
 describe('릴리스 노트 등록 재생', () => {
   const PREP_CARDS = `/apps/${PACKAGE_ID}/prep-cards`
 
-  /** 준비 카드 목록에서 등록을 누른다. 처리 과정이 보이도록 새 글 넣기 화면으로 옮겨진다 */
+  /** 준비 카드 목록에서 등록을 누른다. 처리 과정이 보이도록 수집함 화면으로 옮겨진다 */
   async function clickRegister() {
     const planned = await screen.findByRole('article', { name: PLANNED_UPDATE })
     fireEvent.click(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ }))
-    await screen.findByRole('heading', { level: 1, name: '새 글 넣기' })
+    await screen.findByRole('heading', { level: 1, name: '수집함' })
   }
 
   const onPrepCard = () => screen.queryByRole('region', { name: '준비 카드' }) !== null
@@ -304,13 +304,13 @@ describe('릴리스 노트 등록 재생', () => {
   it('네 단계 → 준비 카드 경로로 이동하고 버튼이 "준비 카드" 링크로 바뀐다', async () => {
     open({ stepGapMs: 10 }, PREP_CARDS)
     await clickRegister()
-    // 등록 중에는 새 글 넣기 화면에서 처리 과정이 보인다
+    // 등록 중에는 수집함 화면에서 처리 과정이 보인다
     expect(await within(processRegion()).findByText(RUN_LABEL_TEXT)).toBeInTheDocument()
 
     // 끝나면 그 준비 카드로 옮겨진다
     await waitFor(() => expect(onPrepCard()).toBe(true))
 
-    // 새 글 넣기 화면으로 돌아오면 끝난 처리 과정이 그대로 있다
+    // 수집함 화면으로 돌아오면 끝난 처리 과정이 그대로 있다
     await backToReplay()
     const prepResult = await waitResult()
     expect(prepResult.getByRole('link', { name: '준비 카드 보기' })).toHaveAttribute('href', `/apps/${PACKAGE_ID}/updates/UPD-livly-3.3.0/prep-card`)
@@ -415,7 +415,7 @@ describe('정리', () => {
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }))
 
-    // 되돌리기는 처음 화면(이슈 목록)으로 보낸다. 새 글 넣기 화면으로 돌아와 확인한다
+    // 되돌리기는 처음 화면(이슈 목록)으로 보낸다. 수집함 화면으로 돌아와 확인한다
     expect(await screen.findByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument()
     await backToReplay()
     await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('넣기'))
@@ -446,4 +446,317 @@ describe('정리', () => {
     expect(within(processRegion()).queryByRole('alert')).toBeNull()
     expect(within(processRegion()).queryByRole('button', { name: '다시 재생' })).toBeNull()
   })
+})
+
+describe('모두 넣기 (수집함)', () => {
+  const BATCH_TIMEOUT = { timeout: 15_000 }
+  const PENDING_IDS = POSTS.filter((post) => post.seedRole === 'PENDING').map((post) => post.id)
+  const FINISHED = '모두 넣었습니다. 결과가 이슈와 보류함에 반영됐습니다.'
+  const STOPPED = '멈췄습니다. 남은 글은 넣지 않았습니다.'
+  const LOCKED_NOTE = '처리 중인 일이 끝날 때까지 넣기 버튼을 잠급니다.'
+
+  const playAllButton = () => within(pendingRegion()).getByRole('button', { name: '모두 넣기' })
+  const batchStatus = () => within(processRegion()).getByRole('status')
+  const batchList = () => within(processRegion()).getByRole('list', { name: '모두 넣기 진행' })
+  /** 진행 목록의 글 한 줄(바로 아래 행만. 접힌 단계 목록의 행은 빼고) */
+  function batchRow(text: RegExp): HTMLElement {
+    const row = [...batchList().children].find((li) => text.test(li.textContent ?? ''))
+    if (!row) throw new Error(`진행 줄을 찾지 못했습니다: ${text}`)
+    return row as HTMLElement
+  }
+  const previewOf = (postId: string) => {
+    const post = POSTS.find((p) => p.id === postId)
+    if (!post) throw new Error(postId)
+    return new RegExp(post.body.slice(0, 15).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  }
+
+  /** 넣기 요청 순서와, 동시에 열린 재생 스트림의 최대 수를 센다 */
+  function tracking(extra: (api: ApiClient) => ApiClient = (api) => api) {
+    const plays: string[] = []
+    let open = 0
+    let maxOpen = 0
+    const wrap = (base: ApiClient): ApiClient => {
+      const api = extra(base)
+      return {
+        ...api,
+        playPendingPost: (postId) => {
+          plays.push(postId)
+          return api.playPendingPost(postId)
+        },
+        subscribeRun: (runId, handlers) => {
+          open += 1
+          maxOpen = Math.max(maxOpen, open)
+          let closed = false
+          const close = () => {
+            if (!closed) open -= 1
+            closed = true
+          }
+          const stop = api.subscribeRun(runId, {
+            ...handlers,
+            onCompleted: (event) => {
+              close()
+              handlers.onCompleted(event)
+            },
+            onFailed: (event) => {
+              close()
+              handlers.onFailed(event)
+            },
+            onDisconnected: () => {
+              close()
+              handlers.onDisconnected()
+            },
+          })
+          return () => {
+            close()
+            stop()
+          }
+        },
+      }
+    }
+    return { wrap, plays, maxOpen: () => maxOpen, openNow: () => open }
+  }
+
+  it('아직 넣지 않은 글을 목록 순서대로 하나씩 넣고, 글마다 결과 줄과 링크가 남고, 이슈·보류함에 반영된다', async () => {
+    const track = tracking()
+    open({ wrap: track.wrap })
+    await waitPending()
+    await waitFor(() => expect(menuLink('보류함')).toHaveTextContent('리뷰 6 · 문의 2'))
+    expect(playAllButton()).toBeEnabled()
+
+    fireEvent.click(playAllButton())
+    await waitFor(() => expect(batchStatus()).toHaveTextContent(FINISHED), BATCH_TIMEOUT)
+
+    // 서버 순서 그대로, 한 번에 하나씩
+    expect(track.plays).toEqual(PENDING_IDS)
+    expect(track.maxOpen()).toBe(1)
+    expect(batchList().children).toHaveLength(PENDING_IDS.length)
+
+    // 붙은 글: 이슈 제목이 든 링크
+    const q021 = within(batchRow(Q021_TEXT))
+    expect(q021.getByRole('link', { name: "이슈 '타이틀 복귀 오류'에 붙음 (글 Q-021)" })).toHaveAttribute(
+      'href',
+      `/apps/${PACKAGE_ID}/issues/ISS-001`,
+    )
+    // 끝난 글의 다섯 단계는 접어 둔다
+    expect(q021.getByText('단계 자세히 보기')).toBeInTheDocument()
+    // 행마다 같은 글자라 접기 이름에 글 ID가 붙는다
+    expect(q021.getByText('단계 자세히 보기').closest('summary')).toHaveAttribute(
+      'aria-label',
+      '단계 자세히 보기 (글 Q-021)',
+    )
+    const steps = q021.getByRole('list', { name: '처리 단계 (글 Q-021)' })
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(5)
+    expect(steps.closest('details')).not.toHaveAttribute('open')
+
+    // 보류로 간 글: 보류함 링크와 보류 이유
+    const hold = within(batchRow(previewOf('Q-032')))
+    expect(hold.getByRole('link', { name: '보류함으로 감 (글 Q-032)' })).toHaveAttribute(
+      'href',
+      `/apps/${PACKAGE_ID}/holds`,
+    )
+    expect(hold.getByText(/증상 불명/)).toBeInTheDocument()
+    // 증상 불명은 1단계에서 끝나 남은 단계는 건너뜀
+    const holdSteps = within(hold.getByRole('list', { name: '처리 단계 (글 Q-032)' })).getAllByRole('listitem')
+    expect(holdSteps.filter((li) => li.textContent?.includes('건너뜀'))).toHaveLength(4)
+
+    // 묶지 않은 글: 링크 없이 한 줄
+    const ungrouped = within(batchRow(previewOf('Q-031')))
+    expect(ungrouped.getByText('이슈에 묶지 않음')).toBeInTheDocument()
+    expect(ungrouped.queryByRole('link')).toBeNull()
+
+    // 왼쪽 목록: 모두 "넣음"과 "다시 보기", 모두 넣기는 넣을 글이 없어 잠기고 이유가 보인다
+    await waitFor(() =>
+      within(pendingRegion())
+        .getAllByRole('listitem')
+        .forEach((li) => expect(within(li).getByRole('button')).toHaveTextContent('다시 보기')),
+    )
+    expect(within(pendingRegion()).getAllByText('넣음')).toHaveLength(PENDING_IDS.length)
+    expect(playAllButton()).toBeDisabled()
+    expect(within(pendingRegion()).getByText('아직 넣지 않은 글이 없습니다.')).toBeInTheDocument()
+
+    // 다른 화면에 바로 반영: 보류함 메뉴 건수(서버 값)와 이슈 목록의 문의 건수
+    await waitFor(() => expect(menuLink('보류함')).toHaveTextContent('리뷰 6 · 문의 6'))
+    await waitFor(async () => expect(within(await issueCard()).getByText('문의 3건')).toBeInTheDocument())
+
+    // 보류함 화면에 넣은 글이 있다
+    fireEvent.click(menuLink('보류함'))
+    expect(await screen.findByRole('button', { name: '글 Q-036 옮기기' })).toBeInTheDocument()
+  }, 30_000)
+
+  it('이미 넣은 글은 건너뛴다', async () => {
+    const track = tracking()
+    open({ wrap: track.wrap })
+    await waitPending()
+    fireEvent.click(pendingButton(Q021_TEXT))
+    await waitResult()
+    await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기'))
+
+    fireEvent.click(playAllButton())
+    await waitFor(() => expect(batchStatus()).toHaveTextContent(FINISHED), BATCH_TIMEOUT)
+    expect(track.plays).toEqual(PENDING_IDS)
+    expect(batchList().children).toHaveLength(PENDING_IDS.length - 1)
+    expect(within(batchList()).queryByText(Q021_TEXT)).toBeNull()
+  }, 30_000)
+
+  it('진행 중에는 넣기·다시 보기·모두 넣기·릴리스 노트 등록이 잠기고 이유가 보이며, 다른 화면에서도 이어진다', async () => {
+    const gate = createRunGate()
+    const track = tracking(gate.wrap)
+    open({ wrap: track.wrap })
+    await waitPending()
+    gate.hold()
+    fireEvent.click(playAllButton())
+    fireEvent.click(playAllButton())
+
+    await waitFor(() => expect(batchStatus()).toHaveTextContent('지금 처리 중인 글은 Q-021입니다.'))
+    within(pendingRegion())
+      .getAllByRole('listitem')
+      .forEach((li) => expect(within(li).getByRole('button')).toBeDisabled())
+    expect(playAllButton()).toBeDisabled()
+    expect(within(pendingRegion()).getByText(LOCKED_NOTE)).toBeInTheDocument()
+    // 지금 처리 중인 줄과 기다리는 줄
+    expect(within(batchRow(Q022_TEXT)).getByText('대기')).toBeInTheDocument()
+    await waitFor(() => expect(gate.pending()).toBeGreaterThanOrEqual(2))
+    gate.release(2)
+    expect(within(batchRow(Q021_TEXT)).getByText('처리 중 · 후보 검색')).toBeInTheDocument()
+
+    goTo('준비 카드')
+    const planned = await screen.findByRole('article', { name: PLANNED_UPDATE })
+    expect(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ })).toBeDisabled()
+    expect(menuLink('수집함')).toHaveTextContent('처리 중')
+
+    gate.releaseAll()
+    await waitFor(() => expect(menuLink('수집함')).not.toHaveTextContent('처리 중'), BATCH_TIMEOUT)
+    await waitFor(() => expect(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ })).toBeEnabled())
+    // 두 번 눌러도 처음 글은 한 번만 넣었다
+    expect(track.plays.filter((id) => id === 'Q-021')).toHaveLength(1)
+    await backToReplay()
+    expect(batchStatus()).toHaveTextContent(FINISHED)
+  }, 30_000)
+
+  it('멈추기: 지금 글까지만 넣고 남은 글은 넣지 않는다', async () => {
+    const gate = createRunGate()
+    const track = tracking(gate.wrap)
+    open({ wrap: track.wrap })
+    await waitPending()
+    gate.hold()
+    fireEvent.click(playAllButton())
+    await waitFor(() => expect(gate.pending()).toBeGreaterThanOrEqual(2))
+
+    fireEvent.click(within(processRegion()).getByRole('button', { name: '멈추기' }))
+    expect(batchStatus()).toHaveTextContent('지금 글까지만 넣고 멈춥니다.')
+    expect(within(processRegion()).getByRole('button', { name: '멈추는 중…' })).toBeDisabled()
+
+    gate.releaseAll()
+    await waitFor(() => expect(batchStatus()).toHaveTextContent(STOPPED), BATCH_TIMEOUT)
+    expect(track.plays).toEqual(['Q-021'])
+    expect(within(batchRow(Q021_TEXT)).getByRole('link', { name: /타이틀 복귀 오류/ })).toBeInTheDocument()
+    expect(within(batchRow(Q022_TEXT)).getByText('대기')).toBeInTheDocument()
+    await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('다시 보기'))
+    expect(pendingButton(Q022_TEXT)).toHaveTextContent('넣기')
+    expect(pendingButton(Q022_TEXT)).toBeEnabled()
+    expect(playAllButton()).toBeEnabled()
+  }, 30_000)
+
+  it('중간 글의 넣기 요청이 실패하면 그 글에 실패를 표시하고 멈춘다(남은 글은 대기)', async () => {
+    const track = tracking((api) => ({
+      ...api,
+      playPendingPost: (postId) => api.playPendingPost(postId === 'Q-022' ? `${postId}-없음` : postId),
+    }))
+    open({ wrap: track.wrap })
+    await waitPending()
+    fireEvent.click(playAllButton())
+
+    await waitFor(() => expect(batchStatus()).toHaveTextContent('글 Q-022에서 실패해 멈췄습니다.'), BATCH_TIMEOUT)
+    expect(track.plays).toEqual(['Q-021', 'Q-022'])
+    expect(within(batchRow(Q021_TEXT)).getByRole('link', { name: /타이틀 복귀 오류/ })).toBeInTheDocument()
+    expect(within(batchRow(Q022_TEXT)).getByText('넣지 못함')).toBeInTheDocument()
+    expect(within(batchRow(previewOf('Q-030'))).getByText('대기')).toBeInTheDocument()
+    // 잠금이 풀려 다시 누를 수 있다
+    expect(playAllButton()).toBeEnabled()
+    expect(pendingButton(Q022_TEXT)).toHaveTextContent('넣기')
+  }, 30_000)
+
+  it('연결이 끊기면(반영 전) 그 글에 실패를 표시하고 멈춘다', async () => {
+    const track = tracking()
+    open({ wrap: track.wrap, runFault: 'DISCONNECT_BEFORE_APPLY' })
+    await waitPending()
+    fireEvent.click(playAllButton())
+    await waitFor(() => expect(batchStatus()).toHaveTextContent('글 Q-021에서 실패해 멈췄습니다.'), BATCH_TIMEOUT)
+    expect(within(batchRow(Q021_TEXT)).getByText('넣지 못함')).toHaveTextContent(DISCONNECTED)
+    expect(within(batchRow(Q022_TEXT)).getByText('대기')).toBeInTheDocument()
+    expect(track.plays).toEqual(['Q-021'])
+    expect(pendingButton(Q021_TEXT)).toHaveTextContent('넣기')
+  }, 30_000)
+
+  it('처음으로 되돌리기를 하면 진행 중인 모두 넣기를 멈추고 비운다', async () => {
+    const gate = createRunGate()
+    const track = tracking(gate.wrap)
+    open({ wrap: track.wrap })
+    await waitPending()
+    gate.hold()
+    fireEvent.click(playAllButton())
+    await waitFor(() => expect(gate.pending()).toBeGreaterThanOrEqual(2))
+
+    fireEvent.click(screen.getByRole('button', { name: '처음으로 되돌리기' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }))
+    expect(await screen.findByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument()
+    gate.releaseAll()
+    expect(menuLink('수집함')).not.toHaveTextContent('처리 중')
+
+    await backToReplay()
+    await waitFor(() =>
+      expect(processRegion()).toHaveTextContent('새 글을 넣으면 처리 과정이 여기에 쌓입니다.'),
+    )
+    expect(within(processRegion()).queryByRole('list', { name: '모두 넣기 진행' })).toBeNull()
+    expect(batchStatus().textContent).toBe('')
+    await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('넣기'))
+    expect(playAllButton()).toBeEnabled()
+    expect(track.plays).toEqual(['Q-021'])
+  }, 30_000)
+
+  it('처음으로 되돌리기는 요청을 보내기 전에 모두 넣기를 멈춘다(되돌리는 동안 끝난 글이 다시 반영되지 않게)', async () => {
+    let releaseReset: (() => void) | undefined
+    const track = tracking((api) => ({
+      ...api,
+      resetVisitor: () =>
+        new Promise<void>((resolve, reject) => {
+          releaseReset = () => void api.resetVisitor().then(resolve, reject)
+        }),
+    }))
+    open({ stepGapMs: 50, wrap: track.wrap })
+    await waitPending()
+    fireEvent.click(playAllButton())
+    await waitFor(() => expect(track.openNow()).toBe(1))
+
+    fireEvent.click(screen.getByRole('button', { name: '처음으로 되돌리기' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '되돌리기' }))
+    // 되돌리기 응답이 오기 전에 이미 듣던 재생을 닫고 모두 넣기를 멈췄다
+    await waitFor(() => expect(releaseReset).toBeDefined())
+    expect(track.openNow()).toBe(0)
+    expect(menuLink('수집함')).not.toHaveTextContent('처리 중')
+
+    act(() => releaseReset?.())
+    expect(await screen.findByRole('heading', { level: 1, name: '이슈' })).toBeInTheDocument()
+    await backToReplay()
+    await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent('넣기'))
+    expect(track.plays).toEqual(['Q-021'])
+  }, 30_000)
+
+  it('진행 알림 영역은 비어 있어도 숨기지 않고, 넣은 글은 흐리게(불투명도) 하지 않는다', async () => {
+    open()
+    await waitPending()
+    // 화면 낭독기가 첫 알림을 놓치지 않도록 늘 있는 영역(display:none 되는 클래스 없음)
+    expect(batchStatus().textContent).toBe('')
+    expect(batchStatus().className).not.toMatch(/(^|\s)(empty:)?hidden(\s|$)/)
+
+    fireEvent.click(playAllButton())
+    await waitFor(() => expect(batchStatus()).toHaveTextContent(FINISHED), BATCH_TIMEOUT)
+    const row = pendingRow(Q021_TEXT)
+    expect(within(row).getByText('넣음')).toBeInTheDocument()
+    // 글자 대비 4.5 이상을 지키기 위해 불투명도로 흐리게 하지 않는다
+    expect(within(row).getByText('넣음').closest('[class*="opacity-"]')).toBeNull()
+    expect(within(row).getByText(Q021_TEXT).closest('[class*="opacity-"]')).toBeNull()
+  }, 30_000)
 })

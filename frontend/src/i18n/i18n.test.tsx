@@ -100,7 +100,7 @@ describe('화면 언어 선택', () => {
       'Issues',
       'Holds',
       'Prep cards',
-      'Add new post',
+      'Inbox',
     ])
     expect(document.documentElement.lang).toBe('en')
   })

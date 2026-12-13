@@ -47,7 +47,7 @@ describe('메뉴 단과 틀', () => {
       '이슈',
       '보류함',
       '준비 카드',
-      '새 글 넣기',
+      '수집함',
     ])
     expect(links[0]).toHaveAttribute('href', `/apps/${PACKAGE_ID}`)
     expect(links[1]).toHaveAttribute('href', `/apps/${PACKAGE_ID}/holds`)

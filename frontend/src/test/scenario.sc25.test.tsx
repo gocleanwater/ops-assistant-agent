@@ -14,9 +14,9 @@ const MENU = '메뉴'
 const MENU_ISSUES = '이슈'
 const MENU_HOLDS = '보류함'
 const MENU_PREP_CARDS = '준비 카드'
-const MENU_REPLAY = '새 글 넣기'
+const MENU_REPLAY = '수집함'
 const PROCESS_REGION = '처리 과정'
-const PENDING_REGION = '새 글 넣기'
+const PENDING_REGION = '수집한 글'
 const STEPS_LIST = '처리 단계'
 const RESULT_GROUP = '재생 결과'
 const DETAIL_REGION = '이슈 상세'
@@ -227,7 +227,7 @@ describe('시연 SC-2 새 글 묶기 (처음 방문부터 순서대로)', () => 
     const issue002Before = within(await findIssueCard(ISSUE_002)).getByText(/^문의 \d+건$/).textContent
     expect(issue002Before).toBe('문의 1건')
 
-    // 새 글 넣기 화면: 처리 과정은 비어 있다
+    // 수집함 화면: 처리 과정은 비어 있다
     await goTo(user, MENU_REPLAY)
     expect(await processRegion().findByText(PROCESS_EMPTY)).toBeInTheDocument()
     expect(menuLink(MENU_REPLAY)).toHaveAttribute('aria-current', 'page')
@@ -283,7 +283,7 @@ describe('시연 SC-2 새 글 묶기 (처음 방문부터 순서대로)', () => 
     expect(countLineTexts(await findIssueCard(ISSUE_001))).toEqual(countsBefore)
 
     // SC-2 ② 결과의 이슈 링크로 들어가면 그 이슈 글 목록에 한국어 문의가 "데모용 가상 데이터" 배지와 함께 있다
-    // (재생 결과는 새 글 넣기 화면에 남아 있다)
+    // (재생 결과는 수집함 화면에 남아 있다)
     await goTo(user, MENU_REPLAY)
     await user.click((await findResult()).getByRole('link', { name: ISSUE_LINK }))
     expect(await detail().findByText(ISSUE_001_COUNTS_AFTER)).toBeInTheDocument()
@@ -335,7 +335,7 @@ describe('시연 SC-5 업데이트 전 준비 카드 (새 방문자, 티켓 승�
     await user.click(within(planned).getByRole('button', { name: REGISTER }))
     await waitFor(() => expect(gate.pending()).toBeGreaterThanOrEqual(2))
     gate.release(2)
-    // 등록을 누르면 처리 과정이 보이는 새 글 넣기 화면으로 옮긴다
+    // 등록을 누르면 처리 과정이 보이는 수집함 화면으로 옮긴다
     expect(menuLink(MENU_REPLAY)).toHaveAttribute('aria-current', 'page')
     // 재생 중 표시와 네 단계 중 첫 단계만 도착한 상태
     expect(processRegion().getByText(RUN_LABEL)).toHaveTextContent(SAVED_RUN)
@@ -441,7 +441,7 @@ describe('처음으로 되돌리기', () => {
     open('/', VISITOR_RESET)
     const mainText = () => screen.getByRole('main').textContent
 
-    // 처음 방문의 세 화면(이슈 목록, 준비 카드 목록, 새 글 넣기)과 메뉴의 보류 건수
+    // 처음 방문의 세 화면(이슈 목록, 준비 카드 목록, 수집함)과 메뉴의 보류 건수
     const card = await findIssueCard(ISSUE_001)
     expect(within(card).getByText('문의 2건')).toBeInTheDocument()
     const firstIssuesText = mainText()
@@ -506,7 +506,7 @@ describe('처음으로 되돌리기', () => {
     ).toBeEnabled()
     await waitFor(() => expect(mainText()).toBe(firstPrepCardsText))
 
-    // 새 글 넣기: "넣기", 비어 있는 처리 과정, 화면 글자가 처음과 같다
+    // 수집함: "넣기", 비어 있는 처리 과정, 화면 글자가 처음과 같다
     await goTo(user, MENU_REPLAY)
     await waitFor(() => expect(pendingButton(Q021_TEXT)).toHaveTextContent(PLAY))
     expect(pendingButton(Q022_TEXT)).toHaveTextContent(PLAY)
@@ -549,12 +549,12 @@ describe('재생으로 건수가 바뀐 뒤 초안 승인 (여러 화면)', () =
       },
     }))
 
-    // 새 글 넣기 화면에서 넣기를 누르고, 재생이 끝나기 전에 이슈 화면으로 옮겨 초안 제목을 고친다
+    // 수집함 화면에서 넣기를 누르고, 재생이 끝나기 전에 이슈 화면으로 옮겨 초안 제목을 고친다
     await waitFor(() => expect(pendingButton(Q021_TEXT)).toBeEnabled())
     await user.click(pendingButton(Q021_TEXT))
     await waitFor(() => expect(playRequested).toBe(true))
     await goTo(user, MENU_ISSUES)
-    // 다른 화면에 있는 동안 메뉴의 "새 글 넣기" 행에 "처리 중"이 보인다
+    // 다른 화면에 있는 동안 메뉴의 "수집함" 행에 "처리 중"이 보인다
     expect(menuLink(MENU_REPLAY)).toHaveTextContent(REPLAY_BUSY)
     await user.click(await findIssueCard(ISSUE_001))
     expect(await detail().findByText(ISSUE_001_COUNTS_BEFORE)).toBeInTheDocument()
