@@ -23,7 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @Import(EmbeddedPostgresConfig.class)
 class SchemaConstraintTests {
 
-	static final List<String> ALL_TABLES = List.of("app", "app_market", "app_update", "change_item",
+	static final List<String> ALL_TABLES = List.of("live_play_daily_usage", "app", "app_market", "app_update", "change_item",
 			"release_note", "post", "post_judgment", "post_summary", "issue", "issue_membership", "issue_impact",
 			"manual_clause", "post_info_check", "issue_action", "draft", "prep_card", "prep_card_item",
 			"run", "run_step", "visitor", "visitor_replay", "visitor_post_move", "visitor_release_note",
@@ -355,7 +355,8 @@ class SchemaConstraintTests {
 				"output_tokens"));
 		expected.put("run_step", Set.of("run_id", "seq", "step", "status", "summary", "gap_ms"));
 		expected.put("visitor", Set.of("id", "first_seen_at", "last_seen_at", "reset_count"));
-		expected.put("visitor_replay", Set.of("visitor_id", "post_id", "applied_at"));
+		expected.put("visitor_replay", Set.of("visitor_id", "post_id", "applied_at", "live_result"));
+		expected.put("live_play_daily_usage", Set.of("usage_day", "scope_id", "attempts"));
 		expected.put("visitor_post_move", Set.of("id", "visitor_id", "post_id", "from_issue_id", "to_issue_id",
 				"to_state", "moved_at"));
 		expected.put("visitor_release_note", Set.of("visitor_id", "update_id", "release_note_id", "registered_at"));
