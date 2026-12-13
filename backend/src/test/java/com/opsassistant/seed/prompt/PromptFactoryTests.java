@@ -260,7 +260,7 @@ class PromptFactoryTests {
 		// 입력은 본문과 언어만 쓴다.
 		assertThat(call.user()).doesNotContain("9.9.9").doesNotContain("P-0001").doesNotContain("2026-11-10");
 		assertThat(call.system()).contains(GUARD).contains("한국어").contains("일본어").contains("영어")
-				.contains("200자 이하").contains("지어내지 않는다");
+				.contains("400자를 넘기지 않는다").contains("지어내지 않는다");
 	}
 
 	@Test

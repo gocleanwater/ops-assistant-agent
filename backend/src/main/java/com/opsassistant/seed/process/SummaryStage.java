@@ -24,7 +24,7 @@ import tools.jackson.databind.JsonNode;
  * 한국어·일본어·영어 한두 문장으로 받아 저장한다. 재생 대기 글도 판정이 있으면 대상이다.
  * <ul>
  * <li>재개: 요약이 있는 글은 건너뛴다. 요약은 글 본문에만 달려 있어 재처리(reprocess)로 지우지 않는다.</li>
- * <li>응답 검증: ko·ja·en이 모두 있고 비어 있지 않으며 200자 이하. 맞지 않으면 한 번 다시 요청한다({@link StructuredCall}).</li>
+ * <li>응답 검증: ko·ja·en이 모두 있고 비어 있지 않으며 400자 이하. 맞지 않으면 한 번 다시 요청한다({@link StructuredCall}).</li>
  * <li>검증 실패나 호출 실패는 그 글의 요약만 남기지 않고 다음 글로 넘어간다. 경고 로그에는 글 ID만 찍고 본문·응답은 찍지 않는다.
  * 예산 초과만 그대로 던진다(다른 호출과 같음).</li>
  * </ul>
@@ -33,7 +33,7 @@ import tools.jackson.databind.JsonNode;
 @Service
 public class SummaryStage {
 
-	static final int MAX_CHARS = 200;
+	static final int MAX_CHARS = 400;
 
 	private static final Logger log = LoggerFactory.getLogger(SummaryStage.class);
 
@@ -75,7 +75,7 @@ public class SummaryStage {
 		return done;
 	}
 
-	/** 구조에 맞지 않으면 null: 키가 없거나 문자열이 아님, 비어 있음, 200자 초과. */
+	/** 구조에 맞지 않으면 null: 키가 없거나 문자열이 아님, 비어 있음, 400자 초과. */
 	static Summary parse(JsonNode json) {
 		String ko = LlmJson.text(json, "ko");
 		String ja = LlmJson.text(json, "ja");
