@@ -327,6 +327,8 @@ describe('릴리스 노트 등록 재생', () => {
       ),
     )
     expect(within(planned).queryByRole('button', { name: /^릴리스 노트 등록/ })).toBeNull()
+    // 잘 끝난 등록의 처리 과정은 목록에 다시 보이지 않는다
+    expect(screen.queryByRole('region', { name: '처리 과정' })).toBeNull()
   })
 
   it('등록 중에 다른 화면으로 가면 끝나도 준비 카드로 옮기지 않는다', async () => {

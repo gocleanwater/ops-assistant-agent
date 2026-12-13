@@ -81,8 +81,10 @@ export function PrepCardsRoute() {
   const timeline = useTimeline(packageId)
   const replay = useReplay()
 
-  // 등록 재생(진행 중이거나 실패·끊김으로 끝난 것)이 있을 때만 처리 과정 칸을 보인다. 글 넣기의 과정은 수집함에서 본다
-  const showProcess = replay.state.target?.kind === 'PREP_CARD' && replay.state.phase !== 'idle'
+  // 등록 재생이 진행 중이거나 실패·끊김으로 끝났을 때만 처리 과정 칸을 보인다. 잘 끝난 등록은 행의 "준비 카드" 링크로
+  // 충분하므로 목록에 돌아왔을 때 지난 과정을 다시 보이지 않는다. 글 넣기의 과정은 수집함에서 본다
+  const { target, phase } = replay.state
+  const showProcess = target?.kind === 'PREP_CARD' && phase !== 'idle' && phase !== 'completed'
 
   let body: ReactNode
   if (timeline.isPending) {
