@@ -103,7 +103,7 @@ backend/
 - 포트 구현은 설정 값 `ops.adapters`(`forbidden` 기본 / `fake` / `real`)로 고른다. 프로필 파일은 이 값과 웹 켬·끔만 바꾼다.
 - 시드 처리 서비스(`seed.process`)는 어느 모드에서나 빈으로 뜨지만 HTTP 경로에서 닿지 않는다. 테스트는 `ScriptedLlm`·`ScriptedRag`를 끼워 이 서비스를 직접 부른다.
 - 개발용 데이터는 테스트의 `TestFixtures`와 같은 내용이고, 리뷰 자리에 "테스트용 문장"을 쓴다. 실제 리뷰가 아니며 배포하지 않는다. 배포 서버의 고정 데이터는 실제 시드 처리 결과뿐이다(NFR-11).
-- 시드 명령: `./gradlew bootRun --args='--spring.profiles.active=seed --seed.command=<명령>'`. 명령은 `load`(적재와 `post-ids.csv` 내보내기. 이미 적재된 DB에서는 멈춘다) / `check`(RAG `/health` 건수 비교와 적재 값 검증) / `process`(③~⑥, 이어서 돌리기) / `reprocess`(고정 데이터와 방문자 상태를 지우고 ②부터. 프롬프트·설정만 고쳤을 때) / `reload`(시드 파일을 고쳤을 때: 적재한 표까지 모두 지우고 ①부터 다시 적재하고 `post-ids.csv`를 다시 내보낸다. 그 뒤 RAG 재색인과 `check`를 거쳐 `process`) / `verify`(시드 처리 끝 검사와 EV-04 값 비교. 덤프 전에 반드시 통과해야 한다) / `measure`(대표 글 10건).
+- 시드 명령: `./gradlew bootRun --args='--spring.profiles.active=seed --seed.command=<명령>'`. 명령은 `load`(적재와 `post-ids.csv` 내보내기. 이미 적재된 DB에서는 멈춘다) / `load-pending`(적재가 끝난 DB에 확정표의 새 재생 대기 글만 더한다. 지우는 일이 없고 여러 번 돌려도 같다. 그 뒤 `process`→백엔드 재시작→`verify`. 새 글은 백엔드가 쓰는 스냅샷에 판정이 생긴 뒤에야 타임라인·재생 대상이 된다. 기능명세서 3.5·6.1) / `check`(RAG `/health` 건수 비교와 적재 값 검증) / `process`(③~⑥, 이어서 돌리기) / `reprocess`(고정 데이터와 방문자 상태를 지우고 ②부터. 프롬프트·설정만 고쳤을 때) / `reload`(시드 파일을 고쳤을 때: 적재한 표까지 모두 지우고 ①부터 다시 적재하고 `post-ids.csv`를 다시 내보낸다. 그 뒤 RAG 재색인과 `check`를 거쳐 `process`) / `verify`(시드 처리 끝 검사와 EV-04 값 비교. 덤프 전에 반드시 통과해야 한다) / `measure`(대표 글 10건).
 
 ### 3.3 포트
 
