@@ -1,23 +1,38 @@
-# ops-assistant-agent
+<div align="center">
 
-**게임 업데이트의 릴리스 노트가 올라오면 지난 이슈 기록을 근거로 대응을 미리 준비하고, 출시 뒤에는 앱 리뷰와 고객 문의에서 늘어난 문제를 찾아 한국·일본 제보를 하나의 이슈로 묶어 개발팀 티켓 초안까지 만드는 운영 에이전트입니다.**
-운영자는 승인·수정·반려만 합니다.
+# 업데이트 운영 에이전트
+
+**릴리스 노트가 올라오면, 지난 이슈 기록을 근거로 대응을 미리 준비합니다.**
+
+게임 업데이트 전에는 대응 준비 카드를 만들고, 출시 뒤에는 앱 리뷰와 고객 문의에서 늘어난 문제를 찾아<br/>
+한국·일본 제보를 하나의 이슈로 묶어 개발팀 티켓 초안까지 만듭니다. 운영자는 승인·수정·반려만 합니다.
+
+[소개 자료 (PDF)](docs/intro/intro.pdf) · [시연 영상 (2분 23초)](https://drive.google.com/file/d/1fAdXbTDU_1lhYNAqLJB2JOAx2h5saQEp/view?usp=sharing) · [설계 문서](docs/planning/00-design.md) · [API 명세서](docs/planning/04-api.md)
+
+![Java 21](https://img.shields.io/badge/Java-21-437291)
+![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F)
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)
+![FastAPI](https://img.shields.io/badge/FastAPI-RAG-009688)
+![React](https://img.shields.io/badge/React-Vite_·_TypeScript-61DAFB)
+![Claude](https://img.shields.io/badge/Claude-opus--5--5-D97757)
+
+</div>
 
 > ENSAPIA × 가천대학교 해커톤 (개발 트랙, 과제 02: AI 에이전트로 서비스 운영 업무 개선하기) 출품작입니다.
 > 앱 리뷰를 뺀 문의, 업데이트 내용, 업무 매뉴얼은 모두 **데모용 가상 데이터**이며 실제 ENSAPIA의 기록이나 규정이 아닙니다.
 
-**진행 상황:** 구현 진행 중. 세 서버가 연구실 서버에 자동 배포되고 있습니다. (예선 마감 2026-12-13)
+![이슈 목록 화면: 업데이트 3.1.0 아래에 묶인 이슈와 전후 건수](docs/intro/screens/issues.png)
 
-**시연 영상:** [docs/demo/demo.webm](docs/demo/demo.webm) (37초, 1280×720). GitHub는 저장소 안의 webm을 README에서 바로 재생하지 않으므로 링크를 눌러 내려받거나 브라우저에서 엽니다.
+## 한눈에 보기
 
-| 순서 | 영상에서 보이는 화면 |
+| | |
 |---|---|
-| 1 | 이슈 목록 |
-| 2 | 이슈 상세: 묶인 글, 다음 할 일 |
-| 3 | 보류함 |
-| 4 | 준비 카드: 릴리스 노트 등록 |
-| 5 | 수집함: 모두 넣기 (도중에 화면 언어를 일본어로 바꿈) |
-| 6 | 영어 화면 |
+| **무엇을** | 업데이트(버전, 가챠, 이벤트)를 기준점으로 운영자의 출시 전 준비와 출시 후 대응을 돕습니다 |
+| **어떻게** | 지난 이슈와 업무 매뉴얼을 RAG로 찾고, Claude가 판단하고, 건수는 코드가 셉니다 |
+| **원칙** | 모든 판단에 근거를 붙이고, 근거가 없으면 "근거 없음"으로 남기며, 사람이 승인하기 전에는 아무것도 완료되지 않습니다 |
+| **데이터** | 실제 구글 플레이 공개 리뷰 + 데모용 가상 데이터(문의, 업데이트 내용, 업무 매뉴얼) |
+
+**목차:** [왜 만드나요](#왜-만드나요) · [어떻게 동작하나요](#어떻게-동작하나요) · [시연 사례](#시연-사례-실제-리뷰에서-찾은-업데이트-영향) · [시연 영상](#시연-영상) · [구조](#구조) · [폴더](#폴더) · [로컬에서 실행](#로컬에서-실행) · [배포](#배포) · [데이터](#데이터) · [팀](#팀)
 
 ---
 
@@ -84,9 +99,25 @@ flowchart LR
 
 릴리스 노트 **내용**과 예정 업데이트, 문의는 데모용 가상 데이터입니다.
 
+## 시연 영상
+
+[시연 영상 보기 (2분 23초, 1080p, 한국어 내레이션과 자막)](https://drive.google.com/file/d/1fAdXbTDU_1lhYNAqLJB2JOAx2h5saQEp/view?usp=sharing)
+
+| 순서 | 영상에서 보이는 화면 |
+|---|---|
+| 1 | 준비 카드: 에이전트가 만든 결과부터 보여 줌 |
+| 2 | 이슈 목록: 3.1.0 업데이트 전후 건수 |
+| 3 | 수집함: 새 한국어 문의가 일본어 리뷰 이슈에 붙는 과정 |
+| 4 | 보류함: 증상을 알 수 없는 글 |
+| 5 | 이슈 상세: 빠진 정보, 다음 할 일, 근거 조항 |
+| 6 | 개발팀 티켓 초안과 승인 |
+| 7 | 준비 카드: 3.3.0 릴리스 노트, 근거 있는 항목과 "근거 없음" 항목, 승인 |
+
+<p align="center"><img src="docs/intro/screens/prep-card.png" alt="준비 카드 항목: 관측한 사실, 연결한 변경, 이번 조치" width="560"/></p>
+
 ## 구조
 
-시드 데이터는 미리 처리해 저장하고, 공개 화면은 저장된 결과와 처리 과정을 재생합니다. 재생 대기 글(Q-021·Q-022)의 "새 글 넣기"만 실시간 모드에서 RAG·Claude를 불러 처리하며, 꺼져 있거나 실패·한도 초과면 저장된 과정을 재생합니다. 그래서 동작 방식이 두 가지입니다.
+시드 데이터는 미리 처리해 저장하고, 공개 화면은 저장된 결과와 처리 과정을 재생합니다. 재생 대기 글의 "새 글 넣기"만 실시간 모드에서 RAG·Claude를 불러 처리하며, 꺼져 있거나 실패·한도 초과면 저장된 과정을 재생합니다. 그래서 동작 방식이 두 가지입니다.
 
 **시드 처리** (운영자가 서버에서 명령으로 실행. Claude와 RAG를 실제로 호출)
 
@@ -141,12 +172,15 @@ flowchart LR
 - [x] [ERD](docs/planning/03-erd.md)
 - [x] [API 명세서](docs/planning/04-api.md)
 - [ ] 구현 (진행 중. 뼈대 배포 → 업데이트 영향·이슈 묶기·매뉴얼 대조·초안·준비 카드 → 해결 확인과 답변·번역)
-- [x] 시연 영상 ([docs/demo/demo.webm](docs/demo/demo.webm), 37초)
+- [x] [시연 영상](https://drive.google.com/file/d/1fAdXbTDU_1lhYNAqLJB2JOAx2h5saQEp/view?usp=sharing) (2분 23초)
 - [x] 소개 PDF ([docs/intro/intro.pdf](docs/intro/intro.pdf))
 
 ## 로컬에서 실행
 
-각 폴더를 따로 실행합니다. 세 서버를 모두 띄울 필요는 없습니다.
+각 폴더를 따로 실행합니다. 세 서버를 모두 띄울 필요는 없습니다. API 키는 환경 변수에만 두고 저장소에 넣지 않습니다(`.env`는 커밋하지 않습니다).
+
+<details>
+<summary>폴더별 실행 방법 펼치기</summary>
 
 - **rag/**: [`rag/README.md`](rag/README.md)에 준비, 환경 변수, 키 없이 예시 파일로 띄우는 방법, 테스트가 있습니다.
 - **backend/**: Java 21과 PostgreSQL이 필요합니다. 데이터베이스 접속 값은 환경 변수(`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`)로 줍니다. 그 밖의 값(`ANTHROPIC_API_KEY`, `RAG_BASE_URL`, `RAG_INTERNAL_TOKEN`, `CORS_ALLOWED_ORIGINS`)은 `backend/.env.example`에 있고, Claude 호출 방법은 `LLM_PROVIDER`(기본 `api`)로 고릅니다. 테스트는 실제 Claude와 RAG를 부르지 않는 가짜 구현으로 돕니다.
@@ -165,7 +199,8 @@ flowchart LR
   npm run lint    # 린트
   npm run build   # 빌드
   ```
-- API 키는 환경 변수에만 두고 저장소에 넣지 않습니다. `.env`는 커밋하지 않습니다.
+
+</details>
 
 ## 배포
 
