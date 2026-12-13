@@ -30,12 +30,16 @@ public class LivePostProcessor {
 		this.rag = rag;
 	}
 
+	public static boolean supports(String postId) {
+		return postId != null && ENABLED_POSTS.contains(postId);
+	}
+
 	public boolean healthy() {
 		return "ok".equals(rag.health().status());
 	}
 
 	public ProcessedPost compute(String postId, Consumer<StepLine> listener) {
-		if (postId == null || !ENABLED_POSTS.contains(postId)) {
+		if (!supports(postId)) {
 			throw new IllegalArgumentException("실시간 재생 대상이 아닙니다.");
 		}
 		Post post = posts.findById(postId).filter(p -> p.getSynthetic()
