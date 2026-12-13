@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# rag 훅. deploy.sh 가 rag/ 가 바뀐 커밋에서 부른다.
+# 설치: cp rag.sh.example ~/deploy/hooks/rag.sh && chmod +x ~/deploy/hooks/rag.sh
+# 받는 값: 환경 변수 DEPLOY_DIR, SRC(받아 온 소스), SHA. 작업 폴더는 $DEPLOY_DIR, 입력은 없다.
+#
+# 하는 일: $SRC/rag 로 이미지를 다시 만들고(GPU 용 Dockerfile 은 서버의 ~/deploy/rag/Dockerfile.gpu),
+#          RAG 컨테이너를 바꾸고, 색인을 다시 만들고, 서버가 응답하는지 확인한다.
+# GPU 는 compose.yml 이 12GB 한 장만 지정한다. 여기서 바꾸지 않는다.
+# 색인은 임시 파일에 쓴 뒤 한 번에 바꿔 끼우므로, 만들다 실패해도 이전 색인이 남는다.
+# 시드 원문(리뷰, 문의, 매뉴얼)은 ~/ops-assistant-agent 를 읽는다. 이 훅은 그 폴더를 바꾸지 않는다.
+set -euo pipefail
+
+IMAGE=ops-assistant-rag:pr34-gpu   # compose.yml 의 rag 서비스가 쓰는 이름
+cd "$DEPLOY_DIR"
+
+docker image inspect "$IMAGE" >/dev/null 2>&1 && docker tag "$IMAGE" ops-assistant-rag:previous
+docker build -q -f "$DEPLOY_DIR/rag/Dockerfile.gpu" -t "$IMAGE" "$SRC/rag" </dev/null >/dev/null
+docker compose up -d --no-deps rag </dev/null
+
+echo "rag 훅: 색인 다시 만들기"
+docker compose run --rm -T rag python -m app.build_index </dev/null
+
+# 컨테이너 안에서 health 를 부른다(토큰은 컨테이너 환경 변수에 있고 출력하지 않는다).
+for _ in $(seq 1 40); do
+  if docker compose exec -T rag python -c '
+import os, sys, urllib.request
+req = urllib.request.Request("http://127.0.0.1:8000/rag/v1/health", headers={"X-Internal-Token": os.environ["RAG_INTERNAL_TOKEN"]})
+sys.exit(0 if urllib.request.urlopen(req, timeout=5).status == 200 else 1)' </dev/null >/dev/null 2>&1; then
+    echo "rag 훅: 응답 확인"; exit 0
+  fi
+  sleep 3
+done
+echo "rag 훅: RAG 서버가 응답하지 않아 이전 이미지로 되돌림" >&2
+if docker image inspect ops-assistant-rag:previous >/dev/null 2>&1; then
+  docker tag ops-assistant-rag:previous "$IMAGE"
+  docker compose up -d --no-deps rag </dev/null
+fi
+exit 1
