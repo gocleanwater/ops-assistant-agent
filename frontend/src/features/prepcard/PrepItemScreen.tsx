@@ -7,7 +7,7 @@ import { ClauseModal } from '@/features/issue/ClauseModal'
 import type { ItemEdits } from './editable'
 import { PrepItemBlock } from './PrepItemBlock'
 import { PrepItemDecision } from './PrepItemDecision'
-import { PREP_CARD_REGION, PREP_ITEM_REGION } from './text'
+import { useT } from '@/i18n'
 
 export function PrepItemScreen({
   item,
@@ -24,14 +24,15 @@ export function PrepItemScreen({
   edits: ItemEdits
   onEditsChange: (edits: ItemEdits) => void
 }) {
+  const t = useT()
   const [clauseId, setClauseId] = useState<string | null>(null)
   return (
     <>
-      <PageRegion label={PREP_CARD_REGION}>
+      <PageRegion label={t('prep.prepCardRegion')}>
         <PrepItemBlock item={item} packageId={packageId} updateId={updateId} onOpenClause={setClauseId} />
         <ClauseModal clauseId={clauseId} onClose={() => setClauseId(null)} />
       </PageRegion>
-      <PageRegion label={PREP_ITEM_REGION} className="mt-8 space-y-6 border-t border-line pt-8">
+      <PageRegion label={t('prep.prepItemRegion')} className="mt-8 space-y-6 border-t border-line pt-8">
         <PrepItemDecision item={item} packageId={packageId} updateId={updateId} refetching={refetching}
           edits={edits}
           onEditsChange={onEditsChange}

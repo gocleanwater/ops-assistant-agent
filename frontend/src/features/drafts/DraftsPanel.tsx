@@ -4,10 +4,11 @@
 import { useIssue } from '@/api/hooks'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { EmptyNote } from '@/components/Page'
-import { NO_DRAFTS, NO_DRAFTS_VISITOR } from './constants'
 import { DraftCard } from './DraftCard'
+import { useT } from '@/i18n'
 
 export function DraftsPanel(props: { packageId: string; issueId: string }) {
+  const t = useT()
   const { packageId, issueId } = props
   const issue = useIssue(issueId)
 
@@ -19,8 +20,8 @@ export function DraftsPanel(props: { packageId: string; issueId: string }) {
   }
 
   const { origin, drafts, channelCounts } = issue.data
-  if (origin === 'VISITOR') return <EmptyNote>{NO_DRAFTS_VISITOR}</EmptyNote>
-  if (drafts.length === 0) return <EmptyNote>{NO_DRAFTS}</EmptyNote>
+  if (origin === 'VISITOR') return <EmptyNote>{t('draft.noDraftsVisitor')}</EmptyNote>
+  if (drafts.length === 0) return <EmptyNote>{t('draft.noDrafts')}</EmptyNote>
 
   return (
     <div className="min-w-0 divide-y divide-line">

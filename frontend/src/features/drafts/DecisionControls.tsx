@@ -4,20 +4,10 @@ import { useId } from 'react'
 import type { RejectReason } from '@/api/types'
 import { Button } from '@/components/Button'
 import { Callout } from '@/components/Callout'
-import {
-  APPROVE_EDITED_LABEL,
-  APPROVE_LABEL,
-  CANCEL_LABEL,
-  OTHER_REJECT_CODE,
-  REJECT_CONFIRM_LABEL,
-  REJECT_LABEL,
-  REJECT_REASON_FIELD,
-  REJECT_REASON_PLACEHOLDER,
-  REJECT_TEXT_FIELD,
-  SENDING_LABEL,
-} from './constants'
+import { OTHER_REJECT_CODE } from './constants'
 import { rejectBlockReason } from './decision'
 import { FIELD_LABEL_CLASSES, INPUT_CLASSES } from './fieldStyles'
+import { useT } from '@/i18n'
 
 export type PendingAction = 'APPROVE' | 'REJECT' | null
 
@@ -50,20 +40,21 @@ export function DecisionControls({
   onReasonTextChange: (text: string) => void
   onRejectConfirm: () => void
 }) {
+  const t = useT()
   const selectId = useId()
   const textId = useId()
   const hintId = useId()
-  const blockReason = rejectBlockReason(reasonCode, reasonText)
+  const blockReason = rejectBlockReason(t, reasonCode, reasonText)
 
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" disabled={locked} onClick={onApprove}>
-          {pending === 'APPROVE' ? SENDING_LABEL : edited ? APPROVE_EDITED_LABEL : APPROVE_LABEL}
+          {pending === 'APPROVE' ? t('draft.sendingLabel') : edited ? t('draft.approveEditedLabel') : t('draft.approveLabel')}
         </Button>
         {!rejectOpen && (
           <Button variant="danger" disabled={locked} onClick={() => onRejectOpenChange(true)}>
-            {REJECT_LABEL}
+            {t('draft.rejectLabel')}
           </Button>
         )}
       </div>
@@ -72,7 +63,7 @@ export function DecisionControls({
         <Callout tone="red" className="min-w-0 space-y-3">
           <div className="space-y-1">
             <label htmlFor={selectId} className={FIELD_LABEL_CLASSES}>
-              {REJECT_REASON_FIELD}
+              {t('draft.rejectReasonField')}
             </label>
             <select
               id={selectId}
@@ -80,7 +71,7 @@ export function DecisionControls({
               onChange={(e) => onReasonCodeChange(e.target.value)}
               className={`${INPUT_CLASSES} sm:max-w-72`}
             >
-              <option value="">{REJECT_REASON_PLACEHOLDER}</option>
+              <option value="">{t('draft.rejectReasonPlaceholder')}</option>
               {(rejectReasons ?? []).map((reason) => (
                 <option key={reason.code} value={reason.code}>
                   {reason.label}
@@ -91,7 +82,7 @@ export function DecisionControls({
           {reasonCode === OTHER_REJECT_CODE && (
             <div className="space-y-1">
               <label htmlFor={textId} className={FIELD_LABEL_CLASSES}>
-                {REJECT_TEXT_FIELD}
+                {t('draft.rejectTextField')}
               </label>
               <textarea
                 id={textId}
@@ -115,10 +106,10 @@ export function DecisionControls({
               aria-describedby={blockReason ? hintId : undefined}
               onClick={onRejectConfirm}
             >
-              {pending === 'REJECT' ? SENDING_LABEL : REJECT_CONFIRM_LABEL}
+              {pending === 'REJECT' ? t('draft.sendingLabel') : t('draft.rejectConfirmLabel')}
             </Button>
             <Button disabled={pending !== null} onClick={() => onRejectOpenChange(false)}>
-              {CANCEL_LABEL}
+              {t('draft.cancelLabel')}
             </Button>
           </div>
         </Callout>

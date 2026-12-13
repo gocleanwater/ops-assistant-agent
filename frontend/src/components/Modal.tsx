@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 
 /** 창 안에서 Tab으로 갈 수 있는 요소 */
 const FOCUSABLE_SELECTOR = [
@@ -32,6 +33,7 @@ export function Modal({
   dismissible?: boolean
   children: ReactNode
 }) {
+  const t = useT()
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
 
@@ -97,7 +99,7 @@ export function Modal({
           </h2>
           <button
             type="button"
-            aria-label="닫기"
+            aria-label={t('common.close')}
             disabled={!dismissible}
             onClick={onClose}
             className="-mt-1 -mr-2 inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-sub transition-colors duration-100 hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40 lg:min-h-8 lg:min-w-8"

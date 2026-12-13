@@ -7,40 +7,34 @@ import { Page } from '@/components/Page'
 import { Callout } from '@/components/Callout'
 import { issuePath, prepCardPath, prepCardsPath } from '@/app/paths'
 import { IssueDetail } from '@/features/issue/IssueDetail'
-import {
-  BACK_TO_PREP_CARD,
-  BACK_TO_PREP_CARDS,
-  BASIS_FIXED_NOTICE,
-  BASIS_ISSUE_REGION,
-  BASIS_NO_DECISION,
-  FROM_PARAM,
-  VIEW_CURRENT_ISSUE,
-} from './text'
+import { FROM_PARAM } from './text'
+import { useT } from '@/i18n'
 
 export function BasisIssueRoute() {
+  const t = useT()
   const { packageId = '', issueId = '' } = useParams()
   const [searchParams] = useSearchParams()
   const fromUpdateId = searchParams.get(FROM_PARAM)
 
   return (
     <Page
-      title={BASIS_ISSUE_REGION}
+      title={t('prep.basisIssueRegion')}
       back={
         fromUpdateId
-          ? { to: prepCardPath(packageId, fromUpdateId), label: BACK_TO_PREP_CARD }
-          : { to: prepCardsPath(packageId), label: BACK_TO_PREP_CARDS }
+          ? { to: prepCardPath(packageId, fromUpdateId), label: t('prep.backToPrepCard') }
+          : { to: prepCardsPath(packageId), label: t('prep.backToPrepCards') }
       }
     >
-      <PageRegion label={BASIS_ISSUE_REGION}>
+      <PageRegion label={t('prep.basisIssueRegion')}>
         <Callout role="note" className="min-w-0 space-y-1">
-          <p>{BASIS_FIXED_NOTICE}</p>
-          <p>{BASIS_NO_DECISION}</p>
+          <p>{t('prep.basisFixedNotice')}</p>
+          <p>{t('prep.basisNoDecision')}</p>
           <p>
             <Link
               to={issuePath(packageId, issueId)}
               className="font-medium text-accent underline underline-offset-2"
             >
-              {VIEW_CURRENT_ISSUE}
+              {t('prep.viewCurrentIssue')}
             </Link>
           </p>
         </Callout>

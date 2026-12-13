@@ -16,12 +16,8 @@ import {
   useTimeline,
 } from '@/api/hooks'
 import type { RunCompleted, Timeline } from '@/api/types'
+import type { MessageKey } from '@/i18n'
 import { prepCardPath, replayPath } from '@/app/paths'
-import {
-  ALREADY_APPLIED_NOTE,
-  DISCONNECTED_BUT_APPLIED_NOTE,
-  RUN_DISCONNECTED_MESSAGE,
-} from './constants'
 import {
   IDLE_REPLAY_STATE,
   ReplayContext,
@@ -30,6 +26,7 @@ import {
   type ReplayState,
   type ReplayTarget,
 } from './replayContext'
+import { isClientMadeError } from '@/lib/errorText'
 
 /** 타임라인에서 그 대상이 이 방문자에게 반영됐는지. 대상을 못 찾으면 null */
 function appliedInTimeline(timeline: Timeline | undefined, target: ReplayTarget | null): boolean | null {
@@ -42,8 +39,11 @@ function appliedInTimeline(timeline: Timeline | undefined, target: ReplayTarget 
   return update ? update.releaseNoteRegistered === true : null
 }
 
-function requestErrorMessage(error: unknown): string {
-  return isApiError(error) && error.message ? error.message : RUN_DISCONNECTED_MESSAGE
+/** 재생 요청 실패: 서버 문구가 있으면 그대로, 없으면 화면이 정한 문구의 사전 키 */
+function requestErrorPatch(error: unknown): Pick<ReplayState, 'message' | 'messageKey'> {
+  if (isApiError(error) && isClientMadeError(error)) return { message: null, messageKey: 'error.loadFailedMessage' }
+  if (isApiError(error) && error.message) return { message: error.message, messageKey: null }
+  return { message: null, messageKey: 'replay.runDisconnectedMessage' }
 }
 
 export function ReplayProvider({ packageId, children }: { packageId: string; children: ReactNode }) {
@@ -128,18 +128,18 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
       }
       if (token !== tokenRef.current) return
       if (!applied) {
-        finish(token, { phase: 'disconnected', message: RUN_DISCONNECTED_MESSAGE })
+        finish(token, { phase: 'disconnected', messageKey: 'replay.runDisconnectedMessage' })
         return
       }
       if (target.kind === 'POST') {
         // 어느 이슈에 붙었는지 모르므로 넓게 다시 불러온다
         await invalidateAfterUnknownIssuesChanged(queryClient, packageId)
-        finish(token, { phase: 'completed', message: DISCONNECTED_BUT_APPLIED_NOTE })
+        finish(token, { phase: 'completed', messageKey: 'replay.disconnectedButAppliedNote' })
         return
       }
       await invalidateAfterPrepCardRegistered(queryClient, packageId, target.updateId)
       if (token !== tokenRef.current) return
-      finish(token, { phase: 'completed', message: DISCONNECTED_BUT_APPLIED_NOTE })
+      finish(token, { phase: 'completed', messageKey: 'replay.disconnectedButAppliedNote' })
       openPrepCardIfWatching(target.updateId)
     },
     [finish, openPrepCardIfWatching, packageId, queryClient],
@@ -147,19 +147,19 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
 
   const handleCompleted = useCallback(
     async (token: number, target: ReplayTarget, event: RunCompleted) => {
-      const note = event.applied ? null : ALREADY_APPLIED_NOTE
+      const note: MessageKey | null = event.applied ? null : 'replay.alreadyAppliedNote'
       if ('post' in event) {
         await invalidateAfterIssuesChanged(queryClient, packageId, event.affectedIssueIds)
-        finish(token, { phase: 'completed', result: event, message: note })
+        finish(token, { phase: 'completed', result: event, messageKey: note })
         return
       }
       if (target.kind !== 'PREP_CARD') {
-        finish(token, { phase: 'completed', result: event, message: note })
+        finish(token, { phase: 'completed', result: event, messageKey: note })
         return
       }
       await invalidateAfterPrepCardRegistered(queryClient, packageId, target.updateId)
       if (token !== tokenRef.current) return
-      finish(token, { phase: 'completed', result: event, message: note })
+      finish(token, { phase: 'completed', result: event, messageKey: note })
       openPrepCardIfWatching(target.updateId)
     },
     [finish, openPrepCardIfWatching, packageId, queryClient],
@@ -175,7 +175,12 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
         onStep: (event) => update(token, (s) => ({ ...s, steps: [...s.steps, event] })),
         onCompleted: (event) => void handleCompleted(token, target, event),
         onFailed: (event) =>
-          finish(token, { phase: 'failed', message: event.message || RUN_DISCONNECTED_MESSAGE }),
+          finish(
+            token,
+            event.message
+              ? { phase: 'failed', message: event.message }
+              : { phase: 'failed', messageKey: 'replay.runDisconnectedMessage' },
+          ),
         onDisconnected: () => void handleDisconnected(token, target),
       })
       // 듣는 사이 버려졌거나 이미 끝났으면 바로 닫는다
@@ -194,7 +199,7 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
         (response) => {
           if (token === tokenRef.current) listen(token, target, response.runId)
         },
-        (error: unknown) => finish(token, { phase: 'failed', message: requestErrorMessage(error) }),
+        (error: unknown) => finish(token, { phase: 'failed', ...requestErrorPatch(error) }),
       )
     },
     [begin, finish, listen],
@@ -209,7 +214,7 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
         (response) => {
           if (token === tokenRef.current) listen(token, target, response.runId)
         },
-        (error: unknown) => finish(token, { phase: 'failed', message: requestErrorMessage(error) }),
+        (error: unknown) => finish(token, { phase: 'failed', ...requestErrorPatch(error) }),
       )
     },
     [begin, finish, listen],

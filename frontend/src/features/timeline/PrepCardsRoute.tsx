@@ -10,11 +10,7 @@ import { useReplay } from '@/features/replay/replayContext'
 import { prepCardStatusLabel } from '@/lib/labels'
 import { UpdateDateLine } from './UpdateRow'
 import { useTimeline } from './useTimeline'
-
-export const PREP_CARDS_TITLE = '준비 카드'
-export const REGISTER_LABEL = '릴리스 노트 등록'
-export const PREP_CARD_LABEL = '준비 카드'
-export const NO_PLANNED_UPDATES = '예정된 업데이트가 없습니다.'
+import { useT } from '@/i18n'
 
 /** 행마다 같은 글자인 버튼·링크의 이름에 대상을 붙인다. 보이는 글자로 시작해 음성 입력과도 맞는다 */
 const targetLabel = (visible: string, updateLabel: string) => `${visible} (${updateLabel})`
@@ -32,10 +28,11 @@ function PlannedUpdateRow({
   locked: boolean
   onRegister: (updateId: string) => void
 }) {
+  const t = useT()
   return (
     <li>
       <article
-        aria-label={`업데이트 ${update.label}`}
+        aria-label={t('common.updateAria', { label: update.label })}
         className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -46,14 +43,14 @@ function PlannedUpdateRow({
         {update.releaseNoteRegistered ? (
           <p className="flex flex-wrap items-center gap-2 text-sm">
             {update.prepCardStatus && (
-              <span className="text-xs text-sub">{prepCardStatusLabel(update.prepCardStatus)}</span>
+              <span className="text-xs text-sub">{prepCardStatusLabel(t, update.prepCardStatus)}</span>
             )}
             <Link
               to={prepCardPath(packageId, update.id)}
-              aria-label={targetLabel(PREP_CARD_LABEL, update.label)}
+              aria-label={targetLabel(t('prepCardsRoute.prepCardLabel'), update.label)}
               className="font-medium text-accent underline underline-offset-2"
             >
-              {PREP_CARD_LABEL}
+              {t('prepCardsRoute.prepCardLabel')}
             </Link>
           </p>
         ) : (
@@ -61,10 +58,10 @@ function PlannedUpdateRow({
             variant="primary"
             size="sm"
             disabled={locked}
-            aria-label={targetLabel(REGISTER_LABEL, update.label)}
+            aria-label={targetLabel(t('prepCardsRoute.registerLabel'), update.label)}
             onClick={() => onRegister(update.id)}
           >
-            {REGISTER_LABEL}
+            {t('prepCardsRoute.registerLabel')}
           </Button>
         )}
       </article>
@@ -78,6 +75,7 @@ function PlannedUpdateRow({
  * 재생이 끝나면 ReplayProvider가 그 준비 카드로 보낸다.
  */
 export function PrepCardsRoute() {
+  const t = useT()
   const { packageId = '' } = useParams()
   const navigate = useNavigate()
   const timeline = useTimeline(packageId)
@@ -101,9 +99,9 @@ export function PrepCardsRoute() {
           <ErrorNotice error={timeline.error} onRetry={() => void timeline.refetch()} />
         )}
         {planned.length === 0 ? (
-          <EmptyNote>{NO_PLANNED_UPDATES}</EmptyNote>
+          <EmptyNote>{t('prepCardsRoute.noPlannedUpdates')}</EmptyNote>
         ) : (
-          <ul aria-label="예정 업데이트" className="divide-y divide-line">
+          <ul aria-label={t('prepCardsRoute.plannedLabel')} className="divide-y divide-line">
             {planned.map((update) => (
               <PlannedUpdateRow
                 key={update.id}
@@ -119,5 +117,5 @@ export function PrepCardsRoute() {
     )
   }
 
-  return <Page title={PREP_CARDS_TITLE}>{body}</Page>
+  return <Page title={t('prepCardsRoute.prepCardsTitle')}>{body}</Page>
 }

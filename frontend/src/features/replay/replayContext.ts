@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { MessageKey, Translate } from '@/i18n'
 import type { PostRunCompleted, PrepCardRunCompleted, StepCompleted } from '@/api/types'
 
 /** 지금 재생하는 대상: 재생 대기 글 하나 또는 예정 업데이트의 릴리스 노트 등록 */
@@ -19,8 +20,10 @@ export interface ReplayState {
   steps: StepCompleted[]
   /** 종료 이벤트로 받은 결과. 끊긴 뒤 타임라인으로 반영을 확인한 경우는 null */
   result: PostRunCompleted | PrepCardRunCompleted | null
-  /** 결과에 덧붙이거나 실패·끊김에 보여 줄 문구 */
+  /** 결과에 덧붙이거나 실패·끊김에 보여 줄 문구 가운데 서버가 준 것(받은 그대로 보인다) */
   message: string | null
+  /** 같은 자리에 보일 문구 가운데 화면이 정한 것의 사전 키. 화면 언어로 꺼내 보인다 */
+  messageKey: MessageKey | null
   /** 재생을 시작할 때마다 1씩 는다. 좁은 화면에서 처리 과정 영역으로 스크롤하는 데 쓴다 */
   runSeq: number
 }
@@ -43,7 +46,13 @@ export const IDLE_REPLAY_STATE: ReplayState = {
   steps: [],
   result: null,
   message: null,
+  messageKey: null,
   runSeq: 0,
+}
+
+/** 결과·실패 자리에 보일 문구: 화면이 정한 문구(사전 키)가 있으면 화면 언어로, 아니면 서버 문구 그대로 */
+export function replayMessage(t: Translate, state: ReplayState): string | null {
+  return state.messageKey ? t(state.messageKey) : state.message
 }
 
 export function isBusyPhase(phase: ReplayPhase): boolean {

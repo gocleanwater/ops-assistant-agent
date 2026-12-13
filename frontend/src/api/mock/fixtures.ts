@@ -19,6 +19,7 @@ import type {
   Market,
   Meta,
   PostResult,
+  PostSummary,
   PrepCardItemEditable,
   QuestionEditable,
   RelatedChangeItem,
@@ -351,6 +352,8 @@ export interface FixturePost {
   urgency: Urgency | null
   urgencyReason: string | null
   issueId: string | null
+  /** 시드 처리 때 만든 세 언어 요약. 없으면 null(요약을 만들지 않은 글) */
+  summary: PostSummary | null
   /**
    * 글별 확인 행(post_info_check). 키가 없거나 null이면 확인 행 없음(미확인).
    * 대상인지는 여기서 정하지 않고 REQUIRED_INFO의 targetChannels로 정한다
@@ -370,6 +373,8 @@ const POST_DEFAULTS = {
   reason: null,
   urgencyReason: null,
   issueId: null,
+  // 판단 묶음(ISS00n_JUDGMENT)이 없는 글은 요약 없이 둔다(요약이 없는 글도 화면이 견디는지 보려고)
+  summary: null,
   infoChecks: {},
 } as const
 
@@ -415,6 +420,11 @@ const ISS001_JUDGMENT = {
   urgency: 'HIGH',
   urgencyReason: '돈을 내고 산 구역에 들어갈 수 없다는 내용입니다.',
   issueId: 'ISS-001',
+  summary: {
+    ko: '유료 구역(GLL)에 들어가려 하면 오류가 나고 타이틀 화면으로 돌아간다는 글입니다.',
+    ja: '有料エリア(GLL)に入ろうとするとエラーになり、タイトル画面に戻されるという内容です。',
+    en: "Says that entering the paid area (GLL) causes an error and sends the user back to the title screen.",
+  },
 } as const
 
 const ISS002_JUDGMENT = {
@@ -427,6 +437,11 @@ const ISS002_JUDGMENT = {
   urgency: 'NORMAL',
   urgencyReason: '불편하지만 다시 켜면 쓸 수 있다는 내용입니다.',
   issueId: 'ISS-002',
+  summary: {
+    ko: '앱을 켜면 시간 갱신 실패 메시지가 뜨고 다음 화면으로 넘어가지 않는다는 글입니다.',
+    ja: 'アプリを起動すると時間更新の失敗メッセージが出て、先の画面に進めないという内容です。',
+    en: "Says that a time update failure message appears on launch and the app does not move past it.",
+  },
 } as const
 
 const ISS003_JUDGMENT = {
@@ -438,6 +453,11 @@ const ISS003_JUDGMENT = {
   urgency: 'NORMAL',
   urgencyReason: '일부 화면이 멈추지만 앱을 다시 켜면 쓸 수 있습니다.',
   issueId: 'ISS-003',
+  summary: {
+    ko: '가챠를 돌린 뒤 결과 화면에서 멈춰 아무것도 누를 수 없다는 글입니다.',
+    ja: 'ガチャを引いたあと結果画面で止まり、何も操作できなくなるという内容です。',
+    en: "Says that the app freezes on the result screen after a gacha pull and nothing can be tapped.",
+  },
 } as const
 
 /** ISS-003 리뷰는 본문에 기기·OS·조작이 있다. APP_VERSION은 버전 칸으로 확인됨(기능명세서 3.3 ④ ①) */
@@ -458,6 +478,11 @@ const ISS004_JUDGMENT = {
   urgency: 'NORMAL',
   urgencyReason: '캐릭터를 누를 수 없어 돌보기가 막히지만 앱을 다시 켜면 돌아옵니다.',
   issueId: 'ISS-004',
+  summary: {
+    ko: '리블리가 섬 밖으로 걸어 나가 돌아오지 않고 눌러지지도 않는다는 글입니다.',
+    ja: 'リヴリーが島の外へ歩いていって戻らず、タップしても反応しないという内容です。',
+    en: "Says that the Livly walks off the edge of the island, does not come back and cannot be tapped.",
+  },
 } as const
 
 const ISS005_JUDGMENT = {
@@ -471,6 +496,11 @@ const ISS005_JUDGMENT = {
   urgency: 'NORMAL',
   urgencyReason: '앱을 강제로 닫으면 다시 쓸 수 있지만 매일 하는 물주기가 끊깁니다.',
   issueId: 'ISS-005',
+  summary: {
+    ko: '물주기 답례로 친구 아일랜드에 가려 하면 로딩 화면에서 넘어가지 않는다는 글입니다.',
+    ja: '水やりのお返しでフレンドの島へ移動しようとすると、読み込み画面から進まないという内容です。',
+    en: "Says that moving to a friend's island to return a watering gets stuck on the loading screen.",
+  },
 } as const
 
 const ISS006_JUDGMENT = {
@@ -483,6 +513,11 @@ const ISS006_JUDGMENT = {
   urgency: 'HIGH',
   urgencyReason: '돈을 냈는데 재화를 받지 못했다는 내용입니다.',
   issueId: 'ISS-006',
+  summary: {
+    ko: 'GP를 구매해 결제는 끝났는데 게임 안 GP가 늘지 않았다는 글입니다.',
+    ja: 'GPを購入して決済は完了したのに、ゲーム内のGPが増えていないという内容です。',
+    en: "Says that a GP purchase was charged but the GP balance in the game did not increase.",
+  },
 } as const
 
 const ISS007_JUDGMENT = {
@@ -495,6 +530,11 @@ const ISS007_JUDGMENT = {
   urgency: 'NORMAL',
   urgencyReason: '다시 켜면 쓸 수 있지만 산책에서 모은 것이 사라진다는 글이 있습니다.',
   issueId: 'ISS-007',
+  summary: {
+    ko: '산책을 시작하고 10분쯤 지나면 오류가 뜨거나 앱이 꺼진다는 글입니다.',
+    ja: '散歩を始めて10分ほどたつと、エラーが出たりアプリが落ちたりするという内容です。',
+    en: "Says that about ten minutes into a walk an error appears or the app closes.",
+  },
 } as const
 
 const ISS008_JUDGMENT = {
@@ -507,6 +547,11 @@ const ISS008_JUDGMENT = {
   urgency: 'NORMAL',
   urgencyReason: '다시 열면 돌아오지만 그 전까지는 아무것도 누를 수 없습니다.',
   issueId: 'ISS-008',
+  summary: {
+    ko: '앱을 켜면 화면 전체가 아래로 밀려 아래쪽 버튼을 누를 수 없다는 글입니다.',
+    ja: 'アプリを開くと画面全体が下にずれ、下側のボタンが押せないという内容です。',
+    en: "Says that the whole screen shifts down on launch so the bottom buttons cannot be pressed.",
+  },
 } as const
 
 const ISS009_JUDGMENT = {
@@ -519,6 +564,11 @@ const ISS009_JUDGMENT = {
   urgency: 'LOW',
   urgencyReason: '소리만 나오지 않고 게임 진행에는 지장이 없습니다.',
   issueId: 'ISS-009',
+  summary: {
+    ko: '특정 장소에 들어가면 배경 음악이 나오지 않는다는 글입니다.',
+    ja: '特定の場所に入るとBGMが流れないという内容です。',
+    en: "Says that the background music does not play after entering a certain location.",
+  },
 } as const
 
 const NEW_ISSUE_REASON = '같은 증상의 기존 이슈가 없어 새 이슈로 만들었습니다.'
@@ -1129,6 +1179,11 @@ export const POSTS: readonly FixturePost[] = [
   // 보류함: REVIEW 6건, INQUIRY 2건
   review({
     id: 'R-00402',
+    summary: {
+      ko: '요즘 계속 상태가 좋지 않으니 어떻게든 해 달라는 글입니다. 무엇이 안 되는지는 적혀 있지 않습니다.',
+      ja: '最近ずっと調子が悪いので何とかしてほしいという内容です。何ができないのかは書かれていません。',
+      en: 'Says the app has been in bad shape lately and asks for a fix, without saying what is not working.',
+    },
     postedOn: '2026-11-16',
     appVersion: '3.0.0',
     body: '最近ずっと調子が悪いです。なんとかしてください。',
@@ -1140,6 +1195,11 @@ export const POSTS: readonly FixturePost[] = [
   }),
   review({
     id: 'R-00466',
+    summary: {
+      ko: '상점에서 산 아이템이 다음 날 소지품에서 보이지 않는다는 글입니다. 어느 화면에서 사라졌는지는 모른다고 합니다.',
+      ja: 'ショップで購入したアイテムが翌日の持ち物に見当たらないという内容です。どの画面で消えたかは分からないとのことです。',
+      en: 'Says an item bought in the shop was missing from the inventory the next day, and the user cannot tell on which screen it disappeared.',
+    },
     postedOn: '2026-11-26',
     appVersion: '3.1.1',
     body: LONG_HOLD_BODY,
@@ -1189,6 +1249,11 @@ export const POSTS: readonly FixturePost[] = [
   // 같은 회사 다른 앱 이야기가 섞여 이 앱의 어느 화면인지 정할 수 없음
   review({
     id: 'R-00334',
+    summary: {
+      ko: '옷 갈아입기 도중 화면이 하얗게 된다는 글입니다. 같은 회사의 다른 앱에서도 같은 일이 있었다고 합니다.',
+      ja: '着せ替えの途中で画面が真っ白になるという内容です。同じ会社の別のアプリでも同じことが起きたとのことです。',
+      en: 'Says the screen turns white while changing outfits, and that the same thing happened in another app from the same company.',
+    },
     postedOn: '2026-11-10',
     appVersion: '3.0.0',
     rating: 2,
@@ -1205,6 +1270,11 @@ export const POSTS: readonly FixturePost[] = [
   // 여러 문제가 한 글에 섞임. 사람이 나눠서 옮겨야 한다
   review({
     id: 'R-00427',
+    summary: {
+      ko: '유료 구역 오류, 산책 중 종료, 전체적인 버벅임, 늦은 문의 답변을 한꺼번에 적고 환불을 바란다는 글입니다.',
+      ja: '有料エリアのエラー、散歩中のアプリ終了、全体的な重さ、問い合わせ対応の遅さをまとめて挙げ、返金してほしいという内容です。',
+      en: 'Lists several complaints at once, including the paid area error, crashes during walks, overall slowness and slow support replies, and asks for a refund.',
+    },
     postedOn: '2026-11-19',
     appVersion: '3.1.0',
     body: '有料会員になったのに最近ひどすぎます。GLLに入るとエラー、散歩するとアプリが落ちる、全体的に重くてカクカク、問い合わせの返事も遅い。ガチャも全然出ないし、何から直すつもりなんですか？課金した分を返してほしいくらいです。',
@@ -1233,6 +1303,11 @@ export const POSTS: readonly FixturePost[] = [
   // 묶이지 않은 글(NOT_GROUPED): 긴급 높음 REVIEW 4건·INQUIRY 1건, 그 밖 2건
   review({
     id: 'R-00399',
+    summary: {
+      ko: '계정이 정지되었다고 표시되었으니 이유를 알려 달라는 글입니다.',
+      ja: 'アカウントが停止されたと表示されたので、理由を教えてほしいという内容です。',
+      en: 'Says the account is shown as suspended and asks for the reason.',
+    },
     postedOn: '2026-11-14',
     appVersion: '3.0.0',
     body: 'アカウントが停止されたと表示されました。理由を教えてください。',
@@ -1301,6 +1376,277 @@ export const POSTS: readonly FixturePost[] = [
     typeLabel: 'OTHER',
     urgency: 'NORMAL',
     urgencyReason: '이벤트 일정 문의입니다.',
+  }),
+
+  // 버그가 아닌 일반 글(NOT_GROUPED): 칭찬, 과금·가격 의견, 가챠 확률, 기능 요청, 이벤트 의견, 광고,
+  // 초보 질문, 다른 유저 매너, 단순 문의. 긴급 높음은 넣지 않는다(ungroupedHighCounts가 그대로여야 한다).
+  // 분모(MARKET_WINDOWS.total)를 넘지 않도록 REVIEW 날짜는 여유 있는 기간에만 두었다:
+  // JP는 10-21~11-02(3.0.0 전) 8건, 11-04~11-08 3건, 11-28 1건, KR은 10-30, 11-05, 11-14 한 건씩.
+  // 주의: 10-21~11-02의 REVIEW 9건(R-00502~R-00509, R-00514)은 처리 범위(PROCESSED_FROM~PROCESSED_TO) 밖인데
+  // 판단 결과가 붙어 있다. 처리 범위 안 JP·KR 기간의 분모가 이미 가득 차 있어서 둔 가짜 데이터 예외다
+  // (기존 R-00301, R-00487~R-00498도 같은 예외). 실제 서버라면 이 날의 글은 처리하지 않는다.
+  review({
+    id: 'R-00502',
+    postedOn: '2026-10-22',
+    appVersion: '2.94.1',
+    rating: 5,
+    body: 'リヴリー可愛すぎる😊 毎朝の水やりが日課になってる！',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '게임이 즐겁다는 칭찬이라 버그 증상이 없어 유형만 기록했습니다.',
+    urgencyReason: '좋았다는 소감이라 따로 답할 일이 없습니다.',
+  }),
+  review({
+    id: 'R-00503',
+    postedOn: '2026-10-24',
+    appVersion: '2.94.1',
+    rating: 2,
+    body: '可愛いけど新ガチャの頻度が多すぎて課金しないと追いつけない…無課金だとGPが全然足りません。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '과금 유도가 심하다는 의견입니다. 고장 난 기능이 없어 이슈에 묶지 않았습니다.',
+    urgencyReason: '운영 방식에 대한 의견이라 급하지 않습니다.',
+  }),
+  review({
+    id: 'R-00504',
+    postedOn: '2026-10-25',
+    appVersion: '2.94.1',
+    rating: 4,
+    body: '数年遊んでいてアイテムがかなり増えました。ただ持ち物の一覧が長くなる一方で、目当てのアイテムを探すのに毎回スクロールし続けています。色や種類で絞り込んだり、手に入れた順に並び替えたりできると本当に助かります。遊ぶこと自体は大好きなので星4で。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '아이템 목록에 거르기와 정렬을 넣어 달라는 기능 요청이라 버그로 보지 않았습니다.',
+    urgencyReason: '편의 기능 요청이라 급하지 않습니다.',
+  }),
+  review({
+    id: 'R-00505',
+    postedOn: '2026-10-27',
+    appVersion: '2.94.1',
+    rating: 3,
+    body: 'ガチャでツリーが出なさすぎます。10連を何回回しても同じアイテムばかりで、確率が本当に表示どおりなのか疑問です。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '가챠 확률이 낮다는 불만입니다. 오류나 멈춤 같은 증상이 없어 유형만 기록했습니다.',
+    urgencyReason: '확률에 대한 의견이라 바로 대응할 일이 없습니다.',
+  }),
+  review({
+    id: 'R-00506',
+    postedOn: '2026-10-29',
+    appVersion: '2.94.1',
+    rating: 2,
+    body: '広告を見て始めましたが、広告で見た遊び方と実際の内容がかなり違いました。あの広告はちょっとずるいと思う。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '광고 내용과 실제 게임이 다르다는 불만이라 버그 제보가 아닙니다.',
+    urgencyReason: '광고에 대한 의견이라 급하지 않습니다.',
+  }),
+  review({
+    id: 'R-00507',
+    postedOn: '2026-10-30',
+    appVersion: '2.94.1',
+    rating: 3,
+    body: '始めたばかりで何をすればいいのか分かりません。木の実の集め方とかホムの着せ替え方とか、最初にもう少し教えてもらえたら続けやすいかも。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '처음 하는 사람이 조작과 할 일을 모르겠다는 의견이라 버그로 묶지 않았습니다.',
+    urgencyReason: '처음 안내에 대한 의견이라 급하지 않습니다.',
+  }),
+  review({
+    id: 'R-00508',
+    postedOn: '2026-10-31',
+    appVersion: '2.94.1',
+    rating: 2,
+    body: 'さんぽ中に知らない人から暴言を言われました。ブロックはしましたが、同じような人が増えている気がして悲しいです。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'REPORT',
+    urgency: 'NORMAL',
+    reason: '다른 유저의 매너를 알리는 글이라 버그 이슈에 묶지 않았습니다.',
+    urgencyReason: '유저 사이의 불편 신고라 살펴볼 필요는 있지만 급하지는 않습니다.',
+  }),
+  review({
+    id: 'R-00509',
+    postedOn: '2026-11-01',
+    appVersion: '2.94.1',
+    rating: 5,
+    body: 'PC版の頃から長く続けています。スマホでもリヴリーに会えるのがうれしいです。これからもずっと遊びます。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '오래 즐기고 있다는 칭찬이라 이슈에 묶을 증상이 없습니다.',
+    urgencyReason: '오래 즐긴 유저의 응원 글이라 바로 할 일은 없습니다.',
+  }),
+  review({
+    id: 'R-00510',
+    postedOn: '2026-11-05',
+    appVersion: '3.0.0',
+    rating: 4,
+    body: '交換が楽しいですが、掲示板で相手の欲しいものを一つずつ探すのが大変です。アイテム名で検索できたら最高です🙏',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '교환 화면에 검색을 넣어 달라는 기능 요청이라 버그로 보지 않았습니다.',
+    urgencyReason: '게시판 편의 기능 요청이라 서두를 일이 아닙니다.',
+  }),
+  review({
+    id: 'R-00511',
+    postedOn: '2026-11-06',
+    appVersion: '3.0.0',
+    rating: 5,
+    body: '今回のイベントは無課金でも報酬がもらえて楽しかったです。次のイベントも楽しみにしています。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '이벤트가 즐거웠다는 의견이라 버그 증상이 없어 유형만 기록했습니다.',
+    urgencyReason: '이벤트 소감이라 바로 대응할 일이 없습니다.',
+  }),
+  review({
+    id: 'R-00512',
+    postedOn: '2026-11-07',
+    appVersion: '3.0.0',
+    rating: 2,
+    body: 'マイショップの手数料が高すぎると思います。ダブったアイテムを売っても手元にあまり残らず、出品する気になれません。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'NORMAL',
+    reason: '마이숍 수수료가 비싸다는 가격 불만입니다. 기능은 정상이라 이슈에 묶지 않았습니다.',
+    urgencyReason: '가격에 대한 불만이 이어질 수 있어 살펴볼 만하지만 급하지는 않습니다.',
+  }),
+  review({
+    id: 'R-00513',
+    postedOn: '2026-11-28',
+    appVersion: '3.2.0',
+    rating: 3,
+    body: 'イベントはたくさんあるけど、ほとんどがガチャを回す前提の内容で少し疲れます。のんびり遊べるイベントもたまには欲しいな。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '이벤트 구성에 대한 의견이라 버그 제보로 보지 않았습니다.',
+    urgencyReason: '이벤트 방향에 대한 의견이라 급하지 않습니다.',
+  }),
+  review({
+    id: 'R-00514',
+    postedOn: '2026-10-30',
+    market: 'KR',
+    lang: 'ko',
+    appVersion: '2.94.1',
+    rating: 5,
+    body: '리블리들이 너무 귀여워요. 아일랜드 꾸미는 재미에 매일 들어오고 있어요.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '귀엽고 재밌다는 칭찬이라 버그 증상이 없어 유형만 기록했습니다.',
+    urgencyReason: '칭찬이라 대응할 일이 없습니다.',
+  }),
+  review({
+    id: 'R-00515',
+    postedOn: '2026-11-05',
+    market: 'KR',
+    lang: 'ko',
+    appVersion: '3.0.0',
+    rating: 3,
+    body: '재밌긴 한데 GP 모으기가 너무 힘들어요. 무과금으로는 뽑기를 거의 못 하니까 미션 보상을 조금만 늘려 주세요.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: 'GP를 얻기 어렵다는 과금 관련 의견이라 이슈에 묶지 않았습니다.',
+    urgencyReason: '보상에 대한 의견이라 급하지 않습니다.',
+  }),
+  review({
+    id: 'R-00516',
+    postedOn: '2026-11-14',
+    market: 'KR',
+    lang: 'ko',
+    appVersion: '3.0.0',
+    rating: 4,
+    body: '위시 리스트에 넣은 아이템이 많아지니까 찾기가 힘들어요. 넣은 순서나 종류별로 정렬하는 기능이 있으면 좋겠습니다.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '위시 리스트 정렬 기능을 넣어 달라는 요청이라 버그로 보지 않았습니다.',
+    urgencyReason: '정렬 기능 요청이라 급하지 않습니다.',
+  }),
+  inquiry({
+    id: 'Q-023',
+    postedOn: '2026-11-10',
+    lang: 'ko',
+    body: '다른 유저와 아이템을 교환하고 싶은데 어디서 신청하나요? 처음이라 방법을 잘 모르겠어요.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'NORMAL',
+    reason: '교환 방법을 묻는 단순 문의라 버그 이슈에 묶지 않았습니다.',
+    urgencyReason: '사용 방법 문의라 안내가 필요하지만 급하지는 않습니다.',
+  }),
+  inquiry({
+    id: 'Q-024',
+    postedOn: '2026-11-12',
+    lang: 'ja',
+    body: 'GPに有効期限はありますか？しばらくログインできない期間があるので心配です。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: 'GP 유효기간을 묻는 문의라 고장 증상이 없어 유형만 기록했습니다.',
+    urgencyReason: '규정 확인 문의라 급하지 않습니다.',
+  }),
+  inquiry({
+    id: 'Q-025',
+    postedOn: '2026-11-18',
+    lang: 'ko',
+    body: '예전에 끝난 가챠를 복각할 계획이 있나요? 그때 못 뽑은 옷이 있어서요.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '지난 가챠를 다시 열어 달라는 요청이라 버그 제보가 아닙니다.',
+    urgencyReason: '요청 글이라 급하지 않습니다.',
+  }),
+  inquiry({
+    id: 'Q-026',
+    postedOn: '2026-11-20',
+    lang: 'ja',
+    body: 'いつも楽しく遊んでいます。リヴリーにも頭以外にアクセサリーを着けられるようにしてもらえたらうれしいです。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '꾸미기 기능을 넓혀 달라는 요청이라 이슈에 묶을 증상이 없습니다.',
+    urgencyReason: '꾸미기 범위에 대한 요청이라 급하지 않습니다.',
+  }),
+  inquiry({
+    id: 'Q-027',
+    postedOn: '2026-11-22',
+    lang: 'ko',
+    body: '게시판에서 어떤 유저가 계속 다른 사람 글에 비꼬는 댓글을 달아요. 신고는 어떻게 하나요?',
+    result: 'NOT_GROUPED',
+    typeLabel: 'REPORT',
+    urgency: 'NORMAL',
+    reason: '다른 유저의 매너를 알리고 신고 방법을 묻는 글이라 버그로 묶지 않았습니다.',
+    urgencyReason: '유저 사이의 불편 신고라 안내가 필요하지만 급하지는 않습니다.',
+  }),
+  inquiry({
+    id: 'Q-028',
+    postedOn: '2026-11-27',
+    lang: 'ja',
+    body: '月額会員の特典がもう少し分かりやすいとうれしいです。値段に見合う内容なのか迷っています。',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '유료 상품의 가격과 내용에 대한 의견이라 버그 증상이 없습니다.',
+    urgencyReason: '가격 의견이라 급하지 않습니다.',
+  }),
+  inquiry({
+    id: 'Q-029',
+    postedOn: '2026-11-29',
+    lang: 'ko',
+    body: '변신약은 어떻게 만드나요? 필요한 열매를 어디서 구하는지 모르겠어요.',
+    result: 'NOT_GROUPED',
+    typeLabel: 'OTHER',
+    urgency: 'LOW',
+    reason: '변신약 만드는 법을 묻는 초보 문의라 버그 이슈에 묶지 않았습니다.',
+    urgencyReason: '사용 방법 문의라 급하지 않습니다.',
   }),
 
   // Claude로 처리하지 않은 리뷰(분모에만 들어감)

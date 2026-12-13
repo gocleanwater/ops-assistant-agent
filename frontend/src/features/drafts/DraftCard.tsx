@@ -9,17 +9,12 @@ import { Callout } from '@/components/Callout'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { draftKindLabel } from '@/lib/labels'
 import { ApprovalRecord } from './ApprovalRecord'
-import {
-  ALREADY_DECIDED_CODE,
-  ALREADY_DECIDED_MESSAGE,
-  COUNTS_CHANGED_CODE,
-  COUNTS_CHANGED_MESSAGE,
-  OTHER_REJECT_CODE,
-} from './constants'
+import { ALREADY_DECIDED_CODE, COUNTS_CHANGED_CODE, OTHER_REJECT_CODE } from './constants'
 import { changedFields, rejectBlockReason } from './decision'
 import { DecisionControls, type PendingAction } from './DecisionControls'
 import { QuestionFields } from './QuestionFields'
 import { TicketFields } from './TicketFields'
+import { useT } from '@/i18n'
 
 type Notice =
   | { kind: 'countsChanged'; message: string }
@@ -46,9 +41,10 @@ export function DraftCard({
   issueId: string
   currentChannelCounts: ChannelCounts | undefined
 }) {
+  const t = useT()
   const query = useDraft(draftRef.id)
   const draft = query.data
-  const title = draftKindLabel(draftRef.kind)
+  const title = draftKindLabel(t, draftRef.kind)
 
   return (
     <article
@@ -91,6 +87,7 @@ function DraftBody({
   refetching: boolean
   currentChannelCounts: ChannelCounts | undefined
 }) {
+  const t = useT()
   const decide = useDecideDraft(packageId)
   const meta = useMeta()
   // 사용자가 손댄 칸만 담는다. 손대지 않은 칸은 늘 서버 값을 따른다.
@@ -153,7 +150,7 @@ function DraftBody({
     } catch (error) {
       if (isApiError(error) && error.code === COUNTS_CHANGED_CODE) {
         // 훅이 초안과 이슈를 다시 불러온다. 입력 내용은 그대로 둔다.
-        setNotice({ kind: 'countsChanged', message: error.message || COUNTS_CHANGED_MESSAGE })
+        setNotice({ kind: 'countsChanged', message: error.message || t('draft.countsChangedMessage') })
       } else if (isApiError(error) && error.code === ALREADY_DECIDED_CODE) {
         // 훅이 초안·이슈·타임라인을 다시 불러와 승인 기록과 최신 상태를 보여 준다
         setNotice({ kind: 'alreadyDecided' })
@@ -175,7 +172,7 @@ function DraftBody({
   }
 
   function reject() {
-    if (rejectBlockReason(reasonCode, reasonText) !== null) return
+    if (rejectBlockReason(t, reasonCode, reasonText) !== null) return
     void submit('REJECT', {
       action: 'REJECT',
       countsVersion: draft.countsVersion,
@@ -192,7 +189,7 @@ function DraftBody({
         </Callout>
       )}
       {notice?.kind === 'alreadyDecided' && (
-        <Callout role="alert">{ALREADY_DECIDED_MESSAGE}</Callout>
+        <Callout role="alert">{t('draft.alreadyDecidedMessage')}</Callout>
       )}
       {notice?.kind === 'error' && <ErrorNotice error={notice.error} />}
 

@@ -4,9 +4,9 @@ import { issuePath } from '@/app/paths'
 import type { Post } from '@/api/types'
 import { Button } from '@/components/Button'
 import { Callout } from '@/components/Callout'
-import { MOVE_BUTTON_LABEL, OPEN_ISSUE_LINK } from './constants'
 import { MoveDialog } from './MoveDialog'
 import type { MoveResult } from './moveResult'
+import { useT } from '@/i18n'
 
 export interface MoveFlow {
   /** 목록 위에 둘 결과 한 줄 (없으면 null) */
@@ -22,6 +22,7 @@ export interface MoveFlow {
  * 창과 결과 한 줄은 글 줄 밖(화면 쪽)에 둔다. 옮기면 그 글 줄이 사라지기 때문이다.
  */
 export function useMoveFlow(packageId: string, allowClose: boolean): MoveFlow {
+  const t = useT()
   const [moving, setMoving] = useState<Post | null>(null)
   const [result, setResult] = useState<MoveResult | null>(null)
 
@@ -31,7 +32,7 @@ export function useMoveFlow(packageId: string, allowClose: boolean): MoveFlow {
         <span className="break-words">{result.message}</span>
         {result.issueId && (
           <Link className="font-medium text-accent underline underline-offset-2" to={issuePath(packageId, result.issueId)}>
-            {OPEN_ISSUE_LINK}
+            {t('holds.openIssueLink')}
           </Link>
         )}
       </Callout>
@@ -47,8 +48,8 @@ export function useMoveFlow(packageId: string, allowClose: boolean): MoveFlow {
       />
     ),
     moveButton: (post) => (
-      <Button size="sm" aria-label={`글 ${post.id} ${MOVE_BUTTON_LABEL}`} onClick={() => setMoving(post)}>
-        {MOVE_BUTTON_LABEL}
+      <Button size="sm" aria-label={t('holds.moveButtonAria', { id: post.id })} onClick={() => setMoving(post)}>
+        {t('holds.moveButtonLabel')}
       </Button>
     ),
   }

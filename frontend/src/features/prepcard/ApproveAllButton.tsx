@@ -7,16 +7,8 @@ import type { RegisteredPrepCard } from '@/api/types'
 import { Button } from '@/components/Button'
 import { ErrorNotice } from '@/components/Feedback'
 import { Modal } from '@/components/Modal'
-import { CANCEL_LABEL, SENDING_LABEL } from '@/features/drafts/constants'
-import {
-  APPROVE_ALL_CONFIRM_BUTTON,
-  APPROVE_ALL_CONFIRM_TEXT,
-  APPROVE_ALL_LABEL,
-  APPROVE_ALL_NONE_PENDING,
-  APPROVE_ALL_TITLE,
-  CLOSE_LABEL,
-  approveAllBlockedText,
-} from './text'
+import { approveAllBlockedText } from './text'
+import { useT } from '@/i18n'
 
 export function ApproveAllButton({
   card,
@@ -30,6 +22,7 @@ export function ApproveAllButton({
   /** 고친 글이 남아 있는 승인 대기 항목의 이름. 하나라도 있으면 승인 요청을 보내지 않고 안내만 한다 */
   unsavedTitles: readonly string[]
 }) {
+  const t = useT()
   const approveAll = useApproveAllPrepCard(packageId, card.updateId)
   const [open, setOpen] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -60,35 +53,35 @@ export function ApproveAllButton({
       <Button
         variant="primary"
         disabled={!hasPending || busy || refetching}
-        title={hasPending ? undefined : APPROVE_ALL_NONE_PENDING}
+        title={hasPending ? undefined : t('prep.approveAllNonePending')}
         onClick={() => {
           setError(null)
           setOpen(true)
         }}
       >
-        {APPROVE_ALL_LABEL}
+        {t('prep.approveAllLabel')}
       </Button>
-      <Modal title={APPROVE_ALL_TITLE} open={open} dismissible={!busy} onClose={() => setOpen(false)}>
+      <Modal title={t('prep.approveAllTitle')} open={open} dismissible={!busy} onClose={() => setOpen(false)}>
         {blocked ? (
           <div className="space-y-3 text-sm">
             <p role="alert" className="break-words text-ink">
-              {approveAllBlockedText(unsavedTitles)}
+              {approveAllBlockedText(t, unsavedTitles)}
             </p>
             <div className="flex justify-end">
-              <Button onClick={() => setOpen(false)}>{CLOSE_LABEL}</Button>
+              <Button onClick={() => setOpen(false)}>{t('prep.closeLabel')}</Button>
             </div>
           </div>
         ) : (
         <div className="space-y-3 text-sm">
-          <p className="text-ink">{APPROVE_ALL_CONFIRM_TEXT}</p>
+          <p className="text-ink">{t('prep.approveAllConfirmText')}</p>
           {error !== null && <ErrorNotice error={error} />}
           {/* DOM 순서(승인하기 → 취소)는 그대로 두고, 배치로만 취소 왼쪽 · 주 버튼 오른쪽 (DESIGN 6.8) */}
           <div className="flex flex-row-reverse flex-wrap justify-start gap-2">
             <Button variant="primary" disabled={busy} onClick={() => void confirm()}>
-              {busy ? SENDING_LABEL : APPROVE_ALL_CONFIRM_BUTTON}
+              {busy ? t('draft.sendingLabel') : t('prep.approveAllConfirmButton')}
             </Button>
             <Button disabled={busy} onClick={() => setOpen(false)}>
-              {CANCEL_LABEL}
+              {t('draft.cancelLabel')}
             </Button>
           </div>
         </div>

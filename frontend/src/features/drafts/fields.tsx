@@ -4,8 +4,8 @@ import { useId, type ReactNode } from 'react'
 import type { ClauseRef } from '@/api/types'
 import { SyntheticBadge } from '@/components/Badge'
 import { Disclosure } from '@/components/Disclosure'
-import { LOCKED_FIELDS_NOTE, NO_CLAUSES } from './constants'
 import { FIELD_LABEL_CLASSES, INPUT_CLASSES } from './fieldStyles'
+import { useT } from '@/i18n'
 
 export function EditableText({
   label,
@@ -111,13 +111,14 @@ export function EditableSelect({
  * 관련 가능성 항목의 제목과 가상 꼬리표)이 들어 있기 때문이다. 참고용 칸만 `LockedField`의 `folded`로 접는다.
  */
 export function LockedGroup({ children }: { children: ReactNode }) {
+  const t = useT()
   return (
     <div
       role="group"
-      aria-label={LOCKED_FIELDS_NOTE}
+      aria-label={t('draft.lockedFieldsNote')}
       className="min-w-0 space-y-4 rounded-md bg-field px-4 py-4 text-ink"
     >
-      <p className="text-[13px] leading-[1.4] font-medium text-sub">{LOCKED_FIELDS_NOTE}</p>
+      <p className="text-[13px] leading-[1.4] font-medium text-sub">{t('draft.lockedFieldsNote')}</p>
       {children}
     </div>
   )
@@ -133,11 +134,12 @@ export function LockedField({
   children: ReactNode
   folded?: boolean
 }) {
+  const t = useT()
   return (
     <div className="min-w-0 space-y-1 break-words">
       <p className="text-xs leading-[1.4] font-medium text-sub">{label}</p>
       {folded ? (
-        <Disclosure summary={`${label} 보기`}>
+        <Disclosure summary={t('draft.showField', { label })}>
           <div className="text-sm">{children}</div>
         </Disclosure>
       ) : (
@@ -149,7 +151,8 @@ export function LockedField({
 
 /** 근거 조항: 번호와 제목. 가상 조항이면 배지 */
 export function ClauseList({ clauses }: { clauses: ClauseRef[] }) {
-  if (clauses.length === 0) return <p className="text-sm text-faint">{NO_CLAUSES}</p>
+  const t = useT()
+  if (clauses.length === 0) return <p className="text-sm text-faint">{t('draft.noClauses')}</p>
   return (
     <ul className="space-y-1">
       {clauses.map((clause) => (

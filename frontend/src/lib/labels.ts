@@ -1,4 +1,5 @@
-// 화면이 쓰는 한국어 이름을 한 곳에 모은다. 값 변환만 하고 숫자는 다시 세지 않는다.
+// 서버가 준 값(enum)을 화면 이름으로 바꾼다. 문구는 화면 언어의 사전(@/i18n)에서 꺼낸다.
+// 값 변환만 하고 숫자는 다시 세지 않는다.
 // 근거: docs/planning/04-api.md 0.3, docs/planning/02-functional-spec.md 2장·5장
 
 import type {
@@ -16,157 +17,144 @@ import type {
   UpdateStatus,
   Verdict,
 } from '@/api/types'
+import type { MessageKey, Translate } from '@/i18n'
 
-/* 고정 문구 */
-export const SYNTHETIC_BADGE = '데모용 가상 데이터'
-export const REAL_REVIEW_BADGE = '실제 리뷰(구글 플레이)'
-export const ESTIMATED_DATE_NOTE = '추정 출시일(첫 리뷰 기준)'
-export const STALE_NOTE = '정정 전 기준 · 다시 계산하지 않음'
-export const HAS_SYNTHETIC_NOTE = '가상 글 포함'
-export const MOVED_REASON = '운영자가 옮김'
-export const NO_INFO = '확인된 정보 없음'
-export const NO_BASE_UPDATE = '기준 업데이트 없음'
-export const MACHINE_TRANSLATION = '기계 번역'
-export const MOCK_MODE_NOTE = '가짜 응답 모드 · 글 본문은 자리 채움 문장입니다'
-/** 위쪽 안내 문구(NFR-02). GET /meta를 기다리거나 실패했을 때 서버 문장 대신 쓴다 */
-export const DEFAULT_BANNER =
-  '앱 리뷰만 실제 데이터이고, 문의·업데이트 내용·업무 매뉴얼은 데모용 가상 데이터입니다. 실제 ENSAPIA의 기록이나 규정이 아닙니다.'
+/** 값 → 사전 키. 표에 없는 값(서버가 새로 보낸 값)은 받은 그대로 보여 준다 */
+function lookup(t: Translate, keys: Readonly<Record<string, MessageKey>>, value: string): string {
+  return Object.hasOwn(keys, value) ? t(keys[value]) : value
+}
 
-export const NO_URGENCY = '긴급도 없음'
-export const NO_TYPE = '유형 없음'
-export const VERSION_UNKNOWN = '버전 미상'
-
-const VERDICT_LABELS: Record<Exclude<Verdict, 'OUT_OF_RANGE'>, string> = {
-  INCREASE: '증가',
-  NO_CHANGE: '변화 없음',
-  DECREASE: '감소',
-  LOW_SAMPLE: '판단 보류(표본 부족)',
+const VERDICT_KEYS: Record<Exclude<Verdict, 'OUT_OF_RANGE'>, MessageKey> = {
+  INCREASE: 'verdict.INCREASE',
+  NO_CHANGE: 'verdict.NO_CHANGE',
+  DECREASE: 'verdict.DECREASE',
+  LOW_SAMPLE: 'verdict.LOW_SAMPLE',
 }
 
 /** 전후 건수 판단 문구. OUT_OF_RANGE는 이유로 두 문구, 이유가 없으면 "비교 불가" */
-export function verdictLabel(count: Count): string {
+export function verdictLabel(t: Translate, count: Count): string {
   if (count.verdict === 'OUT_OF_RANGE') {
-    if (count.outOfRangeReason === 'COLLECTION') return '비교 불가(수집 기간 부족)'
-    if (count.outOfRangeReason === 'PROCESSING') return '비교 불가(처리 범위 밖)'
-    return '비교 불가'
+    if (count.outOfRangeReason === 'COLLECTION') return t('verdict.OUT_OF_RANGE.COLLECTION')
+    if (count.outOfRangeReason === 'PROCESSING') return t('verdict.OUT_OF_RANGE.PROCESSING')
+    return t('verdict.OUT_OF_RANGE')
   }
-  return VERDICT_LABELS[count.verdict] ?? count.verdict
+  return lookup(t, VERDICT_KEYS, count.verdict)
+}
+
+const URGENCY_KEYS: Record<Urgency, MessageKey> = {
+  HIGH: 'urgency.HIGH',
+  NORMAL: 'urgency.NORMAL',
+  LOW: 'urgency.LOW',
 }
 
 /** 이슈·글의 긴급도 배지 글자. 티켓의 심각도(severityLabel)와 섞지 않는다. */
-export function urgencyLabel(urgency: Urgency | null): string {
-  switch (urgency) {
-    case 'HIGH':
-      return '긴급 높음'
-    case 'NORMAL':
-      return '긴급 보통'
-    case 'LOW':
-      return '긴급 낮음'
-    default:
-      return NO_URGENCY
-  }
+export function urgencyLabel(t: Translate, urgency: Urgency | null): string {
+  return urgency === null ? t('common.noUrgency') : lookup(t, URGENCY_KEYS, urgency)
+}
+
+/** 심각도 값 → 사전 키. 심각도 선택지(초안 화면)도 이 표를 쓴다 */
+export const SEVERITY_KEYS: Record<'HIGH' | 'MEDIUM' | 'LOW', MessageKey> = {
+  HIGH: 'severity.HIGH',
+  MEDIUM: 'severity.MEDIUM',
+  LOW: 'severity.LOW',
 }
 
 /** 티켓의 심각도 제안. 모르는 값은 받은 그대로 보여 준다. */
-export function severityLabel(severity: Severity): string {
-  const name =
-    severity === 'HIGH' ? '높음' : severity === 'MEDIUM' ? '중간' : severity === 'LOW' ? '낮음' : severity
-  return `심각도 제안: ${name}`
+export function severityLabel(t: Translate, severity: Severity): string {
+  return t('severity.suggestion', { name: lookup(t, SEVERITY_KEYS, severity) })
 }
 
-export function typeLabel(type: TypeLabel | null): string {
-  switch (type) {
-    case 'BUG':
-      return '버그'
-    case 'ACCOUNT':
-      return '계정·정지'
-    case 'REPORT':
-      return '신고 관련'
-    case 'OTHER':
-      return '그 외'
-    default:
-      return NO_TYPE
-  }
+const TYPE_KEYS: Record<TypeLabel, MessageKey> = {
+  BUG: 'type.BUG',
+  ACCOUNT: 'type.ACCOUNT',
+  REPORT: 'type.REPORT',
+  OTHER: 'type.OTHER',
 }
 
-const HOLD_REASON_LABELS: Record<HoldReason, string> = {
-  SYMPTOM_UNKNOWN: '증상 불명',
-  STAGE_UNKNOWN: '발생 단계 불명',
-  APP_UNKNOWN: '앱 불명',
-  INVALID_OUTPUT: '출력 검증 실패',
-  PROCESS_FAILED: '처리 실패',
-}
-export function holdReasonLabel(reason: HoldReason): string {
-  return HOLD_REASON_LABELS[reason] ?? reason
+export function typeLabel(t: Translate, type: TypeLabel | null): string {
+  return type === null ? t('common.noType') : lookup(t, TYPE_KEYS, type)
 }
 
-const UPDATE_STATUS_LABELS: Record<UpdateStatus, string> = {
-  PLANNED: '예정',
-  WATCHING: '출시됨(감시 중)',
-  CLOSED: '마감',
-  DATE_UNKNOWN: '출시일 알 수 없음',
+const HOLD_REASON_KEYS: Record<HoldReason, MessageKey> = {
+  SYMPTOM_UNKNOWN: 'holdReason.SYMPTOM_UNKNOWN',
+  STAGE_UNKNOWN: 'holdReason.STAGE_UNKNOWN',
+  APP_UNKNOWN: 'holdReason.APP_UNKNOWN',
+  INVALID_OUTPUT: 'holdReason.INVALID_OUTPUT',
+  PROCESS_FAILED: 'holdReason.PROCESS_FAILED',
 }
-export function updateStatusLabel(status: UpdateStatus): string {
-  return UPDATE_STATUS_LABELS[status] ?? status
-}
-
-const ISSUE_STATUS_LABELS: Record<IssueStatus, string> = {
-  OPEN: '열림',
-  TICKET_APPROVED: '티켓 승인됨',
-  RESOLVED: '수정됨',
-  ANSWERED: '답변 완료',
-}
-export function issueStatusLabel(status: IssueStatus): string {
-  return ISSUE_STATUS_LABELS[status] ?? status
+export function holdReasonLabel(t: Translate, reason: HoldReason): string {
+  return lookup(t, HOLD_REASON_KEYS, reason)
 }
 
-const DRAFT_STATUS_LABELS: Record<DraftStatus, string> = {
-  PENDING: '승인 대기',
-  APPROVED: '승인됨',
-  REJECTED: '반려됨',
-  CANCELLED: '취소됨',
+const UPDATE_STATUS_KEYS: Record<UpdateStatus, MessageKey> = {
+  PLANNED: 'updateStatus.PLANNED',
+  WATCHING: 'updateStatus.WATCHING',
+  CLOSED: 'updateStatus.CLOSED',
+  DATE_UNKNOWN: 'updateStatus.DATE_UNKNOWN',
 }
-export function draftStatusLabel(status: DraftStatus): string {
-  return DRAFT_STATUS_LABELS[status] ?? status
-}
-
-const DRAFT_KIND_LABELS: Record<DraftKind, string> = {
-  TICKET: '개발팀 티켓 초안',
-  QUESTION: '확인 질문 초안',
-}
-export function draftKindLabel(kind: DraftKind): string {
-  return DRAFT_KIND_LABELS[kind] ?? kind
+export function updateStatusLabel(t: Translate, status: UpdateStatus): string {
+  return lookup(t, UPDATE_STATUS_KEYS, status)
 }
 
-const BASIS_TYPE_LABELS: Record<BasisType, string> = {
-  PAST_ISSUE: '지난 이슈',
-  MANUAL: '매뉴얼상 점검',
-  NONE: '근거 없음: 일반 점검',
+const ISSUE_STATUS_KEYS: Record<IssueStatus, MessageKey> = {
+  OPEN: 'issueStatus.OPEN',
+  TICKET_APPROVED: 'issueStatus.TICKET_APPROVED',
+  RESOLVED: 'issueStatus.RESOLVED',
+  ANSWERED: 'issueStatus.ANSWERED',
 }
-export function basisTypeLabel(basis: BasisType): string {
-  return BASIS_TYPE_LABELS[basis] ?? basis
-}
-
-const PREP_CARD_STATUS_LABELS: Record<PrepCardStatus, string> = {
-  IN_PROGRESS: '진행 중',
-  READY: '준비됨',
-  REJECTED: '반려됨',
-}
-export function prepCardStatusLabel(status: PrepCardStatus): string {
-  return PREP_CARD_STATUS_LABELS[status] ?? status
+export function issueStatusLabel(t: Translate, status: IssueStatus): string {
+  return lookup(t, ISSUE_STATUS_KEYS, status)
 }
 
-export function langLabel(lang: Lang): string {
-  return lang === 'ja' ? '일본어' : lang === 'ko' ? '한국어' : lang
+const DRAFT_STATUS_KEYS: Record<DraftStatus, MessageKey> = {
+  PENDING: 'draftStatus.PENDING',
+  APPROVED: 'draftStatus.APPROVED',
+  REJECTED: 'draftStatus.REJECTED',
+  CANCELLED: 'draftStatus.CANCELLED',
+}
+export function draftStatusLabel(t: Translate, status: DraftStatus): string {
+  return lookup(t, DRAFT_STATUS_KEYS, status)
 }
 
-// 변경 항목 종류의 한국어 이름은 문서에 없어 임시로 정했다. 모르는 값은 그대로 보여 준다.
-const CHANGE_KIND_LABELS: Record<string, string> = {
-  GACHA: '가챠',
-  EVENT: '이벤트',
-  FEATURE: '기능',
-  BUGFIX: '버그 수정',
+const DRAFT_KIND_KEYS: Record<DraftKind, MessageKey> = {
+  TICKET: 'draftKind.TICKET',
+  QUESTION: 'draftKind.QUESTION',
 }
-export function changeKindLabel(kind: string): string {
-  return CHANGE_KIND_LABELS[kind] ?? kind
+export function draftKindLabel(t: Translate, kind: DraftKind): string {
+  return lookup(t, DRAFT_KIND_KEYS, kind)
+}
+
+const BASIS_TYPE_KEYS: Record<BasisType, MessageKey> = {
+  PAST_ISSUE: 'basisType.PAST_ISSUE',
+  MANUAL: 'basisType.MANUAL',
+  NONE: 'basisType.NONE',
+}
+export function basisTypeLabel(t: Translate, basis: BasisType): string {
+  return lookup(t, BASIS_TYPE_KEYS, basis)
+}
+
+const PREP_CARD_STATUS_KEYS: Record<PrepCardStatus, MessageKey> = {
+  IN_PROGRESS: 'prepCardStatus.IN_PROGRESS',
+  READY: 'prepCardStatus.READY',
+  REJECTED: 'prepCardStatus.REJECTED',
+}
+export function prepCardStatusLabel(t: Translate, status: PrepCardStatus): string {
+  return lookup(t, PREP_CARD_STATUS_KEYS, status)
+}
+
+const LANG_KEYS: Record<string, MessageKey> = { ko: 'lang.ko', ja: 'lang.ja' }
+/** 글의 언어 이름 */
+export function langLabel(t: Translate, lang: Lang): string {
+  return lookup(t, LANG_KEYS, lang)
+}
+
+// 변경 항목 종류의 이름은 문서에 없어 임시로 정했다. 모르는 값은 그대로 보여 준다.
+const CHANGE_KIND_KEYS: Record<string, MessageKey> = {
+  GACHA: 'changeKind.GACHA',
+  EVENT: 'changeKind.EVENT',
+  FEATURE: 'changeKind.FEATURE',
+  BUGFIX: 'changeKind.BUGFIX',
+}
+export function changeKindLabel(t: Translate, kind: string): string {
+  return lookup(t, CHANGE_KIND_KEYS, kind)
 }

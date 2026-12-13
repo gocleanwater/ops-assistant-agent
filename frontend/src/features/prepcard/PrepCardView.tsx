@@ -8,12 +8,13 @@ import { EmptyNote } from '@/components/Page'
 import { ListRow, RowList } from '@/components/ListRow'
 import { basisTypeLabel, draftStatusLabel } from '@/lib/labels'
 import { itemPath } from './itemPath'
-import { NO_ITEMS } from './text'
+import { useT } from '@/i18n'
 
 export function PrepCardView({ card, packageId }: { card: RegisteredPrepCard; packageId: string }) {
-  if (card.items.length === 0) return <EmptyNote>{NO_ITEMS}</EmptyNote>
+  const t = useT()
+  if (card.items.length === 0) return <EmptyNote>{t('prep.noItems')}</EmptyNote>
   return (
-    <RowList label="변경 항목">
+    <RowList label={t('prep.itemListLabel')}>
       {card.items.map((item) => (
         <ListRow
           key={item.id}
@@ -22,8 +23,8 @@ export function PrepCardView({ card, packageId }: { card: RegisteredPrepCard; pa
           badges={item.status === 'PENDING' ? <DraftStatusBadge status={item.status} /> : undefined}
           meta={
             <span className="flex flex-wrap items-center gap-x-3">
-              <span>{basisTypeLabel(item.basisType)}</span>
-              {item.status !== 'PENDING' && <span>{draftStatusLabel(item.status)}</span>}
+              <span>{basisTypeLabel(t, item.basisType)}</span>
+              {item.status !== 'PENDING' && <span>{draftStatusLabel(t, item.status)}</span>}
             </span>
           }
         />

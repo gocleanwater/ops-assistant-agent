@@ -13,14 +13,8 @@ import { rejectBlockReason } from '@/features/drafts/decision'
 import { EditableText } from '@/features/drafts/fields'
 import { canDecide, changedEditable, decisionKeyOf, fieldText, type EditableKey, type ItemEdits } from './editable'
 import { PrepItemRecord } from './PrepItemRecord'
-import {
-  ALREADY_DECIDED_CODE,
-  ALREADY_DECIDED_ITEM_MESSAGE,
-  EDITABLE_KEYS,
-  FIELD_LABELS,
-  NOT_REGISTERED_CODE,
-  TRANSLATION_CHECK_NOTE,
-} from './text'
+import { ALREADY_DECIDED_CODE, EDITABLE_KEYS, FIELD_LABEL_KEYS, NOT_REGISTERED_CODE } from './text'
+import { useT } from '@/i18n'
 
 type Notice =
   | { kind: 'alreadyDecided' }
@@ -50,6 +44,7 @@ export function PrepItemDecision({
   edits: ItemEdits
   onEditsChange: (edits: ItemEdits) => void
 }) {
+  const t = useT()
   const decide = useDecidePrepCardItem(packageId, updateId)
   const meta = useMeta()
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -121,7 +116,7 @@ export function PrepItemDecision({
   }
 
   function reject() {
-    if (rejectBlockReason(reasonCode, reasonText) !== null) return
+    if (rejectBlockReason(t, reasonCode, reasonText) !== null) return
     void submit('REJECT', {
       action: 'REJECT',
       rejectReasonCode: reasonCode,
@@ -135,7 +130,7 @@ export function PrepItemDecision({
       className="min-w-0 space-y-4 break-words"
     >
       {notice?.kind === 'alreadyDecided' && (
-        <Callout role="alert">{ALREADY_DECIDED_ITEM_MESSAGE}</Callout>
+        <Callout role="alert">{t('prep.alreadyDecidedItemMessage')}</Callout>
       )}
       {notice?.kind === 'message' && (
         <Callout tone="orange" role="alert">
@@ -152,14 +147,14 @@ export function PrepItemDecision({
             {EDITABLE_KEYS.map((key) => (
               <EditableText
                 key={key}
-                label={FIELD_LABELS[key]}
+                label={t(FIELD_LABEL_KEYS[key])}
                 value={value(key)}
                 onChange={(next) => onChange(key, next)}
                 disabled={decide.isPending}
                 multiline={!SINGLE_LINE_KEYS.includes(key)}
                 rows={4}
                 lang={key === 'answerTemplateJa' ? 'ja' : undefined}
-                note={key === 'answerTemplateJaKo' && translationStale ? TRANSLATION_CHECK_NOTE : undefined}
+                note={key === 'answerTemplateJaKo' && translationStale ? t('prep.translationCheckNote') : undefined}
               />
             ))}
           </div>

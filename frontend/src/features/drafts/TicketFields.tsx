@@ -5,24 +5,15 @@ import { SyntheticBadge } from '@/components/Badge'
 import { CountLines } from '@/components/CountLines'
 import { StaleNote } from '@/components/Feedback'
 import { PostRow } from '@/components/PostRow'
-import { ESTIMATED_DATE_NOTE, VERSION_UNKNOWN } from '@/lib/labels'
-import {
-  BASE_DATE_PREFIX,
-  BASE_UPDATE_PREFIX,
-  EDITABLE_FIELDS_NOTE,
-  NO_AFFECTED_VERSIONS,
-  NO_RELATED_CHANGE,
-  NO_REPRESENTATIVE_POSTS,
-  SEVERITY_OPTIONS,
-  TICKET_FIELD_LABELS as L,
-  affectedVersionLine,
-} from './constants'
+import { SEVERITY_OPTIONS, TICKET_FIELD_LABEL_KEYS as L, affectedVersionLine } from './constants'
 import { ClauseList, EditableSelect, EditableText, LockedField, LockedGroup } from './fields'
+import { useT, type Translate } from '@/i18n'
 
 /** 받은 심각도가 세 값이 아니면 그 값도 선택지에 넣는다 */
-function severityOptions(current: string) {
-  if (SEVERITY_OPTIONS.some((option) => option.value === current)) return SEVERITY_OPTIONS
-  return [...SEVERITY_OPTIONS, { value: current, label: current }]
+function severityOptions(t: Translate, current: string): { value: string; label: string }[] {
+  const options = SEVERITY_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }))
+  if (options.some((option) => option.value === current)) return options
+  return [...options, { value: current, label: current }]
 }
 
 export function TicketFields({
@@ -36,20 +27,21 @@ export function TicketFields({
   onChange: (key: string, value: string) => void
   disabled: boolean
 }) {
+  const t = useT()
   const { locked } = draft
   const stale = draft.narrativeStale ? <StaleNote /> : null
   return (
     <div className="min-w-0 space-y-5">
-      <div role="group" aria-label={EDITABLE_FIELDS_NOTE} className="min-w-0 space-y-4">
+      <div role="group" aria-label={t('draft.editableFieldsNote')} className="min-w-0 space-y-4">
         {stale}
         <EditableText
-          label={L.title}
+          label={t(L.title)}
           value={value('title')}
           onChange={(v) => onChange('title', v)}
           disabled={disabled}
         />
         <EditableText
-          label={L.symptom}
+          label={t(L.symptom)}
           value={value('symptom')}
           onChange={(v) => onChange('symptom', v)}
           disabled={disabled}
@@ -57,7 +49,7 @@ export function TicketFields({
           rows={5}
         />
         <EditableText
-          label={L.reproHints}
+          label={t(L.reproHints)}
           value={value('reproHints')}
           onChange={(v) => onChange('reproHints', v)}
           disabled={disabled}
@@ -65,15 +57,15 @@ export function TicketFields({
           rows={4}
         />
         <EditableSelect
-          label={L.severity}
+          label={t(L.severity)}
           value={value('severity')}
-          options={severityOptions(value('severity'))}
+          options={severityOptions(t, value('severity'))}
           onChange={(v) => onChange('severity', v)}
           disabled={disabled}
         />
         {stale}
         <EditableText
-          label={L.severityReason}
+          label={t(L.severityReason)}
           value={value('severityReason')}
           onChange={(v) => onChange('severityReason', v)}
           disabled={disabled}
@@ -83,35 +75,35 @@ export function TicketFields({
       </div>
 
       <LockedGroup>
-        <LockedField label={L.affectedVersions}>
+        <LockedField label={t(L.affectedVersions)}>
           {locked.affectedVersions.length === 0 ? (
-            <p className="text-faint">{NO_AFFECTED_VERSIONS}</p>
+            <p className="text-faint">{t('draft.noAffectedVersions')}</p>
           ) : (
             <ul className="space-y-0.5">
               {locked.affectedVersions.map((row) => (
-                <li key={row.version ?? VERSION_UNKNOWN}>
-                  {affectedVersionLine(row.version ?? VERSION_UNKNOWN, row.count)}
+                <li key={row.version ?? t('common.versionUnknown')}>
+                  {affectedVersionLine(t, row.version ?? t('common.versionUnknown'), row.count)}
                 </li>
               ))}
             </ul>
           )}
         </LockedField>
 
-        <LockedField label={L.beforeAfter}>
+        <LockedField label={t(L.beforeAfter)}>
           <CountLines counts={locked.beforeAfter} showVersionUnknown />
           {locked.baseUpdate && (
             <p className="mt-1 text-xs text-sub">
-              {BASE_UPDATE_PREFIX} {locked.baseUpdate.label} · {BASE_DATE_PREFIX}{' '}
+              {t('draft.baseUpdatePrefix')} {locked.baseUpdate.label} · {t('draft.baseDatePrefix')}{' '}
               {locked.baseUpdate.baseDate}
-              {locked.baseUpdate.baseDateEstimated && ` · ${ESTIMATED_DATE_NOTE}`}
+              {locked.baseUpdate.baseDateEstimated && ` · ${t('common.estimatedDateNote')}`}
             </p>
           )}
           {locked.baseDateNote && <p className="text-xs text-sub">{locked.baseDateNote}</p>}
         </LockedField>
 
-        <LockedField label={L.representativePosts} folded>
+        <LockedField label={t(L.representativePosts)} folded>
           {locked.representativePosts.length === 0 ? (
-            <p className="text-faint">{NO_REPRESENTATIVE_POSTS}</p>
+            <p className="text-faint">{t('draft.noRepresentativePosts')}</p>
           ) : (
             <div className="divide-y divide-line">
               {locked.representativePosts.map((post) => (
@@ -121,18 +113,18 @@ export function TicketFields({
           )}
         </LockedField>
 
-        <LockedField label={L.relatedChangeItem}>
+        <LockedField label={t(L.relatedChangeItem)}>
           {locked.relatedChangeItem ? (
             <span className="flex flex-wrap items-center gap-1.5">
               <span>{locked.relatedChangeItem.title}</span>
               {locked.relatedChangeItem.synthetic && <SyntheticBadge />}
             </span>
           ) : (
-            <p className="text-faint">{NO_RELATED_CHANGE}</p>
+            <p className="text-faint">{t('draft.noRelatedChange')}</p>
           )}
         </LockedField>
 
-        <LockedField label={L.clauses} folded>
+        <LockedField label={t(L.clauses)} folded>
           <ClauseList clauses={locked.clauses} />
         </LockedField>
       </LockedGroup>

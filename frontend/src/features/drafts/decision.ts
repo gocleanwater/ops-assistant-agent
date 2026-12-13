@@ -1,11 +1,12 @@
 // 결정 요청을 만드는 데 쓰는 순수 함수 (04-api 1.4)
 
-import { OTHER_REJECT_CODE, REJECT_REASON_MISSING, REJECT_TEXT_MISSING } from './constants'
+import type { Translate } from '@/i18n'
+import { OTHER_REJECT_CODE } from './constants'
 
 /** 반려를 확정할 수 없는 이유. 확정할 수 있으면 null */
-export function rejectBlockReason(code: string, text: string): string | null {
-  if (code === '') return REJECT_REASON_MISSING
-  if (code === OTHER_REJECT_CODE && text.trim() === '') return REJECT_TEXT_MISSING
+export function rejectBlockReason(t: Translate, code: string, text: string): string | null {
+  if (code === '') return t('draft.rejectReasonMissing')
+  if (code === OTHER_REJECT_CODE && text.trim() === '') return t('draft.rejectTextMissing')
   return null
 }
 

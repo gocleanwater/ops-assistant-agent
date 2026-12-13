@@ -7,10 +7,7 @@ import { Page, SectionLabel } from '@/components/Page'
 import { IssueRow } from './IssueRow'
 import { QuietUpdateRow, UpdateGroup } from './UpdateRow'
 import { useTimeline } from './useTimeline'
-
-export const ISSUES_TITLE = '이슈'
-export const UNBOUND_ISSUES_LABEL = '업데이트에 묶이지 않은 이슈'
-export const QUIET_UPDATES_LABEL = '이슈가 없는 업데이트'
+import { useT } from '@/i18n'
 
 /**
  * 이슈 목록 화면 (앱 첫 화면, 02-functional-spec 5.2의 타임라인).
@@ -18,6 +15,7 @@ export const QUIET_UPDATES_LABEL = '이슈가 없는 업데이트'
  * 이슈가 없는 업데이트는 순서를 지킨 채 맨 아래 "이슈가 없는 업데이트" 접기 안에 한 줄씩 둔다.
  */
 export function IssueListRoute() {
+  const t = useT()
   const { packageId = '' } = useParams()
   const timeline = useTimeline(packageId)
 
@@ -37,15 +35,15 @@ export function IssueListRoute() {
         {timeline.isError && (
           <ErrorNotice error={timeline.error} onRetry={() => void timeline.refetch()} />
         )}
-        <section aria-label="업데이트 목록" className="space-y-8">
+        <section aria-label={t('issueListRoute.updatesLabel')} className="space-y-8">
           {withIssues.map((update) => (
             <UpdateGroup key={update.id} packageId={packageId} update={update} />
           ))}
         </section>
 
         {data.unboundIssues.length > 0 && (
-          <section aria-label={UNBOUND_ISSUES_LABEL} className="space-y-1">
-            <SectionLabel className="px-3">{UNBOUND_ISSUES_LABEL}</SectionLabel>
+          <section aria-label={t('issueListRoute.unboundIssuesLabel')} className="space-y-1">
+            <SectionLabel className="px-3">{t('issueListRoute.unboundIssuesLabel')}</SectionLabel>
             <RowList>
               {data.unboundIssues.map((issue) => (
                 <IssueRow key={issue.id} packageId={packageId} issue={issue} />
@@ -55,8 +53,8 @@ export function IssueListRoute() {
         )}
 
         {quiet.length > 0 && (
-          <Disclosure summary={QUIET_UPDATES_LABEL} className="border-t border-line pt-3">
-            <ul aria-label={QUIET_UPDATES_LABEL} className="divide-y divide-line">
+          <Disclosure summary={t('issueListRoute.quietUpdatesLabel')} className="border-t border-line pt-3">
+            <ul aria-label={t('issueListRoute.quietUpdatesLabel')} className="divide-y divide-line">
               {quiet.map((update) => (
                 <QuietUpdateRow key={update.id} update={update} />
               ))}
@@ -67,5 +65,5 @@ export function IssueListRoute() {
     )
   }
 
-  return <Page title={ISSUES_TITLE}>{body}</Page>
+  return <Page title={t('issueListRoute.issuesTitle')}>{body}</Page>
 }

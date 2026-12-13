@@ -28,6 +28,7 @@ import type {
   StepCompleted,
   Timeline,
 } from './types'
+import { ko } from '@/i18n/ko'
 
 /** 서버에 닿지 못했을 때(응답 없음) 쓰는 코드. 04-api의 오류 코드가 아니다. */
 export const NETWORK_ERROR_CODE = 'NETWORK'
@@ -39,8 +40,11 @@ export type ApiErrorCode =
   | typeof NETWORK_ERROR_CODE
   | typeof UNKNOWN_ERROR_CODE
 
-/** 조회 실패 기본 문구 (기능명세서 5.6) */
-export const LOAD_FAILED_MESSAGE = '불러오지 못했습니다. 다시 시도해 주세요.'
+/**
+ * 조회 실패 기본 문구 (기능명세서 5.6). 요청 계층은 화면 언어를 모르므로 한국어 사전 값을 넣는다.
+ * 화면(ErrorNotice)은 NETWORK·UNKNOWN 코드를 보고 화면 언어의 문구로 바꿔 보여 준다.
+ */
+export const LOAD_FAILED_MESSAGE: string = ko['error.loadFailedMessage']
 
 /** 모든 API 실패는 이 오류로 던진다. message는 화면에 그대로 보여 줄 수 있는 한국어 문장이다. */
 export class ApiError extends Error {
@@ -93,6 +97,12 @@ export interface ApiClient {
   getIssuePosts(issueId: string, query?: IssuePostsQuery): Promise<PostPage>
   getHolds(packageId: string, query?: PageQuery): Promise<PostPage>
   getUngrouped(packageId: string, query?: PageQuery): Promise<PostPage>
+  /**
+   * 묶지 않은 글(NOT_GROUPED) 전부. 긴급도와 상관없이, 그 외로 닫은 글도 들어간다.
+   * 계약에 없는 목록이라 가짜 응답 모드에서만 보인다. 실제 서버에서 쓰려면 04-api 변경이 먼저다.
+   * 그래서 선택 메서드로 두고 http 구현은 만들지 않는다. 화면은 이 메서드가 있을 때만 탭을 그린다.
+   */
+  getNotGrouped?(packageId: string, query?: PageQuery): Promise<PostPage>
   getIssueOptions(packageId: string): Promise<IssueOptions>
   movePost(postId: string, request: MoveRequest): Promise<MoveResponse>
   /** clauseId의 `#`은 구현이 `%23`으로 바꿔 보낸다 */

@@ -16,34 +16,29 @@ import { ApproveAllButton } from './ApproveAllButton'
 import { decisionKeyOf, editsOf, itemsWithUnsavedEdits, type UnsavedEdits } from './editable'
 import { PrepCardView } from './PrepCardView'
 import { PrepItemScreen } from './PrepItemScreen'
-import {
-  BACK_TO_ITEM_LIST,
-  BACK_TO_PREP_CARDS,
-  CARD_STATUS_PREFIX,
-  ITEM_PARAM,
-  NOT_REGISTERED_NOTICE,
-  PREP_CARD_REGION,
-  basisAtText,
-} from './text'
+import { ITEM_PARAM, basisAtText } from './text'
+import { useT } from '@/i18n'
 
 function CardMeta({ card }: { card: RegisteredPrepCard }) {
+  const t = useT()
   return (
     <>
-      <span>{CARD_STATUS_PREFIX}</span>
-      <Badge tone={card.status === 'READY' ? 'blue' : 'gray'}>{prepCardStatusLabel(card.status)}</Badge>
+      <span>{t('prep.cardStatusPrefix')}</span>
+      <Badge tone={card.status === 'READY' ? 'blue' : 'gray'}>{prepCardStatusLabel(t, card.status)}</Badge>
       {card.synthetic && <SyntheticBadge />}
-      <span className="tabular-nums">{basisAtText(formatDateTime(card.basisAt))}</span>
+      <span className="tabular-nums">{basisAtText(t, formatDateTime(card.basisAt))}</span>
     </>
   )
 }
 
 export function PrepCardRoute() {
+  const t = useT()
   const { packageId = '', updateId = '' } = useParams()
   const [searchParams] = useSearchParams()
   const query = usePrepCard(updateId)
   const card = query.data
   const refetching = query.isFetching
-  const listBack = { to: prepCardsPath(packageId), label: BACK_TO_PREP_CARDS }
+  const listBack = { to: prepCardsPath(packageId), label: t('prep.backToPrepCards') }
 
   // 항목에서 고친 글은 이 라우트가 들고 있다. 목록에 다녀와도 남고, 다른 업데이트의 카드로 가면 버린다.
   const [unsaved, setUnsaved] = useState<UnsavedEdits>({})
@@ -56,7 +51,7 @@ export function PrepCardRoute() {
   if (query.isError && !card) {
     return (
       <Page back={listBack}>
-        <PageRegion label={PREP_CARD_REGION}>
+        <PageRegion label={t('prep.prepCardRegion')}>
           <ErrorNotice error={query.error} onRetry={() => void query.refetch()} />
         </PageRegion>
       </Page>
@@ -65,7 +60,7 @@ export function PrepCardRoute() {
   if (!card) {
     return (
       <Page back={listBack}>
-        <PageRegion label={PREP_CARD_REGION}>
+        <PageRegion label={t('prep.prepCardRegion')}>
           <LoadingBlock />
         </PageRegion>
       </Page>
@@ -75,8 +70,8 @@ export function PrepCardRoute() {
     // 등록은 준비 카드 목록의 버튼이 한다. 여기서는 등록 요청을 보내지 않는다.
     return (
       <Page back={listBack}>
-        <PageRegion label={PREP_CARD_REGION}>
-          <p className="text-sm break-words text-faint">{NOT_REGISTERED_NOTICE}</p>
+        <PageRegion label={t('prep.prepCardRegion')}>
+          <p className="text-sm break-words text-faint">{t('prep.notRegisteredNotice')}</p>
         </PageRegion>
       </Page>
     )
@@ -89,7 +84,7 @@ export function PrepCardRoute() {
     return (
       <Page
         title={selected.changeItem.title}
-        back={{ to: prepCardPath(packageId, updateId), label: BACK_TO_ITEM_LIST }}
+        back={{ to: prepCardPath(packageId, updateId), label: t('prep.backToItemList') }}
         meta={<span>{card.updateLabel}</span>}
       >
         {/* 항목이 바뀌면 반려 사유 같은 화면 상태는 처음부터 다시 만든다. 고친 글은 위 unsaved에 남는다 */}
@@ -125,7 +120,7 @@ export function PrepCardRoute() {
         />
       }
     >
-      <PageRegion label={PREP_CARD_REGION}>
+      <PageRegion label={t('prep.prepCardRegion')}>
         <PrepCardView card={card} packageId={packageId} />
       </PageRegion>
     </Page>

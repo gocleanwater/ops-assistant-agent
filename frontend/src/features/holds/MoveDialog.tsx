@@ -1,5 +1,4 @@
 import { useId, useRef, useState } from 'react'
-import { isApiError } from '@/api/client'
 import { useIssueOptions, useMovePost } from '@/api/hooks'
 import type { Post } from '@/api/types'
 import { Badge } from '@/components/Badge'
@@ -7,34 +6,11 @@ import { Button } from '@/components/Button'
 import { Callout } from '@/components/Callout'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { Modal } from '@/components/Modal'
-import {
-  CANCEL_LABEL,
-  CONFIRM_LABEL,
-  CURRENT_ISSUE_NOTE,
-  EMPTY_ISSUE_NOTE,
-  ISSUE_LIST_EMPTY,
-  ISSUE_LIST_LABEL,
-  MOVE_DIALOG_TITLE,
-  MOVE_FAILED_MESSAGE,
-  MOVE_TARGET,
-  NEW_ISSUE_LABEL,
-  NEW_ISSUE_TITLE_HINT,
-  NEW_ISSUE_TITLE_LABEL,
-  NEW_ISSUE_TITLE_MAX,
-  NEW_ISSUE_TITLE_MISSING,
-  OTHER_DESCRIPTION,
-  OTHER_LABEL,
-  SENDING_LABEL,
-  VISITOR_ISSUE_NOTE,
-} from './constants'
+import { MOVE_TARGET, NEW_ISSUE_TITLE_MAX } from './constants'
 import { buildMoveRequest, validNewTitle, type MoveChoice } from './moveChoice'
-import {
-  CLOSED_AS_OTHER_TEXT,
-  movedToIssueText,
-  movedToNewIssueText,
-  resultFrom,
-  type MoveResult,
-} from './moveResult'
+import { movedToIssueText, movedToNewIssueText, resultFrom, type MoveResult } from './moveResult'
+import { useT } from '@/i18n'
+import { apiErrorText } from '@/lib/errorText'
 
 const INPUT_CLASSES =
   'block w-full min-w-0 rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm text-ink'
@@ -59,6 +35,7 @@ export function MoveDialog({
   /** 옮기기에 성공했을 때 결과 한 줄을 받는다. 이어서 창은 닫힌다 */
   onMoved?: (result: MoveResult) => void
 }) {
+  const t = useT()
   const groupName = useId()
   const titleId = useId()
   const titleHintId = useId()
@@ -85,12 +62,12 @@ export function MoveDialog({
       { postId: post.id, request },
       {
         onSuccess: (response) => {
-          let message = CLOSED_AS_OTHER_TEXT
+          let message = t('holds.closedAsOtherText')
           if (request.target === MOVE_TARGET.ISSUE) {
             const found = options.data?.items.find((item) => item.id === request.issueId)
-            message = movedToIssueText(found?.title ?? request.issueId)
+            message = movedToIssueText(t, found?.title ?? request.issueId)
           } else if (request.target === MOVE_TARGET.NEW_ISSUE) {
-            message = movedToNewIssueText(request.title)
+            message = movedToNewIssueText(t, request.title)
           }
           onMoved?.(resultFrom(message, response))
           onClose()
@@ -105,16 +82,16 @@ export function MoveDialog({
   const items = options.data?.items ?? []
 
   return (
-    <Modal title={MOVE_DIALOG_TITLE} open onClose={onClose} dismissible={!pending}>
+    <Modal title={t('holds.moveDialogTitle')} open onClose={onClose} dismissible={!pending}>
       <div className="min-w-0 space-y-3">
         <fieldset className="min-w-0 space-y-2" disabled={pending}>
-          <legend className="mb-1 text-xs text-sub">{ISSUE_LIST_LABEL}</legend>
+          <legend className="mb-1 text-xs text-sub">{t('holds.issueListLabel')}</legend>
           {options.isError ? (
             <ErrorNotice error={options.error} onRetry={() => void options.refetch()} />
           ) : !options.data ? (
             <LoadingBlock />
           ) : items.length === 0 ? (
-            <p className="text-sm text-faint">{ISSUE_LIST_EMPTY}</p>
+            <p className="text-sm text-faint">{t('holds.issueListEmpty')}</p>
           ) : (
             items.map((item) => {
               const current = item.id === post.issueId
@@ -130,9 +107,9 @@ export function MoveDialog({
                   />
                   <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 break-words">
                     <span>{item.title}</span>
-                    {item.origin === 'VISITOR' && <Badge tone="info">{VISITOR_ISSUE_NOTE}</Badge>}
-                    {item.empty && <Badge>{EMPTY_ISSUE_NOTE}</Badge>}
-                    {current && <Badge>{CURRENT_ISSUE_NOTE}</Badge>}
+                    {item.origin === 'VISITOR' && <Badge tone="info">{t('holds.visitorIssueNote')}</Badge>}
+                    {item.empty && <Badge>{t('holds.emptyIssueNote')}</Badge>}
+                    {current && <Badge>{t('holds.currentIssueNote')}</Badge>}
                   </span>
                 </label>
               )
@@ -147,12 +124,12 @@ export function MoveDialog({
               checked={choice?.kind === MOVE_TARGET.NEW_ISSUE}
               onChange={() => select({ kind: MOVE_TARGET.NEW_ISSUE })}
             />
-            <span>{NEW_ISSUE_LABEL}</span>
+            <span>{t('holds.newIssueLabel')}</span>
           </label>
           {choice?.kind === MOVE_TARGET.NEW_ISSUE && (
             <div className="space-y-1 pl-6">
               <label htmlFor={titleId} className="block text-xs text-sub">
-                {NEW_ISSUE_TITLE_LABEL}
+                {t('holds.newIssueTitleLabel')}
               </label>
               <input
                 id={titleId}
@@ -167,8 +144,8 @@ export function MoveDialog({
                 className={INPUT_CLASSES}
               />
               <p id={titleHintId} className="text-xs text-sub">
-                <span>{NEW_ISSUE_TITLE_HINT}</span>
-                {titleMissing && <span className="ml-2 text-danger">{NEW_ISSUE_TITLE_MISSING}</span>}
+                <span>{t('holds.newIssueTitleHint')}</span>
+                {titleMissing && <span className="ml-2 text-danger">{t('holds.newIssueTitleMissing')}</span>}
               </p>
             </div>
           )}
@@ -183,8 +160,8 @@ export function MoveDialog({
                 onChange={() => select({ kind: MOVE_TARGET.OTHER })}
               />
               <span className="min-w-0 space-y-0.5 break-words">
-                <span className="block">{OTHER_LABEL}</span>
-                <span className="block text-xs text-sub">{OTHER_DESCRIPTION}</span>
+                <span className="block">{t('holds.otherLabel')}</span>
+                <span className="block text-xs text-sub">{t('holds.otherDescription')}</span>
               </span>
             </label>
           )}
@@ -192,16 +169,16 @@ export function MoveDialog({
 
         {move.isError && (
           <Callout tone="red" role="alert">
-            {isApiError(move.error) ? move.error.message : MOVE_FAILED_MESSAGE}
+            {apiErrorText(t, move.error) ?? t('holds.moveFailedMessage')}
           </Callout>
         )}
 
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button disabled={pending} onClick={onClose}>
-            {CANCEL_LABEL}
+            {t('holds.cancelLabel')}
           </Button>
           <Button variant="primary" disabled={pending || request === null} onClick={confirm}>
-            {pending ? SENDING_LABEL : CONFIRM_LABEL}
+            {pending ? t('holds.sendingLabel') : t('holds.confirmLabel')}
           </Button>
         </div>
       </div>

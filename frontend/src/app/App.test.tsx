@@ -1,11 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ko } from '@/i18n'
 import { ApiError, type ApiClient } from '@/api/client'
 import { PACKAGE_ID } from '@/api/mock/fixtures'
-import { DEFAULT_BANNER } from '@/lib/labels'
 import { renderApp } from '@/test/renderApp'
 import { SLOW_FETCH_MS } from './useServerWakeNotice'
-import { WAKE_NOTICE } from './Sidebar'
 
 let restore: (() => void) | undefined
 afterEach(() => {
@@ -126,11 +125,11 @@ describe('메뉴 단과 틀', () => {
   it('조회가 5초 넘게 끝나지 않으면 서버 깨우는 중 안내', async () => {
     vi.useFakeTimers()
     open(`/apps/${PACKAGE_ID}`, (api) => ({ ...api, getMeta: () => new Promise(() => {}) }))
-    expect(screen.queryByText(WAKE_NOTICE)).toBeNull()
+    expect(screen.queryByText(ko['nav.wakeNotice'])).toBeNull()
     await act(async () => {
       vi.advanceTimersByTime(SLOW_FETCH_MS + 10)
     })
-    expect(screen.getByText(WAKE_NOTICE)).toBeInTheDocument()
+    expect(screen.getByText(ko['nav.wakeNotice'])).toBeInTheDocument()
   })
 
   it('깨우는 중 안내는 처음부터 DOM에 있는 role="status" 영역 안에 글자로 들어간다', async () => {
@@ -144,20 +143,20 @@ describe('메뉴 단과 틀', () => {
       vi.advanceTimersByTime(SLOW_FETCH_MS + 10)
     })
     expect(screen.getByTestId('wake-notice')).toBe(status)
-    expect(status).toHaveTextContent(WAKE_NOTICE)
+    expect(status).toHaveTextContent(ko['nav.wakeNotice'])
   })
 })
 
 describe('위쪽 안내 문구 (NFR-02)', () => {
   it('meta를 기다리는 중에도 기본 안내 문구를 보여 준다', () => {
     open(`/apps/${PACKAGE_ID}`, (api) => ({ ...api, getMeta: () => new Promise(() => {}) }))
-    expect(screen.getByText(DEFAULT_BANNER)).toBeInTheDocument()
+    expect(screen.getByText(ko['common.defaultBanner'])).toBeInTheDocument()
   })
 
   it('meta가 실패해도 기본 안내 문구를 보여 준다', async () => {
     open(`/apps/${PACKAGE_ID}`, (api) => ({ ...api, getMeta: () => Promise.reject(new Error('x')) }))
     await screen.findAllByRole('alert')
-    expect(screen.getByText(DEFAULT_BANNER)).toBeInTheDocument()
+    expect(screen.getByText(ko['common.defaultBanner'])).toBeInTheDocument()
   })
 
   it('meta가 오면 서버 문장을 쓴다', async () => {
@@ -167,18 +166,18 @@ describe('위쪽 안내 문구 (NFR-02)', () => {
       getMeta: async () => ({ ...(await api.getMeta()), banner: SERVER_BANNER }),
     }))
     expect(await screen.findByText(SERVER_BANNER)).toBeInTheDocument()
-    expect(screen.queryByText(DEFAULT_BANNER)).toBeNull()
+    expect(screen.queryByText(ko['common.defaultBanner'])).toBeNull()
   })
 
   it('"/"에서 meta를 기다리는 중에도 안내 문구가 있다', () => {
     open('/', (api) => ({ ...api, getMeta: () => new Promise(() => {}) }))
-    expect(screen.getByText(DEFAULT_BANNER)).toBeInTheDocument()
+    expect(screen.getByText(ko['common.defaultBanner'])).toBeInTheDocument()
   })
 
   it('"/"에서 meta가 실패해도 안내 문구가 있다', async () => {
     open('/', (api) => ({ ...api, getMeta: () => Promise.reject(new Error('x')) }))
     await screen.findByRole('alert')
-    expect(screen.getByText(DEFAULT_BANNER)).toBeInTheDocument()
+    expect(screen.getByText(ko['common.defaultBanner'])).toBeInTheDocument()
   })
 })
 

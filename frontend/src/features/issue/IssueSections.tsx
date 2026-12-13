@@ -17,46 +17,24 @@ import { StaleNote } from '@/components/Feedback'
 import { Section } from '@/components/Section'
 import { StatRow } from '@/components/StatRow'
 import { formatShortDate } from '@/lib/format'
-import { HAS_SYNTHETIC_NOTE, NO_INFO, VERSION_UNKNOWN } from '@/lib/labels'
 import { ClauseButton } from './ClauseButton'
 import {
-  DONE_TEXT,
-  EMPTY_ISSUE_NOTE,
-  ESTIMATED_COMPARE_NOTE,
-  EVIDENCE_INSUFFICIENT,
-  ISSUE_PROPERTIES_LABEL,
-  NOT_DONE_TEXT,
-  NO_ACTIONS,
-  NO_INTERPRETATION,
-  NO_MISSING_INFO,
-  NO_RELATED_ITEM,
-  NO_SUMMARY,
-  SECTION_ACTIONS,
-  SECTION_COUNTS,
-  SECTION_IMPACT,
-  SECTION_MISSING,
-  SECTION_SUMMARY,
-  STATS_LABEL,
-  STAT_BOUND_POSTS,
-  STAT_INQUIRIES,
   STAT_PENDING,
-  STAT_REVIEWS,
-  URGENCY_PREFIX,
   baseUpdateText,
   channelCountsText,
   missingButtonLabel,
-  missingInfoText,
   overlapsText,
   relatedItemText,
 } from './text'
+import { useT, type Translate } from '@/i18n'
 
 function period(from: string, to: string): string {
   return `${formatShortDate(from)}~${formatShortDate(to)}`
 }
 
-function doneText(done: boolean | null): string {
-  if (done === null) return NO_INFO
-  return done ? DONE_TEXT : NOT_DONE_TEXT
+function doneText(t: Translate, done: boolean | null): string {
+  if (done === null) return t('common.noInfo')
+  return done ? t('issue.doneText') : t('issue.notDoneText')
 }
 
 /**
@@ -64,16 +42,17 @@ function doneText(done: boolean | null): string {
  * 속성 이름을 새로 만들지 않고 예전 머리의 문구·순서를 그대로 둔다.
  */
 export function IssueTags({ issue }: { issue: IssueDetailData }) {
+  const t = useT()
   return (
-    <div role="group" aria-label={ISSUE_PROPERTIES_LABEL} className="flex flex-wrap items-center gap-1.5">
+    <div role="group" aria-label={t('issue.issuePropertiesLabel')} className="flex flex-wrap items-center gap-1.5">
       <TypeBadge type={issue.typeLabel} />
       <span className="inline-flex items-center gap-1 text-xs text-sub">
-        <span>{URGENCY_PREFIX}</span>
+        <span>{t('issue.urgencyPrefix')}</span>
         <UrgencyBadge urgency={issue.urgency} />
       </span>
       <IssueStatusBadge status={issue.status} />
-      {issue.hasSynthetic && <Badge tone="synthetic">{HAS_SYNTHETIC_NOTE}</Badge>}
-      {issue.empty && <Badge>{EMPTY_ISSUE_NOTE}</Badge>}
+      {issue.hasSynthetic && <Badge tone="synthetic">{t('common.hasSyntheticNote')}</Badge>}
+      {issue.empty && <Badge>{t('issue.emptyIssueNote')}</Badge>}
     </div>
   )
 }
@@ -83,11 +62,12 @@ export function IssueTags({ issue }: { issue: IssueDetailData }) {
  * 탭 화면에서는 Page의 h1과 meta가 이 자리를 맡는다.
  */
 export function IssueHeader({ issue }: { issue: IssueDetailData }) {
+  const t = useT()
   return (
     <header className="min-w-0 space-y-3 border-b border-line pb-4">
       <h2 className="text-base leading-[1.4] font-semibold break-words text-ink">{issue.title}</h2>
       <IssueTags issue={issue} />
-      <p className="break-words text-sm text-sub">{baseUpdateText(issue)}</p>
+      <p className="break-words text-sm text-sub">{baseUpdateText(t, issue)}</p>
     </header>
   )
 }
@@ -97,25 +77,27 @@ export function IssueHeader({ issue }: { issue: IssueDetailData }) {
  * 묶인 글 total을 아직 받지 못했으면 값 자리에 줄표만 둔다.
  */
 export function IssueStats({ issue, postsTotal }: { issue: IssueDetailData; postsTotal: number | undefined }) {
+  const t = useT()
   return (
     <StatRow
-      label={STATS_LABEL}
+      label={t('issue.statsLabel')}
       items={[
-        { label: STAT_BOUND_POSTS, value: postsTotal ?? STAT_PENDING },
-        { label: STAT_REVIEWS, value: issue.channelCounts.review },
-        { label: STAT_INQUIRIES, value: issue.channelCounts.inquiry },
+        { label: t('issue.statBoundPosts'), value: postsTotal ?? STAT_PENDING },
+        { label: t('issue.statReviews'), value: issue.channelCounts.review },
+        { label: t('issue.statInquiries'), value: issue.channelCounts.inquiry },
       ]}
     />
   )
 }
 
 export function SummarySection({ issue }: { issue: IssueDetailData }) {
+  const t = useT()
   return (
-    <Section title={SECTION_SUMMARY}>
+    <Section title={t('issue.sectionSummary')}>
       {issue.origin === 'VISITOR' ? (
-        <p className="text-sm text-faint">{NO_INTERPRETATION}</p>
+        <p className="text-sm text-faint">{t('issue.noInterpretation')}</p>
       ) : issue.summary === null ? (
-        <p className="text-sm text-faint">{NO_SUMMARY}</p>
+        <p className="text-sm text-faint">{t('issue.noSummary')}</p>
       ) : (
         <div className="space-y-2">
           <p className="text-body break-words text-ink">{issue.summary}</p>
@@ -127,48 +109,52 @@ export function SummarySection({ issue }: { issue: IssueDetailData }) {
 }
 
 export function ImpactSection({ issue }: { issue: IssueDetailData }) {
+  const t = useT()
   const { impact } = issue
   const related = impact.relatedChangeItem
   const showReason = issue.origin !== 'VISITOR' && !!impact.reason
   const hasFolded = impact.counts.length > 0 || impact.overlaps.length > 0 || showReason
   return (
-    <Section title={SECTION_IMPACT}>
+    <Section title={t('issue.sectionImpact')}>
       <div className="space-y-4">
         <div className="space-y-1">
           <CountLines counts={impact.counts} showVersionUnknown />
           {impact.baseUpdate?.baseDateEstimated && (
-            <p className="text-xs text-sub">{ESTIMATED_COMPARE_NOTE}</p>
+            <p className="text-xs text-sub">{t('issue.estimatedCompareNote')}</p>
           )}
         </div>
         <div className="space-y-2">
           {issue.origin === 'VISITOR' ? (
-            <p className="text-sm text-faint">{NO_INTERPRETATION}</p>
+            <p className="text-sm text-faint">{t('issue.noInterpretation')}</p>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-1.5 text-body text-ink">
                 {related ? (
                   <>
-                    <span className="break-words">{relatedItemText(related.title)}</span>
+                    <span className="break-words">{relatedItemText(t, related.title)}</span>
                     {related.synthetic && <SyntheticBadge />}
                   </>
                 ) : (
-                  <span className="text-faint">{NO_RELATED_ITEM}</span>
+                  <span className="text-faint">{t('issue.noRelatedItem')}</span>
                 )}
-                {impact.evidenceInsufficient && <Badge tone="warn">{EVIDENCE_INSUFFICIENT}</Badge>}
+                {impact.evidenceInsufficient && <Badge tone="warn">{t('issue.evidenceInsufficient')}</Badge>}
               </div>
               {impact.stale && <StaleNote />}
             </>
           )}
         </div>
         {hasFolded && (
-          <Disclosure summary="기간과 이유 보기">
+          <Disclosure summary={t('issue.showPeriods')}>
             <div className="space-y-3">
               {impact.counts.length > 0 && (
-                <ul aria-label="비교 기간" className="space-y-0.5 text-xs text-sub">
+                <ul aria-label={t('issue.periodsLabel')} className="space-y-0.5 text-xs text-sub">
                   {impact.counts.map((c) => (
                     <li key={c.market} className="break-words">
-                      {c.market} 기간: 전 {period(c.before.from, c.before.to)} · 후{' '}
-                      {period(c.after.from, c.after.to)}
+                      {t('issue.periodLine', {
+                        market: c.market,
+                        before: period(c.before.from, c.before.to),
+                        after: period(c.after.from, c.after.to),
+                      })}
                     </li>
                   ))}
                 </ul>
@@ -176,6 +162,7 @@ export function ImpactSection({ issue }: { issue: IssueDetailData }) {
               {impact.overlaps.length > 0 && (
                 <p className="break-words text-sm text-sub">
                   {overlapsText(
+                    t,
                     impact.overlaps.map((o) => ({
                       label: o.label,
                       shortDate: formatShortDate(o.baseDate),
@@ -194,10 +181,11 @@ export function ImpactSection({ issue }: { issue: IssueDetailData }) {
 
 /** 건수: 채널별 건수 한 줄과 영향받는 버전 표 */
 export function CountsSection({ issue }: { issue: IssueDetailData }) {
+  const t = useT()
   return (
-    <Section title={SECTION_COUNTS}>
+    <Section title={t('issue.sectionCounts')}>
       <p className="text-body text-ink tabular-nums">
-        {channelCountsText(issue.channelCounts.review, issue.channelCounts.inquiry)}
+        {channelCountsText(t, issue.channelCounts.review, issue.channelCounts.inquiry)}
       </p>
       <AffectedVersionsTable versions={issue.affectedVersions} />
     </Section>
@@ -205,25 +193,26 @@ export function CountsSection({ issue }: { issue: IssueDetailData }) {
 }
 
 function AffectedVersionsTable({ versions }: { versions: IssueDetailData['affectedVersions'] }) {
+  const t = useT()
   if (versions.length === 0) return null
   return (
     <table className="mt-3 w-full max-w-md table-fixed border-collapse text-left text-sm">
-      <caption className="sr-only">영향받는 버전</caption>
+      <caption className="sr-only">{t('issue.affectedVersions')}</caption>
       <thead>
         <tr className="border-b border-line text-xs text-sub">
           <th scope="col" className="py-1.5 pr-2 font-medium">
-            영향받는 버전
+            {t('issue.affectedVersions')}
           </th>
           <th scope="col" className="py-1.5 text-right font-medium">
-            건수
+            {t('issue.countColumn')}
           </th>
         </tr>
       </thead>
       <tbody>
         {versions.map((v, i) => (
           <tr key={`${v.version ?? 'unknown'}-${i}`} className="border-b border-line">
-            <td className="break-words py-1.5 pr-2">{v.version ?? VERSION_UNKNOWN}</td>
-            <td className="py-1.5 text-right tabular-nums">{v.count}건</td>
+            <td className="break-words py-1.5 pr-2">{v.version ?? t('common.versionUnknown')}</td>
+            <td className="py-1.5 text-right tabular-nums">{t('common.countUnit', { count: v.count })}</td>
           </tr>
         ))}
       </tbody>
@@ -243,27 +232,28 @@ export function MissingInfoSection({
   onFilterMissing: (infoKey: string) => void
   onOpenClause: (clauseId: string) => void
 }) {
+  const t = useT()
   return (
-    <Section title={SECTION_MISSING} aside={issue.manualStale ? <StaleNote /> : undefined}>
+    <Section title={t('issue.sectionMissing')} aside={issue.manualStale ? <StaleNote /> : undefined}>
       {issue.missingInfo.length === 0 ? (
-        <p className="text-sm text-faint">{NO_MISSING_INFO}</p>
+        <p className="text-sm text-faint">{t('issue.noMissingInfo')}</p>
       ) : (
         <ul className="divide-y divide-line text-sm text-ink">
           {issue.missingInfo.map((row) => (
             <li key={row.infoKey} className="flex min-h-10 flex-wrap items-center gap-1.5 py-1.5 break-words">
-              <span>{missingInfoText(row.label, row.required)}</span>
+              <span>{t('issue.missingPrefix', { label: row.label, required: row.required })}</span>
               <Button
                 type="button"
                 variant="link"
                 size="sm"
-                aria-label={missingButtonLabel(row.label, row.missing)}
+                aria-label={missingButtonLabel(t, row.label, row.missing)}
                 aria-pressed={missingKey === row.infoKey}
                 onClick={() => onFilterMissing(row.infoKey)}
                 className="tabular-nums"
               >
-                {row.missing}건
+                {t('common.countUnit', { count: row.missing })}
               </Button>
-              <span>{' 미확인'}</span>
+              <span>{t('issue.missingSuffix')}</span>
               <span className="ml-auto">
                 <ClauseButton clause={row.clause} onOpen={onOpenClause} />
               </span>
@@ -282,10 +272,11 @@ const ASSIGNMENT_LINE_CLASS = 'flex flex-wrap items-center gap-x-3 gap-y-1 text-
  * 값이 없는 칸("확인된 정보 없음")은 "담당·기한 보기"로 접는다. 칸 순서는 담당 → 기한 → 완료 여부.
  */
 function AssignmentLine({ action }: { action: IssueAction }) {
+  const t = useT()
   const fields: { key: string; filled: boolean; node: ReactNode }[] = [
-    { key: 'owner', filled: action.owner !== null, node: <>담당: {action.owner ?? NO_INFO}</> },
-    { key: 'due', filled: action.due !== null, node: <>기한: {action.due ?? NO_INFO}</> },
-    { key: 'done', filled: action.done !== null, node: <>완료 여부: {doneText(action.done)}</> },
+    { key: 'owner', filled: action.owner !== null, node: t('issue.owner', { value: action.owner ?? t('common.noInfo') }) },
+    { key: 'due', filled: action.due !== null, node: t('issue.due', { value: action.due ?? t('common.noInfo') }) },
+    { key: 'done', filled: action.done !== null, node: t('issue.doneLine', { value: doneText(t, action.done) }) },
   ]
   const filled = fields.filter((f) => f.filled)
   const empty = fields.filter((f) => !f.filled)
@@ -299,7 +290,7 @@ function AssignmentLine({ action }: { action: IssueAction }) {
         </div>
       )}
       {empty.length > 0 && (
-        <Disclosure summary="담당·기한 보기">
+        <Disclosure summary={t('issue.showAssignment')}>
           <div className={ASSIGNMENT_LINE_CLASS}>
             {empty.map((f) => (
               <span key={f.key}>{f.node}</span>
@@ -319,12 +310,13 @@ export function ActionsSection({
   issue: IssueDetailData
   onOpenClause: (clauseId: string) => void
 }) {
+  const t = useT()
   return (
-    <Section title={SECTION_ACTIONS} aside={issue.manualStale ? <StaleNote /> : undefined}>
+    <Section title={t('issue.sectionActions')} aside={issue.manualStale ? <StaleNote /> : undefined}>
       {issue.origin === 'VISITOR' ? (
-        <p className="text-sm text-faint">{NO_INTERPRETATION}</p>
+        <p className="text-sm text-faint">{t('issue.noInterpretation')}</p>
       ) : issue.actions.length === 0 ? (
-        <p className="text-sm text-faint">{NO_ACTIONS}</p>
+        <p className="text-sm text-faint">{t('issue.noActions')}</p>
       ) : (
         <ul className="divide-y divide-line">
           {issue.actions.map((action: IssueAction, i) => (

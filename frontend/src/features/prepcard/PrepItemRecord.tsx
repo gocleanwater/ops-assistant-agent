@@ -7,16 +7,10 @@ import { Callout } from "@/components/Callout";
 import { Disclosure } from "@/components/Disclosure";
 import { formatDateTime } from "@/lib/format";
 import {
-  APPROVED_EDITED,
-  APPROVED_PLAIN,
-  DECIDED_AT_LABEL,
   EDITABLE_KEYS,
-  RECORD_FIELD_LABELS,
-  RECORDED_BODY_LABEL,
-  REJECTED_AT_LABEL,
-  REJECTED_TITLE,
-  REJECT_REASON_RECORD_LABEL,
+  RECORD_FIELD_LABEL_KEYS,
 } from "./text";
+import { useLanguage, useT } from "@/i18n";
 
 function RecordedValue({ value }: { value: unknown }) {
   if (Array.isArray(value)) {
@@ -44,6 +38,8 @@ export function PrepItemRecord({
   approval: PrepCardItemApproval;
   rejectReasons: RejectReason[] | undefined;
 }) {
+  const t = useT();
+  const { language } = useLanguage();
   if (approval.action === "REJECT") {
     const reasonLabel =
       rejectReasons?.find((reason) => reason.code === approval.rejectReasonCode)
@@ -52,20 +48,20 @@ export function PrepItemRecord({
       <Callout
         tone="red"
         role="group"
-        aria-label={REJECTED_TITLE}
+        aria-label={t("prep.rejectedTitle")}
         className="min-w-0 space-y-1"
       >
-        <p className="font-semibold">{REJECTED_TITLE}</p>
+        <p className="font-semibold">{t("prep.rejectedTitle")}</p>
         {reasonLabel && (
           <p>
-            {REJECT_REASON_RECORD_LABEL}: {reasonLabel}
+            {t("prep.rejectReasonRecordLabel")}: {reasonLabel}
           </p>
         )}
         {approval.rejectReasonText && (
           <p className="whitespace-pre-wrap">{approval.rejectReasonText}</p>
         )}
         <p className="text-xs">
-          {REJECTED_AT_LABEL} {formatDateTime(approval.decidedAt)}
+          {t("prep.rejectedAtLabel")} {formatDateTime(approval.decidedAt)}
         </p>
       </Callout>
     );
@@ -76,7 +72,7 @@ export function PrepItemRecord({
     <Callout
       tone="green"
       role="group"
-      aria-label={approval.recordLabels.join(" · ") || APPROVED_PLAIN}
+      aria-label={approval.recordLabels.join(" · ") || t("prep.approvedPlain")}
       className="min-w-0 space-y-3"
     >
       <div className="flex flex-wrap items-center gap-1.5">
@@ -86,22 +82,22 @@ export function PrepItemRecord({
           </Badge>
         ))}
         <span className="font-medium">
-          {approval.edited ? APPROVED_EDITED : APPROVED_PLAIN}
+          {approval.edited ? t("prep.approvedEdited") : t("prep.approvedPlain")}
         </span>
       </div>
       <p className="text-xs">
-        {DECIDED_AT_LABEL} {formatDateTime(approval.decidedAt)}
+        {t("prep.decidedAtLabel")} {formatDateTime(approval.decidedAt)}
       </p>
-      <Disclosure summary="기록된 본문 보기">
+      <Disclosure summary={t("prep.showRecordedBody")}>
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold">{RECORDED_BODY_LABEL}</h4>
+          <h4 className="text-xs font-semibold">{t("prep.recordedBodyLabel")}</h4>
           {EDITABLE_KEYS.filter((key) => key in editable).map((key) => (
             <div
               key={key}
               lang={key === "answerTemplateJa" ? "ja" : undefined}
               className="min-w-0 space-y-1"
             >
-              <p lang="ko" className="text-xs">{RECORD_FIELD_LABELS[key]}</p>
+              <p lang={language} className="text-xs">{t(RECORD_FIELD_LABEL_KEYS[key])}</p>
               <RecordedValue value={editable[key]} />
             </div>
           ))}
