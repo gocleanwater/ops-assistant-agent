@@ -28,7 +28,18 @@ import com.opsassistant.counting.RequiredInfoRule;
 import com.opsassistant.counting.UpdateFact;
 import com.opsassistant.counting.VisibleState;
 import com.opsassistant.support.EmbeddedPostgresConfig;
+import com.opsassistant.common.type.RunKind;
+import com.opsassistant.common.type.StepName;
+import com.opsassistant.common.type.StepStatus;
+import com.opsassistant.issue.IssueQueryService;
+import com.opsassistant.post.PostJudgment;
+import com.opsassistant.replay.PostRunCompletion;
+import com.opsassistant.replay.Run;
+import com.opsassistant.seed.process.ProcessedPost;
+import com.opsassistant.seed.process.StepLine;
+import java.time.Instant;
 import java.time.LocalDate;
+import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -59,6 +70,42 @@ class SnapshotServiceTests {
 	FixedSnapshotProvider provider;
 	@Autowired
 	VisibleStateService visibleStates;
+
+	@Autowired
+	PostRunCompletion completion;
+	@Autowired
+	TransactionTemplate tx;
+	@Autowired
+	IssueQueryService issues;
+
+	@Test
+	void liveResultSurvivesReconnectAndOnlyOverridesTheVisitorsOwnJudgment() {
+		Run run = new Run("run-P1", RunKind.POST, "P1", null, "test", Instant.EPOCH, 0, 0);
+		var judgment = new PostJudgment("P1", TypeLabel.BUG, null, "실제 증상", Urgency.HIGH, "긴급 사유",
+				"진입", PostResult.ATTACHED, null, "ISS-A", "연결 근거", "갱신된 요약");
+		var steps = List.of(new StepLine(StepName.TYPE, StepStatus.DONE, "분류 결과", 7));
+		var processed = new ProcessedPost("P1", Instant.EPOCH, "test", 0, 0, judgment, null, null, null, steps);
+
+		var event = tx.execute(status -> completion.completeLive(run, "vB", processed));
+		assertThat(event.applied()).isTrue();
+		assertThat(event.affectedIssueIds()).containsExactly("ISS-A");
+		assertThat(event.post().urgency()).isEqualTo(Urgency.HIGH);
+		assertThat(event.post().symptomKo()).isEqualTo("실제 증상");
+		assertThat(completion.existingLive("vB", "P1")).isEqualTo(steps);
+		assertThat(completion.existingLive("vA", "P1")).isEmpty();
+		var repeated = tx.execute(status -> completion.complete(run, "vB"));
+		assertThat(repeated.applied()).isFalse();
+		assertThat(repeated.post()).isEqualTo(event.post());
+
+		var visitor = visibleStates.forVisitor("pkg", "vB");
+		assertThat(visitor.isIssueVisible("ISS-P")).isFalse();
+		assertThat(visitor.postsOf("ISS-A")).extracting(PostFact::id).contains("P1");
+		assertThat(issues.detail("ISS-A", "vB").summary()).isEqualTo("갱신된 요약");
+		assertThat(issues.detail("ISS-A", "vA").summary()).isNull();
+		assertThat(visibleStates.forVisitor("pkg", "vA").postsOf("ISS-P")).extracting(PostFact::id)
+				.containsExactly("P1");
+		assertThat(provider.get("pkg").judgments().get("P1").result()).isEqualTo(PostResult.NEW_ISSUE);
+	}
 
 	@BeforeEach
 	void seed() {
