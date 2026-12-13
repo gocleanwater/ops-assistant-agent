@@ -29,6 +29,13 @@ export const APPROVE_ALL_TITLE = '모두 승인'
 export const APPROVE_ALL_CONFIRM_TEXT = '아직 결정하지 않은 항목을 모두 고치지 않고 승인합니다.'
 export const APPROVE_ALL_CONFIRM_BUTTON = '승인하기'
 export const APPROVE_ALL_NONE_PENDING = '아직 결정하지 않은 항목이 없습니다.'
+/** 고친 글이 남은 항목이 있으면 "모두 승인"을 막는다(보지 않은 원래 글이 승인되지 않게) */
+export function approveAllBlockedText(titles: readonly string[]): string {
+  return `고친 내용이 남아 있는 항목이 있습니다: ${titles.join(', ')}. 그 항목에서 '수정 후 승인'을 하거나 고친 내용을 원래대로 되돌린 뒤 다시 눌러 주세요.`
+}
+export const CLOSE_LABEL = '닫기'
+/** 일본어 템플릿만 고치고 한국어 번역은 그대로일 때 번역 칸 아래에 보인다 */
+export const TRANSLATION_CHECK_NOTE = '원문을 고쳤습니다. 번역도 확인해 주세요'
 
 /* 항목 덩어리 */
 export const BASIS_PREFIX = '근거'

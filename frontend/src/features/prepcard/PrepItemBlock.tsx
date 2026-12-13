@@ -19,6 +19,7 @@ import { CountLines } from "@/components/CountLines";
 import { formatCountLine, formatShortDate } from "@/lib/format";
 import {
   ESTIMATED_DATE_NOTE,
+  NO_BASE_UPDATE,
   basisTypeLabel,
   changeKindLabel,
   verdictLabel,
@@ -141,12 +142,19 @@ function ObservedBody({
         </Link>
       </p>
       <p>{observed.evidenceLabel}</p>
-      <p className="text-sub">
-        {BASE_UPDATE_PREFIX}: {base.label} ({BASE_DATE_PREFIX}{" "}
-        {formatShortDate(base.baseDate)}
-        {base.baseDateEstimated ? ` · ${ESTIMATED_DATE_NOTE}` : ""})
-      </p>
-      <CountLines counts={observed.counts} />
+      {base ? (
+        <p className="text-sub">
+          {BASE_UPDATE_PREFIX}: {base.label} ({BASE_DATE_PREFIX}{" "}
+          {formatShortDate(base.baseDate)}
+          {base.baseDateEstimated ? ` · ${ESTIMATED_DATE_NOTE}` : ""})
+        </p>
+      ) : (
+        <p className="text-sub">{NO_BASE_UPDATE}</p>
+      )}
+      {/* 기준 업데이트가 없으면 건수도 비어 있다. 같은 안내를 두 번 그리지 않는다 */}
+      {(base || observed.counts.length > 0) && (
+        <CountLines counts={observed.counts} />
+      )}
       {diffs.length > 0 && (
         <Callout tone="orange" className="px-3 py-2">
           <ul className="space-y-0.5 font-medium tabular-nums">

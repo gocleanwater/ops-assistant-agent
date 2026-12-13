@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ApiClient } from '@/api/client'
 import { PACKAGE_ID } from '@/api/mock/fixtures'
 import { createMockApi, type MockRunFault } from '@/api/mock/mockApi'
-import { createMemoryStorage, renderApp } from '@/test/renderApp'
+import { createMemoryStorage, createRunGate, renderApp } from '@/test/renderApp'
 
 const PLANNED_UPDATE = '업데이트 3.3.0 (예정)'
 const RELEASED_UPDATE = '업데이트 3.1.0'
@@ -235,6 +235,32 @@ describe('새 글 넣기 재생 (SC-2 ①⑤)', () => {
   })
 })
 
+describe('run.completed의 post가 null일 때', () => {
+  it('화면이 비지 않고 "반영되지 않았습니다" 안내를 보여 준다', async () => {
+    open({
+      wrap: (api) => ({
+        ...api,
+        subscribeRun: (runId, handlers) =>
+          api.subscribeRun(runId, {
+            ...handlers,
+            onCompleted: (event) =>
+              handlers.onCompleted(
+                'post' in event ? { ...event, applied: false, post: null } : event,
+              ),
+          }),
+      }),
+    })
+    await waitPending()
+    fireEvent.click(pendingButton(Q021_TEXT))
+
+    const result = await waitResult()
+    expect(
+      result.getByText('이미 반영되었거나 되돌리기로 반영되지 않았습니다.'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: '새 글 넣기' })).toBeInTheDocument()
+  })
+})
+
 describe('지금 단계 표시', () => {
   it('아직 안 온 단계 중 첫 번째만 지금 단계로 표시된다', async () => {
     open({ stepGapMs: 60 })
@@ -301,6 +327,33 @@ describe('릴리스 노트 등록 재생', () => {
       ),
     )
     expect(within(planned).queryByRole('button', { name: /^릴리스 노트 등록/ })).toBeNull()
+  })
+
+  it('등록 중에 다른 화면으로 가면 끝나도 준비 카드로 옮기지 않는다', async () => {
+    const gate = createRunGate()
+    const visited: string[] = []
+    const storage = createMemoryStorage()
+    const result = renderApp(
+      PREP_CARDS,
+      (api) => gate.wrap(api),
+      { storage, mockOptions: { stepGapMs: 0 }, onLocation: (pathname) => visited.push(pathname) },
+    )
+    restore = result.restore
+    gate.hold()
+    await clickRegister()
+    await waitFor(() => expect(gate.pending()).toBeGreaterThanOrEqual(6))
+
+    // 재생이 끝나기 전에 이슈 화면으로 옮긴다
+    goTo('이슈')
+    await screen.findByRole('heading', { level: 1, name: '이슈' })
+    gate.releaseAll()
+
+    // 끝난 뒤에도 이슈 화면 그대로이고, 준비 카드 목록의 버튼은 링크로 바뀐다(데이터는 새로 불러옴)
+    const planned = await plannedRow()
+    await waitFor(() => expect(within(planned).getByRole('link', { name: /^준비 카드/ })).toBeInTheDocument())
+    expect(visited.some((pathname) => pathname.endsWith('/prep-card'))).toBe(false)
+    await backToReplay()
+    expect((await waitResult()).getByRole('link', { name: '준비 카드 보기' })).toBeInTheDocument()
   })
 
   it('반영 전에 끊기면 끊김 문구, 등록 버튼 그대로', async () => {

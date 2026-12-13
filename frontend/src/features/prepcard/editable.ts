@@ -10,6 +10,37 @@ export function canDecide(item: PrepCardItem): boolean {
   return item.status === 'PENDING' || item.status === 'REJECTED'
 }
 
+/** 사용자가 손댄 칸의 입력 글자. 손대지 않은 칸은 없다 */
+export type ItemEdits = Partial<Record<EditableKey, string>>
+
+/** 서버가 정한 결정 상태. 바뀌면 화면의 입력 상태를 새로 시작한다 */
+export function decisionKeyOf(item: PrepCardItem): string {
+  return `${item.status}|${item.approval?.decidedAt ?? ''}`
+}
+
+/**
+ * 준비 카드 화면에 머무는 동안 항목마다 들고 있는 저장하지 않은 수정.
+ * 결정 상태(decisionKey)가 바뀐 뒤의 옛 수정은 버린 것으로 본다.
+ */
+export type UnsavedEdits = Readonly<Record<string, { decisionKey: string; edits: ItemEdits }>>
+
+const NO_EDITS: ItemEdits = {}
+
+/** 그 항목의 지금 결정 상태에서 한 수정만 돌려준다 */
+export function editsOf(unsaved: UnsavedEdits, item: PrepCardItem): ItemEdits {
+  const stored = unsaved[item.id]
+  return stored && stored.decisionKey === decisionKeyOf(item) ? stored.edits : NO_EDITS
+}
+
+/** 서버 값과 다르게 고친 글이 남아 있는, 아직 승인 대기인 항목들 */
+export function itemsWithUnsavedEdits(items: readonly PrepCardItem[], unsaved: UnsavedEdits): PrepCardItem[] {
+  return items.filter(
+    (item) =>
+      item.status === 'PENDING' &&
+      Object.keys(changedEditable(item.editable, editsOf(unsaved, item))).length > 0,
+  )
+}
+
 const LINE_BREAK = /\r?\n/
 
 /** 한 줄에 하나씩 쓴 글 → 줄 단위 배열. 앞뒤 공백을 지우고 빈 줄은 뺀다 */
@@ -40,7 +71,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
  */
 export function changedEditable(
   original: PrepCardItemEditable,
-  edits: Partial<Record<EditableKey, string>>,
+  edits: ItemEdits,
 ): Partial<PrepCardItemEditable> {
   const changed: Partial<PrepCardItemEditable> = {}
   for (const [key, text] of Object.entries(edits) as [EditableKey, string | undefined][]) {

@@ -436,7 +436,7 @@ describe('초안과 승인 (SC-4)', () => {
     expect(draft.locked.beforeAfter).toHaveLength(2)
     expect(draft.locked.representativePosts.length).toBeLessThanOrEqual(3)
     expect(draft.locked.representativePosts.length).toBeGreaterThan(0)
-    expect(draft.locked.baseUpdate.id).toBe(UPDATE_310)
+    expect(draft.locked.baseUpdate?.id).toBe(UPDATE_310)
     expect(draft.locked.baseDateNote).toBe('추정 출시일 기준 비교')
     expect(draft.locked.relatedChangeItem?.title).toBe('GLL 무료 체험 이벤트 시작')
     expect(draft.locked.clauses.length).toBeGreaterThan(0)
@@ -572,7 +572,7 @@ describe('재생 (SC-2)', () => {
     const completed = log.completed[0] as PostRunCompleted
     expect(completed).toMatchObject({ runId: 'RUN-post-Q-021', applied: true, affectedIssueIds: ['ISS-001'] })
     expect(completed.post).toMatchObject({ id: 'Q-021', result: 'ATTACHED', issueId: 'ISS-001', urgency: 'HIGH', moved: false })
-    expect(completed.post.reason).toBeTruthy()
+    expect(completed.post?.reason).toBeTruthy()
 
     const after = await api.getIssue('ISS-001')
     expect(after.channelCounts).toEqual({ review: 12, inquiry: 3 })
@@ -857,7 +857,7 @@ describe('준비 카드 (SC-5)', () => {
     expect(first.basisType).toBe('PAST_ISSUE')
     expect(first.observed?.issue).toEqual({ id: 'ISS-001', title: '타이틀 복귀 오류' })
     expect(first.observed?.evidenceLabel).toBe('실제 리뷰 12건')
-    expect(first.observed?.baseUpdate.id).toBe(UPDATE_310)
+    expect(first.observed?.baseUpdate?.id).toBe(UPDATE_310)
     expect(first.observed?.counts[0]).toMatchObject({
       market: 'JP',
       before: { related: 0, total: 23 },
@@ -1022,7 +1022,7 @@ describe('리뷰 Critical 지적의 회귀 테스트', () => {
     expect(placed[UPDATE_310]).not.toContain('ISS-001')
 
     const ticket = (await api.getDraft(TICKET_001)) as TicketDraft
-    expect(ticket.locked.baseUpdate.id).toBe('UPD-livly-3.1.1')
+    expect(ticket.locked.baseUpdate?.id).toBe('UPD-livly-3.1.1')
     expect(ticket.locked.beforeAfter).toEqual(issue.impact.counts)
     expect(ticket.countsVersion).not.toBe(before.countsVersion)
   })
@@ -1032,7 +1032,7 @@ describe('리뷰 Critical 지적의 회귀 테스트', () => {
     const issue = await api.getIssue('ISS-003')
     expect(issue.impact.baseUpdate?.id).toBe('UPD-livly-3.1.1')
     const ticket = (await api.getDraft('DRF-ISS-003-TICKET')) as TicketDraft
-    expect(ticket.locked.baseUpdate.id).toBe('UPD-livly-3.1.1')
+    expect(ticket.locked.baseUpdate?.id).toBe('UPD-livly-3.1.1')
   })
 
   it('3.0.0은 전 기간이 처리 범위 밖이라 비교 불가(처리 범위 밖), ISS-002는 근거 부족', async () => {

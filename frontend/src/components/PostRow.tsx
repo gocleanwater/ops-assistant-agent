@@ -50,10 +50,11 @@ export function PostRow({
         <ClampedText
           text={`${post.excerpt}${post.excerptTruncated ? '…' : ''}`}
           moreLabel="발췌 더 보기"
+          lang={post.lang}
           className="border-l-[3px] border-line-strong pl-3 text-body text-ink"
           after={
             post.excerptKo && (
-              <span className="mt-1 block text-sm text-sub">
+              <span lang="ko" className="mt-1 block text-sm text-sub">
                 <span className="mr-1 text-xs text-faint">({MACHINE_TRANSLATION})</span>
                 {post.excerptKo}
               </span>

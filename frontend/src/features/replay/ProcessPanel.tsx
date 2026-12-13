@@ -14,6 +14,7 @@ import {
   HOLD_LINK_LABEL,
   HOLD_RESULT_TEXT,
   ISSUE_LINK_LABEL,
+  NOT_APPLIED_RESULT_TEXT,
   NOT_GROUPED_RESULT_TEXT,
   PROCESS_EMPTY_NOTE,
   PREP_CARD_LINK_LABEL,
@@ -52,7 +53,9 @@ function TargetLine({ target, timeline }: { target: ReplayTarget; timeline: Time
     return (
       <div className="flex flex-wrap items-center gap-1 text-sm text-ink">
         {post && <ChannelBadge post={post} />}
-        <span className="min-w-0 break-words">{post?.preview ?? target.postId}</span>
+        <span lang={post?.lang} className="min-w-0 break-words">
+          {post?.preview ?? target.postId}
+        </span>
       </div>
     )
   }
@@ -126,6 +129,8 @@ function PostResultSummary({
   timeline: Timeline | undefined
 }) {
   const { post } = result
+  // applied: false인 재생은 서버가 글 없이(post: null) 끝낼 수 있다
+  if (!post) return <p className="break-words">{NOT_APPLIED_RESULT_TEXT}</p>
   let line
   if ((post.result === 'ATTACHED' || post.result === 'NEW_ISSUE') && post.issueId) {
     line = (
@@ -176,7 +181,10 @@ function ResultBlock({
   state: ReplayState
   timeline: Timeline | undefined
 }) {
-  const { target, result, message } = state
+  const { target, result } = state
+  // 글 없이 끝난 재생은 결과 문장이 같은 내용을 말하므로 덧붙이는 문구를 되풀이하지 않는다
+  const noPost = result !== null && 'post' in result && !result.post
+  const message = noPost ? null : state.message
   return (
     <Callout tone="gray" role="group" aria-label={RESULT_GROUP_LABEL} className="space-y-1">
       {result && 'post' in result && (
