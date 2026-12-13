@@ -89,10 +89,10 @@
   "summary": { "ko": "…", "ja": "…", "en": "…" }
 }
 ```
-- `result`: `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` / `UNPROCESSED`. `result`, `holdReason`, `issueId`는 모두 그 방문자 기준 현재 상태다. 이슈로 옮기면(기존·새 이슈) `ATTACHED`·`holdReason: null`, "그 외로 닫기"면 `NOT_GROUPED`·`issueId: null`. `reason`은 시드 처리 때의 원래 이유이고(시드 처리 결과가 `ATTACHED`·`NEW_ISSUE`면 비어 있지 않다. 묶기 판단까지 가지 않은 글은 `null`), 화면은 옮긴 글의 소속 이유 자리에 "운영자가 옮김"을 보여 준다.
+- `result`: `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` / `UNPROCESSED`. `result`, `holdReason`, `issueId`는 모두 그 방문자 기준 현재 상태다. 이슈로 옮기면(기존·새 이슈) `ATTACHED`·`holdReason: null`, "그 외로 닫기"면 `NOT_GROUPED`·`issueId: null`. `reason`은 방문자에게 반영된 판정의 원래 이유이고(시드 처리 결과가 `ATTACHED`·`NEW_ISSUE`면 비어 있지 않다. 묶기 판단까지 가지 않은 글은 `null`), 화면은 옮긴 글의 소속 이유 자리에 "운영자가 옮김"을 보여 준다.
 - `holdReason`: `result`가 `HOLD`일 때 `SYMPTOM_UNKNOWN` 증상 불명 / `STAGE_UNKNOWN` 발생 단계 불명 / `APP_UNKNOWN` 앱 불명 / `INVALID_OUTPUT` 출력 검증 실패 / `PROCESS_FAILED` 처리 실패 / `NEW_ISSUE_CANDIDATE` 새 이슈 후보로 판단, 사람 확인 필요 중 하나이고, 그 밖은 null이다. 화면은 보류함에서 이 한국어 이름을 보여 준다(FR-18). `APP_UNKNOWN`은 3순위 직접 입력(CUSTOM)에서만 생기고 1순위에서는 나오지 않는다.
 - `typeLabel`(글): `BUG` 버그 / `ACCOUNT` 계정·정지 / `REPORT` 신고 관련 / `OTHER` 그 외. 1단계 값이 저장되지 않은 글(`PROCESS_FAILED`, 유형이 목록 밖이었던 `INVALID_OUTPUT`, `UNPROCESSED`)은 null이고 화면은 "유형 없음". `symptomKo`는 버그 증상이 "있음"일 때만, `stage`는 3단계까지 간 글에만 있고 그 밖은 null. 버그 증상이 없어 묶지 않은 `NOT_GROUPED` 글은 `symptomKo`·`stage`·`reason`이 null이다. 방문자가 "그 외로 닫기" 한 보류 글은 시드 처리 때의 `symptomKo`·`stage`·`reason`을 그대로 두고 `moved: true`다. 두 경우 모두 `issueId`는 null이다.
-- `urgency`: `HIGH` 긴급 높음 / `NORMAL` 보통 / `LOW` 낮음. 시드 처리 때 정한 글의 긴급도이고 방문자가 글을 옮겨도 바뀌지 않는다. 표시와 정렬에만 쓴다. null인 글: `PROCESS_FAILED` 보류 글, 긴급도 값이 목록 밖이었던 글, `UNPROCESSED` 글. 그 밖에는 값이 있다. 긴급도 값이 목록 밖이거나 비어도 글은 보류되지 않고 나머지 결과는 그대로다. null이면 화면은 "긴급도 없음"으로 보여 준다. `urgencyReason`은 글의 언어와 관계없이 한국어 한 문장이고 null일 수 있다(FR-48).
+- `urgency`: `HIGH` 긴급 높음 / `NORMAL` 보통 / `LOW` 낮음. 시드 또는 실시간 처리에서 정한 글의 긴급도이고 방문자가 글을 옮겨도 바뀌지 않는다. 표시와 정렬에만 쓴다. null인 글: `PROCESS_FAILED` 보류 글, 긴급도 값이 목록 밖이었던 글, `UNPROCESSED` 글. 그 밖에는 값이 있다. 긴급도 값이 목록 밖이거나 비어도 글은 보류되지 않고 나머지 결과는 그대로다. null이면 화면은 "긴급도 없음"으로 보여 준다. `urgencyReason`은 글의 언어와 관계없이 한국어 한 문장이고 null일 수 있다(FR-48).
 - INQUIRY는 `market`, `rating`, `appVersion`이 `null`이다.
 - `moved`(boolean)는 방문자가 옮긴 글이면 true, 아니면 false.
 - `excerptKo`(2순위): 일본어 글이고 번역이 있으면 발췌의 한국어 기계 번역, 아니면 null. 화면은 원문 아래에 "기계 번역" 표시와 함께 보인다.
@@ -403,8 +403,7 @@
 
 ### 1.6 재생
 
-준비된 문의 Q-021·Q-022는 실시간 모드에서 고정 데이터를 기준으로 RAG 검색과 Claude 판단을 수행한다. 단계가 끝날 때마다 전송하고 방문자별 결과를 반영한다. 새 이슈 후보는 HOLD(NEW_ISSUE_CANDIDATE)로 보내 사람이 확인한다. 모드 꺼짐, 서비스 장애·시간 초과, 호출 예산·실행 한도 초과 시 저장된 과정으로 전환한다. 이미 전송한 단계가 있으면 저장된 재생 시작을 알리고 남은 단계와 최종 결과를 저장된 실행에서 보낸다. 실시간 시작은 `replay: false`, 라벨은 “실시간 처리”다. 기본은 꺼짐이며 방문자 하루 2회, 서버 하루 30회, 동시 1건, 실행당 90초다.
-
+준비된 문의 Q-021·Q-022는 실시간 모드에서 고정 데이터를 기준으로 RAG 검색과 Claude 판단을 수행한다. 단계가 끝날 때마다 전송하고 방문자별 결과를 반영한다. 새 이슈 후보는 HOLD(NEW_ISSUE_CANDIDATE)로 보내 사람이 확인한다. 모드 꺼짐, 서비스 장애·시간 초과, 호출 예산·실행 한도 초과 시 저장된 과정으로 전환한다. 이미 전송한 단계가 있으면 저장된 재생 시작을 알리고 남은 단계와 최종 결과를 저장된 실행에서 보낸다. 실시간 시작은 `replay: false`, 라벨은 “실시간 처리”다. 한 스트림에서 저장된 재생으로 넘어가면 두 번째 `run.started`의 라벨로 갱신한다. 이미 반영한 실시간 결과는 `replay: true`, “저장된 실시간 처리 결과”로 다시 보여 준다. 기본은 꺼짐이며 방문자 하루 2회, 서버 하루 30회, 동시 1건, 실행당 90초다. 일별 횟수는 한국 시간 자정에 갱신하며, 외부 호출 전에 시도 횟수를 센다.
 
 #### `POST /pending-posts/{postId}/play`
 재생 대기 글 처리를 시작한다(FR-20). 본문 없음.
