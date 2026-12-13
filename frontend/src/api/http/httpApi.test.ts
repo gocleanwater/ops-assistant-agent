@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, LOAD_FAILED_MESSAGE, NETWORK_ERROR_CODE, UNKNOWN_ERROR_CODE } from '../client'
+import { ko } from '@/i18n'
+import { ApiError, NETWORK_ERROR_CODE, UNKNOWN_ERROR_CODE } from '../client'
 import { createHttpApi } from './httpApi'
 
 const VISITOR = '11111111-2222-4333-8444-555555555555'
@@ -143,7 +144,7 @@ describe('응답과 오류', () => {
       expect(error).toBeInstanceOf(ApiError)
       expect(error.status).toBe(res.status)
       expect(error.code).toBe(UNKNOWN_ERROR_CODE)
-      expect(error.message).toBe(LOAD_FAILED_MESSAGE)
+      expect(error.message).toBe(ko['error.loadFailedMessage'])
     }
   })
 
@@ -153,7 +154,7 @@ describe('응답과 오류', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error.status).toBe(0)
     expect(error.code).toBe(NETWORK_ERROR_CODE)
-    expect(error.message).toBe(LOAD_FAILED_MESSAGE)
+    expect(error.message).toBe(ko['error.loadFailedMessage'])
   })
 
   it('204는 본문을 읽지 않는다', async () => {

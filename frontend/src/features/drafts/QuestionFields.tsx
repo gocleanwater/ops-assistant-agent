@@ -2,13 +2,9 @@
 
 import type { QuestionDraft } from '@/api/types'
 import { StaleNote } from '@/components/Feedback'
-import {
-  EDITABLE_FIELDS_NOTE,
-  NO_MISSING_INFO,
-  QUESTION_FIELD_LABELS as L,
-  missingSummaryLine,
-} from './constants'
+import { QUESTION_FIELD_LABEL_KEYS as L, missingSummaryLine } from './constants'
 import { ClauseList, EditableText, LockedField, LockedGroup } from './fields'
+import { useT } from '@/i18n'
 
 export function QuestionFields({
   draft,
@@ -21,13 +17,14 @@ export function QuestionFields({
   onChange: (key: string, value: string) => void
   disabled: boolean
 }) {
+  const t = useT()
   const { locked } = draft
   return (
     <div className="min-w-0 space-y-5">
-      <div role="group" aria-label={EDITABLE_FIELDS_NOTE} className="min-w-0 space-y-4">
+      <div role="group" aria-label={t('draft.editableFieldsNote')} className="min-w-0 space-y-4">
         {draft.narrativeStale && <StaleNote />}
         <EditableText
-          label={L.body}
+          label={t(L.body)}
           value={value('body')}
           onChange={(v) => onChange('body', v)}
           disabled={disabled}
@@ -36,18 +33,18 @@ export function QuestionFields({
         />
       </div>
       <LockedGroup>
-        <LockedField label={L.missingSummary}>
+        <LockedField label={t(L.missingSummary)}>
           {locked.missingSummary.length === 0 ? (
-            <p className="text-faint">{NO_MISSING_INFO}</p>
+            <p className="text-faint">{t('draft.noMissingInfo')}</p>
           ) : (
             <ul className="space-y-0.5">
               {locked.missingSummary.map((row) => (
-                <li key={row.infoKey}>{missingSummaryLine(row.label, row.required, row.missing)}</li>
+                <li key={row.infoKey}>{missingSummaryLine(t, row.label, row.required, row.missing)}</li>
               ))}
             </ul>
           )}
         </LockedField>
-        <LockedField label={L.clauses} folded>
+        <LockedField label={t(L.clauses)} folded>
           <ClauseList clauses={locked.clauses} />
         </LockedField>
       </LockedGroup>

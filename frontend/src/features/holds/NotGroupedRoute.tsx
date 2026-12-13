@@ -6,16 +6,9 @@ import { holdsPath } from '@/app/paths'
 import { Page } from '@/components/Page'
 import { Callout } from '@/components/Callout'
 import { useRetreatEmptyPage } from '@/lib/useRetreatEmptyPage'
-import {
-  HOLDS_TITLE,
-  NOT_GROUPED_EMPTY,
-  NOT_GROUPED_GUIDE,
-  NOT_GROUPED_GUIDE_REGION,
-  NOT_GROUPED_NOTE,
-  NOT_GROUPED_TITLE,
-} from './constants'
 import { HoldsTabs } from './HoldsTabs'
 import { PostListPanel } from './PostListPanel'
+import { useT } from '@/i18n'
 
 /**
  * 묶지 않은 글 라우트. 보기 전용이라 "옮기기"가 없다.
@@ -23,6 +16,7 @@ import { PostListPanel } from './PostListPanel'
  * 지금 API 구현이 이 목록을 주지 않으면 보류함으로 돌려보낸다.
  */
 export function NotGroupedRoute() {
+  const t = useT()
   const { packageId = '' } = useParams()
   const [page, setPage] = useState(0)
   const notGrouped = useNotGrouped(packageId, page)
@@ -33,18 +27,18 @@ export function NotGroupedRoute() {
   if (!supportsNotGrouped()) return <Navigate to={holdsPath(packageId)} replace />
 
   return (
-    <Page title={HOLDS_TITLE}>
+    <Page title={t('holds.holdsTitle')}>
       <HoldsTabs packageId={packageId} current="notGrouped" />
-      <PageRegion label={NOT_GROUPED_TITLE}>
+      <PageRegion label={t('holds.notGroupedTitle')}>
         <PostListPanel
-          description={NOT_GROUPED_NOTE}
-          emptyText={NOT_GROUPED_EMPTY}
+          description={t('holds.notGroupedNote')}
+          emptyText={t('holds.notGroupedEmpty')}
           query={notGrouped}
           onPageChange={setPage}
         />
       </PageRegion>
-      <PageRegion label={NOT_GROUPED_GUIDE_REGION} className="mt-6">
-        <Callout>{NOT_GROUPED_GUIDE}</Callout>
+      <PageRegion label={t('holds.notGroupedGuideRegion')} className="mt-6">
+        <Callout>{t('holds.notGroupedGuide')}</Callout>
       </PageRegion>
     </Page>
   )

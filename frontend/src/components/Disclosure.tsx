@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useT } from '@/i18n'
 
 /**
  * 접는 부품 (DESIGN 8.1). 네이티브 `<details>`/`<summary>`라 접힌 내용도 문서 안에 그대로 있다.
@@ -43,7 +44,7 @@ export function ClampedText({
   text,
   lines = 3,
   moreLabel,
-  lessLabel = '접기',
+  lessLabel,
   className = '',
   prefix,
   after,
@@ -61,6 +62,7 @@ export function ClampedText({
   /** 글의 언어(예: 일본어 원문이면 'ja'). 한자가 그 언어의 글꼴로 그려지게 한다 */
   lang?: string
 }) {
+  const t = useT()
   const ref = useRef<HTMLParagraphElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [overflowing, setOverflowing] = useState(false)
@@ -92,7 +94,7 @@ export function ClampedText({
           onClick={() => setExpanded((v) => !v)}
           className="inline-flex min-h-9 items-center rounded-md text-xs text-sub hover:text-ink lg:min-h-7"
         >
-          {expanded ? lessLabel : moreLabel}
+          {expanded ? (lessLabel ?? t('common.collapse')) : moreLabel}
         </button>
       )}
     </>

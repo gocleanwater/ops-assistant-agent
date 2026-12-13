@@ -9,23 +9,15 @@ import { CountLines } from '@/components/CountLines'
 import { formatDateTime } from '@/lib/format'
 import { severityLabel } from '@/lib/labels'
 import {
-  APPROVED_EDITED,
-  APPROVED_PLAIN,
-  AT_DECISION_VS_NOW_LABEL,
-  COUNTS_AT_DECISION_LABEL,
-  DECIDED_AT_LABEL,
   QUESTION_EDITABLE_KEYS,
-  QUESTION_FIELD_LABELS,
-  RECORDED_BODY_LABEL,
-  REJECTED_AT_LABEL,
-  REJECTED_TITLE,
-  REJECT_REASON_RECORD_LABEL,
+  QUESTION_FIELD_LABEL_KEYS,
   TICKET_EDITABLE_KEYS,
-  TICKET_FIELD_LABELS,
+  TICKET_FIELD_LABEL_KEYS,
   inquiryChangeLine,
   postChangeLine,
 } from './constants'
 import { LockedField } from './fields'
+import { useT } from '@/i18n'
 
 function asText(value: unknown): string {
   if (typeof value === 'string') return value
@@ -35,16 +27,17 @@ function asText(value: unknown): string {
 
 /** 기록된 본문: 승인 기록에 저장된 editable 칸(고친 본문 포함)을 칸 이름과 함께 */
 function RecordedBody({ kind, editable }: { kind: DraftKind; editable: Record<string, unknown> }) {
+  const t = useT()
   const rows =
     kind === 'TICKET'
       ? TICKET_EDITABLE_KEYS.map((key) => ({
           key,
-          label: TICKET_FIELD_LABELS[key],
-          text: key === 'severity' ? severityLabel(asText(editable[key])) : asText(editable[key]),
+          label: t(TICKET_FIELD_LABEL_KEYS[key]),
+          text: key === 'severity' ? severityLabel(t, asText(editable[key])) : asText(editable[key]),
         }))
       : QUESTION_EDITABLE_KEYS.map((key) => ({
           key,
-          label: QUESTION_FIELD_LABELS[key],
+          label: t(QUESTION_FIELD_LABEL_KEYS[key]),
           text: asText(editable[key]),
         }))
   return (
@@ -70,23 +63,24 @@ export function ApprovalRecord({
   currentChannelCounts: ChannelCounts | undefined
   rejectReasons: RejectReason[] | undefined
 }) {
+  const t = useT()
   if (approval.action === 'REJECT') {
     const reasonLabel =
       rejectReasons?.find((reason) => reason.code === approval.rejectReasonCode)?.label ??
       approval.rejectReasonCode
     return (
-      <Callout tone="red" role="group" aria-label={REJECTED_TITLE} className="min-w-0 space-y-1">
-        <p className="font-semibold">{REJECTED_TITLE}</p>
+      <Callout tone="red" role="group" aria-label={t('draft.rejectedTitle')} className="min-w-0 space-y-1">
+        <p className="font-semibold">{t('draft.rejectedTitle')}</p>
         {reasonLabel && (
           <p>
-            {REJECT_REASON_RECORD_LABEL}: {reasonLabel}
+            {t('draft.rejectReasonRecordLabel')}: {reasonLabel}
           </p>
         )}
         {approval.rejectReasonText && (
           <p className="whitespace-pre-wrap">{approval.rejectReasonText}</p>
         )}
         <p className="text-xs">
-          {REJECTED_AT_LABEL} {formatDateTime(approval.decidedAt)}
+          {t('draft.rejectedAtLabel')} {formatDateTime(approval.decidedAt)}
         </p>
       </Callout>
     )
@@ -104,34 +98,35 @@ export function ApprovalRecord({
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge tone="success">{approval.recordLabel}</Badge>
         <span className="font-medium">
-          {approval.edited ? APPROVED_EDITED : APPROVED_PLAIN}
+          {approval.edited ? t('draft.approvedEdited') : t('draft.approvedPlain')}
         </span>
       </div>
       <p className="text-xs">
-        {DECIDED_AT_LABEL} {formatDateTime(approval.decidedAt)}
+        {t('draft.decidedAtLabel')} {formatDateTime(approval.decidedAt)}
       </p>
-      <Disclosure summary="기록된 본문 보기">
+      <Disclosure summary={t('draft.showRecordedBody')}>
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold">{RECORDED_BODY_LABEL}</h4>
+          <h4 className="text-xs font-semibold">{t('draft.recordedBodyLabel')}</h4>
           <RecordedBody kind={kind} editable={approval.body.editable} />
         </section>
       </Disclosure>
       <section className="space-y-1">
-        <h4 className="text-xs font-semibold">{COUNTS_AT_DECISION_LABEL}</h4>
+        <h4 className="text-xs font-semibold">{t('draft.countsAtDecisionLabel')}</h4>
         <CountLines counts={approval.countsAtDecision} showVersionUnknown />
       </section>
       {showCompare && (
         <section className="space-y-1">
-          <h4 className="text-xs font-semibold">{AT_DECISION_VS_NOW_LABEL}</h4>
+          <h4 className="text-xs font-semibold">{t('draft.atDecisionVsNowLabel')}</h4>
           {inquiryChanged && (
             <p>
               {inquiryChangeLine(
+                t,
                 approval.channelCountsAtDecision.inquiry,
                 currentChannelCounts.inquiry,
               )}
             </p>
           )}
-          {postDiff !== 0 && <p>{postChangeLine(postDiff)}</p>}
+          {postDiff !== 0 && <p>{postChangeLine(t, postDiff)}</p>}
         </section>
       )}
     </Callout>

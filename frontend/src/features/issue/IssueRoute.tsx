@@ -29,22 +29,17 @@ import {
 } from './IssueSections'
 import { isNotFound } from './issueErrors'
 import {
-  BACK_TO_ISSUES,
   DEFAULT_ISSUE_TAB,
   ISSUE_TAB_IDS,
-  ISSUE_TAB_LABELS,
+  ISSUE_TAB_LABEL_KEYS,
   ISSUE_TABS_ID,
-  ISSUE_TABS_LABEL,
   POST_PAGE_SIZE,
-  REVIEW_DRAFTS,
   baseUpdateText,
   type IssueTabId,
 } from './text'
 import { useMissingFilter } from './useMissingFilter'
+import { useT } from '@/i18n'
 
-/** 이슈 상세 화면 안 영역 이름(aria-label). 화면 낭독기와 테스트가 영역을 찾는 데 쓴다 */
-const DETAIL_REGION = '이슈 상세'
-const DRAFTS_REGION = '초안과 승인'
 const POSTS_TAB: IssueTabId = 'posts'
 
 export function IssueRoute() {
@@ -54,10 +49,11 @@ export function IssueRoute() {
 }
 
 function IssueScreen({ packageId, issueId }: { packageId: string; issueId: string }) {
+  const t = useT()
   const issue = useIssue(issueId)
   // 이슈 상세에서는 "그 외로 닫기"가 없다
   const flow = useMoveFlow(packageId, false)
-  const back = { to: appPath(packageId), label: BACK_TO_ISSUES }
+  const back = { to: appPath(packageId), label: t('issue.backToIssues') }
 
   let body
   if (!issue.data) {
@@ -83,7 +79,7 @@ function IssueScreen({ packageId, issueId }: { packageId: string; issueId: strin
         meta={
           <div className="min-w-0 space-y-1.5">
             <IssueTags issue={data} />
-            <p className="break-words text-sm text-sub">{baseUpdateText(data)}</p>
+            <p className="break-words text-sm text-sub">{baseUpdateText(t, data)}</p>
           </div>
         }
       >
@@ -99,7 +95,7 @@ function IssueScreen({ packageId, issueId }: { packageId: string; issueId: strin
   }
 
   return (
-    <PageRegion label={DETAIL_REGION} className="">
+    <PageRegion label={t('issueRoute.detailRegion')} className="">
       {body}
       {flow.dialog}
     </PageRegion>
@@ -117,6 +113,7 @@ function IssueTabs({
   issue: IssueDetailData
   flow: MoveFlow
 }) {
+  const t = useT()
   const { current, toFor } = useSearchTab(ISSUE_TAB_IDS, DEFAULT_ISSUE_TAB)
   const { missingKey, setMissing } = useMissingFilter()
   const [clauseId, setClauseId] = useState<string | null>(null)
@@ -141,11 +138,11 @@ function IssueTabs({
   return (
     <>
       <Tabs
-        label={ISSUE_TABS_LABEL}
+        label={t('issue.issueTabsLabel')}
         idBase={ISSUE_TABS_ID}
         value={current}
         withPanels
-        items={ISSUE_TAB_IDS.map((id) => ({ id, label: ISSUE_TAB_LABELS[id], to: toFor(id) }))}
+        items={ISSUE_TAB_IDS.map((id) => ({ id, label: t(ISSUE_TAB_LABEL_KEYS[id]), to: toFor(id) }))}
       />
 
       <TabPanel idBase={ISSUE_TABS_ID} id="overview" selected={current === 'overview'} className="space-y-8">
@@ -159,7 +156,7 @@ function IssueTabs({
             }}
             className={buttonClasses('primary')}
           >
-            {REVIEW_DRAFTS}
+            {t('issue.reviewDrafts')}
           </Link>
         </div>
         <SummarySection issue={issue} />
@@ -189,7 +186,7 @@ function IssueTabs({
       </TabPanel>
 
       <TabPanel idBase={ISSUE_TABS_ID} id="drafts" selected={current === 'drafts'}>
-        <PageRegion label={DRAFTS_REGION} className="space-y-6">
+        <PageRegion label={t('issueRoute.draftsRegion')} className="space-y-6">
           <DraftsPanel packageId={packageId} issueId={issueId} />
         </PageRegion>
       </TabPanel>

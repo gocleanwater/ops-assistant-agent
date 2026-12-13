@@ -7,15 +7,8 @@ import { Pagination } from '@/components/Pagination'
 import { PostRow } from '@/components/PostRow'
 import { Section } from '@/components/Section'
 import { useRetreatEmptyPage } from '@/lib/useRetreatEmptyPage'
-import {
-  NO_POSTS,
-  POSTS_LOADING,
-  POST_PAGE_SIZE,
-  SECTION_POSTS,
-  SHOW_ALL,
-  boundPostsTitle,
-  filterNotice,
-} from './text'
+import { POST_PAGE_SIZE, boundPostsTitle, filterNotice } from './text'
+import { useT } from '@/i18n'
 
 type IssuePostsProps = {
   issueId: string
@@ -48,6 +41,7 @@ function ScopedIssuePosts({
   sectionRef,
   at,
 }: IssuePostsProps) {
+  const t = useT()
   const [page, setPage] = useState(0)
 
   const posts = useIssuePosts(issueId, {
@@ -66,11 +60,11 @@ function ScopedIssuePosts({
 
   return (
     <div ref={ref} className="scroll-mt-2">
-      <Section title={data ? boundPostsTitle(data.total) : SECTION_POSTS}>
+      <Section title={data ? boundPostsTitle(t, data.total) : t('issue.sectionPosts')}>
         {missingInfoKey && (
           <div className="mb-2 flex flex-wrap items-center gap-2 text-sm text-ink">
-            <span>{filterNotice(missingLabel ?? missingInfoKey)}</span>
-            <Button onClick={onClearFilter}>{SHOW_ALL}</Button>
+            <span>{filterNotice(t, missingLabel ?? missingInfoKey)}</span>
+            <Button onClick={onClearFilter}>{t('issue.showAll')}</Button>
           </div>
         )}
         {posts.isError && !data ? (
@@ -81,7 +75,7 @@ function ScopedIssuePosts({
           <div className="space-y-2">
             {waiting && (
               <p role="status" className="text-xs text-sub">
-                {POSTS_LOADING}
+                {t('issue.postsLoading')}
               </p>
             )}
             <div
@@ -89,7 +83,7 @@ function ScopedIssuePosts({
               className={`divide-y divide-line ${waiting ? 'opacity-50' : ''}`}
             >
               {data.items.length === 0 ? (
-                <p className="text-sm text-faint">{NO_POSTS}</p>
+                <p className="text-sm text-faint">{t('issue.noPosts')}</p>
               ) : (
                 data.items.map((post) => (
                   <PostRow key={post.id} post={post} actions={renderPostActions?.(post)} />

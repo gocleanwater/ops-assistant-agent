@@ -1,6 +1,7 @@
 import type { Count } from '@/api/types'
-import { formatCountLine } from '@/lib/format'
-import { NO_BASE_UPDATE, verdictLabel } from '@/lib/labels'
+import { formatCountHead } from '@/lib/format'
+import { verdictLabel } from '@/lib/labels'
+import { useT } from '@/i18n'
 
 /**
  * 마켓마다 한 줄씩 따로 그린다. counts가 비면 "기준 업데이트 없음".
@@ -16,9 +17,10 @@ export function CountLines({
   /** stack: 마켓마다 한 줄(상세 화면). inline: 목록 행 안에서 옆으로 잇고 좁으면 줄을 바꾼다 */
   layout?: 'stack' | 'inline'
 }) {
+  const t = useT()
   const inline = layout === 'inline'
   if (counts.length === 0) {
-    return <p className={`${inline ? 'text-xs' : 'text-sm'} text-faint`}>{NO_BASE_UPDATE}</p>
+    return <p className={`${inline ? 'text-xs' : 'text-sm'} text-faint`}>{t('common.noBaseUpdate')}</p>
   }
   return (
     <ul
@@ -29,10 +31,9 @@ export function CountLines({
       }
     >
       {counts.map((count) => {
-        const line = formatCountLine(count, { showVersionUnknown })
-        const verdict = verdictLabel(count)
         // 판정 글자(줄 끝)만 굵게 한다.
-        const head = line.slice(0, line.length - verdict.length)
+        const head = formatCountHead(t, count, { showVersionUnknown })
+        const verdict = verdictLabel(t, count)
         return (
           <li key={count.market} className="break-words">
             {head}

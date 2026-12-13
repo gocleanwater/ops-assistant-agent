@@ -3,9 +3,8 @@ import { issuePath } from '@/app/paths'
 import { Badge, UrgencyBadge } from '@/components/Badge'
 import { CountLines } from '@/components/CountLines'
 import { ListRow } from '@/components/ListRow'
-import { HAS_SYNTHETIC_NOTE, issueStatusLabel } from '@/lib/labels'
-
-export const EMPTY_ISSUE_NOTE = '글 없음'
+import { issueStatusLabel } from '@/lib/labels'
+import { useT } from '@/i18n'
 
 /**
  * 이슈 목록의 한 행. 행 전체가 이슈 링크이고 숫자는 서버가 준 그대로 그린다.
@@ -14,6 +13,7 @@ export const EMPTY_ISSUE_NOTE = '글 없음'
  * "증가" 판정은 건수 줄 안에서 굵은 빨강 글자다.
  */
 export function IssueRow({ packageId, issue }: { packageId: string; issue: TimelineIssue }) {
+  const t = useT()
   return (
     <ListRow
       to={issuePath(packageId, issue.id)}
@@ -21,15 +21,15 @@ export function IssueRow({ packageId, issue }: { packageId: string; issue: Timel
       badges={
         <>
           {issue.urgency === 'HIGH' && <UrgencyBadge urgency={issue.urgency} />}
-          {issue.hasSynthetic && <Badge tone="synthetic">{HAS_SYNTHETIC_NOTE}</Badge>}
+          {issue.hasSynthetic && <Badge tone="synthetic">{t('common.hasSyntheticNote')}</Badge>}
         </>
       }
       meta={
         <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
           <CountLines counts={issue.counts} layout="inline" />
-          <span>문의 {issue.channelCounts.inquiry}건</span>
-          {issue.empty && <span className="text-faint">{EMPTY_ISSUE_NOTE}</span>}
-          <span>{issueStatusLabel(issue.status)}</span>
+          <span>{t('issueRow.inquiryCount', { count: issue.channelCounts.inquiry })}</span>
+          {issue.empty && <span className="text-faint">{t('issueRow.emptyIssueNote')}</span>}
+          <span>{issueStatusLabel(t, issue.status)}</span>
         </div>
       }
     />

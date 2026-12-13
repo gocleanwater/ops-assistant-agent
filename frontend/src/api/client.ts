@@ -28,6 +28,7 @@ import type {
   StepCompleted,
   Timeline,
 } from './types'
+import { ko } from '@/i18n/ko'
 
 /** 서버에 닿지 못했을 때(응답 없음) 쓰는 코드. 04-api의 오류 코드가 아니다. */
 export const NETWORK_ERROR_CODE = 'NETWORK'
@@ -39,8 +40,11 @@ export type ApiErrorCode =
   | typeof NETWORK_ERROR_CODE
   | typeof UNKNOWN_ERROR_CODE
 
-/** 조회 실패 기본 문구 (기능명세서 5.6) */
-export const LOAD_FAILED_MESSAGE = '불러오지 못했습니다. 다시 시도해 주세요.'
+/**
+ * 조회 실패 기본 문구 (기능명세서 5.6). 요청 계층은 화면 언어를 모르므로 한국어 사전 값을 넣는다.
+ * 화면(ErrorNotice)은 NETWORK·UNKNOWN 코드를 보고 화면 언어의 문구로 바꿔 보여 준다.
+ */
+export const LOAD_FAILED_MESSAGE: string = ko['error.loadFailedMessage']
 
 /** 모든 API 실패는 이 오류로 던진다. message는 화면에 그대로 보여 줄 수 있는 한국어 문장이다. */
 export class ApiError extends Error {

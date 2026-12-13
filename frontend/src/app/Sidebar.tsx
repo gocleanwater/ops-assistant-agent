@@ -3,7 +3,6 @@ import { isMockMode } from '@/api'
 import { useMeta, useTimeline } from '@/api/hooks'
 import { Badge } from '@/components/Badge'
 import { useReplay } from '@/features/replay/replayContext'
-import { MOCK_MODE_NOTE } from '@/lib/labels'
 import { menuKeyOf } from './menu'
 import {
   appPath,
@@ -11,17 +10,10 @@ import {
   prepCardsPath,
   replayPath,
 } from './paths'
+import { LanguageSelect } from './LanguageSelect'
 import { ResetControl } from './ResetControl'
 import { useServerWakeNotice } from './useServerWakeNotice'
-
-export const APP_TITLE = '업데이트 운영 에이전트'
-export const WAKE_NOTICE = '서버를 깨우는 중입니다(최대 1분)'
-export const MENU_LABEL = '메뉴'
-export const MENU_ISSUES = '이슈'
-export const MENU_HOLDS = '보류함'
-export const MENU_PREP_CARDS = '준비 카드'
-export const MENU_REPLAY = '새 글 넣기'
-export const REPLAY_BUSY_NOTE = '처리 중'
+import { useLanguage, useT } from '@/i18n'
 
 function MenuRow({
   to,
@@ -57,6 +49,8 @@ function MenuRow({
  * 메뉴에는 화면이 센 숫자를 넣지 않는다. 보류함 아래 건수는 서버가 준 값 그대로다.
  */
 export function Sidebar({ packageId }: { packageId: string }) {
+  const t = useT()
+  const { language } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
   const meta = useMeta()
@@ -68,23 +62,23 @@ export function Sidebar({ packageId }: { packageId: string }) {
 
   return (
     <aside
-      aria-label="메뉴 단"
+      aria-label={t('nav.sidebarLabel')}
       className="flex shrink-0 flex-col gap-3 border-b border-line bg-side px-3 py-3 lg:h-screen lg:w-[232px] lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 lg:flex-col lg:items-stretch lg:px-1.5">
-        <p className="text-sm leading-[1.5] font-semibold text-ink">{APP_TITLE}</p>
+        <p className="text-sm leading-[1.5] font-semibold text-ink">{t('nav.appTitle')}</p>
         {meta.data && (
           <label className="flex min-w-0 items-center text-sm text-ink">
-            <span className="sr-only">앱 선택</span>
+            <span className="sr-only">{t('nav.appSelect')}</span>
             <select
-              aria-label="앱 선택"
+              aria-label={t('nav.appSelect')}
               value={packageId}
               onChange={(e) => navigate(appPath(e.target.value))}
               className="min-h-9 w-full max-w-full rounded-md border border-line-strong bg-surface px-2 text-sm text-ink transition-colors duration-100 hover:bg-hover lg:min-h-8"
             >
               {meta.data.apps.map((app) => (
                 <option key={app.packageId} value={app.packageId}>
-                  {app.nameKo}
+                  {language === 'ja' ? app.nameJa : app.nameKo}
                 </option>
               ))}
             </select>
@@ -92,29 +86,30 @@ export function Sidebar({ packageId }: { packageId: string }) {
         )}
       </div>
 
-      <nav aria-label={MENU_LABEL} className="-mx-1 overflow-x-auto px-1 lg:mx-0 lg:overflow-visible lg:px-0">
+      <nav aria-label={t('nav.menuLabel')} className="-mx-1 overflow-x-auto px-1 lg:mx-0 lg:overflow-visible lg:px-0">
         <ul className="flex gap-1 lg:flex-col lg:gap-0.5">
-          <MenuRow to={appPath(packageId)} label={MENU_ISSUES} current={current === 'issues'} />
+          <MenuRow to={appPath(packageId)} label={t('nav.menuIssues')} current={current === 'issues'} />
           <MenuRow
             to={holdsPath(packageId)}
-            label={MENU_HOLDS}
+            label={t('nav.menuHolds')}
             current={current === 'holds'}
-            note={holdCounts ? `리뷰 ${holdCounts.review} · 문의 ${holdCounts.inquiry}` : null}
+            note={holdCounts ? t('common.channelCounts', { review: holdCounts.review, inquiry: holdCounts.inquiry }) : null}
           />
-          <MenuRow to={prepCardsPath(packageId)} label={MENU_PREP_CARDS} current={current === 'prepCards'} />
+          <MenuRow to={prepCardsPath(packageId)} label={t('nav.menuPrepCards')} current={current === 'prepCards'} />
           <MenuRow
             to={replayPath(packageId)}
-            label={MENU_REPLAY}
+            label={t('nav.menuReplay')}
             current={current === 'replay'}
-            note={replay.busy && current !== 'replay' ? REPLAY_BUSY_NOTE : null}
+            note={replay.busy && current !== 'replay' ? t('nav.replayBusyNote') : null}
           />
         </ul>
       </nav>
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 lg:mt-auto lg:flex-col lg:items-start lg:px-1.5">
-        {meta.data && <span className="text-xs text-sub tabular-nums">데모 기준일 {meta.data.demoDate}</span>}
+        {meta.data && <span className="text-xs text-sub tabular-nums">{t('nav.demoDate', { date: meta.data.demoDate })}</span>}
         <ResetControl packageId={packageId} onReset={replay.dismiss} />
-        {isMockMode && <Badge tone="orange">{MOCK_MODE_NOTE}</Badge>}
+        <LanguageSelect />
+        {isMockMode && <Badge tone="orange">{t('common.mockModeNote')}</Badge>}
         {/* 화면 낭독기가 읽도록 영역은 늘 두고 글자만 넣고 뺀다 */}
         <span
           role="status"
@@ -122,7 +117,7 @@ export function Sidebar({ packageId }: { packageId: string }) {
           data-testid="wake-notice"
           className="text-xs font-medium text-ink"
         >
-          {slow && WAKE_NOTICE}
+          {slow && t('nav.wakeNotice')}
         </span>
       </div>
     </aside>

@@ -15,17 +15,18 @@ import {
   SummarySection,
 } from './IssueSections'
 import { isNotFound } from './issueErrors'
-import { ISSUE_NOT_FOUND } from './text'
 import { useMissingFilter } from './useMissingFilter'
+import { useT } from '@/i18n'
 
 /** 근거 기준 보기의 글 목록 쿼리 값 (04-api 1.3) */
 const BASIS_AT = 'basis'
 
 /** 없는 이슈(404) 안내 */
 export function IssueNotFound({ message }: { message: string }) {
+  const t = useT()
   return (
     <Callout tone="gray" role="alert" className="space-y-1">
-      <p className="font-semibold text-ink">{ISSUE_NOT_FOUND}</p>
+      <p className="font-semibold text-ink">{t('issue.issueNotFound')}</p>
       <p className="break-words text-sub">{message}</p>
     </Callout>
   )

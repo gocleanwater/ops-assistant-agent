@@ -2,8 +2,7 @@ import { useClause } from '@/api/hooks'
 import { SyntheticBadge } from '@/components/Badge'
 import { ErrorNotice, LoadingBlock } from '@/components/Feedback'
 import { Modal } from '@/components/Modal'
-
-const CLAUSE_MODAL_TITLE = '매뉴얼 조항 원문'
+import { useT } from '@/i18n'
 
 /** 근거 조항 번호를 누르면 뜨는 원문 창 */
 export function ClauseModal({
@@ -13,9 +12,10 @@ export function ClauseModal({
   clauseId: string | null
   onClose: () => void
 }) {
+  const t = useT()
   const clause = useClause(clauseId)
   return (
-    <Modal title={CLAUSE_MODAL_TITLE} open={clauseId !== null} onClose={onClose}>
+    <Modal title={t('clauseModal.clauseModalTitle')} open={clauseId !== null} onClose={onClose}>
       {clause.isError ? (
         <ErrorNotice error={clause.error} onRetry={() => void clause.refetch()} />
       ) : !clause.data ? (

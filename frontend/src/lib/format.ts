@@ -1,6 +1,7 @@
 // 날짜·건수 문구 만들기. 숫자는 서버가 준 값을 그대로 쓴다.
 
 import type { Count } from '@/api/types'
+import type { Translate } from '@/i18n'
 import { verdictLabel } from './labels'
 
 /** '2026-11-17' → '11-17' */
@@ -17,14 +18,24 @@ export function formatDateTime(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-/** `JP 전 0/23 → 후 10/28 (버전 미상 1건) · 증가` */
-export function formatCountLine(
+/** 전후 건수 줄에서 판정 글자 앞까지: `JP 전 0/23 → 후 10/28 (버전 미상 1건) · ` */
+export function formatCountHead(
+  t: Translate,
   count: Count,
   opts: { showVersionUnknown?: boolean } = {},
 ): string {
   const unknownNote = (n: number) =>
-    opts.showVersionUnknown && n >= 1 ? ` (버전 미상 ${n}건)` : ''
+    opts.showVersionUnknown && n >= 1 ? t('count.versionUnknown', { n }) : ''
   const before = `${count.before.related}/${count.before.total}${unknownNote(count.before.versionUnknown)}`
   const after = `${count.after.related}/${count.after.total}${unknownNote(count.after.versionUnknown)}`
-  return `${count.market} 전 ${before} → 후 ${after} · ${verdictLabel(count)}`
+  return t('count.lineHead', { market: count.market, before, after })
+}
+
+/** `JP 전 0/23 → 후 10/28 (버전 미상 1건) · 증가` */
+export function formatCountLine(
+  t: Translate,
+  count: Count,
+  opts: { showVersionUnknown?: boolean } = {},
+): string {
+  return `${formatCountHead(t, count, opts)}${verdictLabel(t, count)}`
 }
