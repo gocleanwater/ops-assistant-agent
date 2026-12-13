@@ -335,8 +335,8 @@ describe('시연 SC-5 업데이트 전 준비 카드 (새 방문자, 티켓 승�
     await user.click(within(planned).getByRole('button', { name: REGISTER }))
     await waitFor(() => expect(gate.pending()).toBeGreaterThanOrEqual(2))
     gate.release(2)
-    // 등록을 누르면 처리 과정이 보이는 수집함 화면으로 옮긴다
-    expect(menuLink(MENU_REPLAY)).toHaveAttribute('aria-current', 'page')
+    // 등록을 눌러도 준비 카드 목록 화면에 머물고 그 자리에 처리 과정이 보인다
+    expect(menuLink(MENU_PREP_CARDS)).toHaveAttribute('aria-current', 'page')
     // 재생 중 표시와 네 단계 중 첫 단계만 도착한 상태
     expect(processRegion().getByText(RUN_LABEL)).toHaveTextContent(SAVED_RUN)
     let lines = stepLines()

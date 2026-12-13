@@ -286,11 +286,11 @@ describe('지금 단계 표시', () => {
 describe('릴리스 노트 등록 재생', () => {
   const PREP_CARDS = `/apps/${PACKAGE_ID}/prep-cards`
 
-  /** 준비 카드 목록에서 등록을 누른다. 처리 과정이 보이도록 수집함 화면으로 옮겨진다 */
+  /** 준비 카드 목록에서 등록을 누른다. 화면을 옮기지 않고 목록 아래에 처리 과정이 보인다 */
   async function clickRegister() {
     const planned = await screen.findByRole('article', { name: PLANNED_UPDATE })
     fireEvent.click(within(planned).getByRole('button', { name: /^릴리스 노트 등록/ }))
-    await screen.findByRole('heading', { level: 1, name: '수집함' })
+    expect(screen.getByRole('heading', { level: 1, name: '준비 카드' })).toBeInTheDocument()
   }
 
   const onPrepCard = () => screen.queryByRole('region', { name: '준비 카드' }) !== null
@@ -304,7 +304,7 @@ describe('릴리스 노트 등록 재생', () => {
   it('네 단계 → 준비 카드 경로로 이동하고 버튼이 "준비 카드" 링크로 바뀐다', async () => {
     open({ stepGapMs: 10 }, PREP_CARDS)
     await clickRegister()
-    // 등록 중에는 수집함 화면에서 처리 과정이 보인다
+    // 등록 중에는 준비 카드 목록 화면에서 처리 과정이 보인다
     expect(await within(processRegion()).findByText(RUN_LABEL_TEXT)).toBeInTheDocument()
 
     // 끝나면 그 준비 카드로 옮겨진다

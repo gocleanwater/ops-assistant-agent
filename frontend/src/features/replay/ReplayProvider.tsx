@@ -18,7 +18,7 @@ import {
 } from '@/api/hooks'
 import type { RunCompleted, Timeline } from '@/api/types'
 import type { MessageKey } from '@/i18n'
-import { prepCardPath, replayPath } from '@/app/paths'
+import { prepCardPath, prepCardsPath, replayPath } from '@/app/paths'
 import {
   IDLE_BATCH_STATE,
   IDLE_REPLAY_STATE,
@@ -70,7 +70,7 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
   /** 재생 하나가 끝났을 때(완료·실패·끊김) 부른다. 모두 넣기가 다음 글로 넘어가는 데 쓴다 */
   const settledRef = useRef<((settled: ReplayState) => void) | null>(null)
 
-  // 등록 재생이 끝났을 때 사용자가 아직 처리 과정을 보던 화면(수집함)에 있을 때만 준비 카드로 옮긴다.
+  // 등록 재생이 끝났을 때 사용자가 아직 처리 과정을 보던 화면(준비 카드 목록, 다시 시도한 경우 수집함)에 있을 때만 준비 카드로 옮긴다.
   // 그 사이 다른 화면으로 갔으면(예: 초안을 고치는 중) 옮기지 않고 데이터만 새로 불러온다.
   const { pathname } = useLocation()
   const pathnameRef = useRef(pathname)
@@ -79,7 +79,8 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
   }, [pathname])
   const openPrepCardIfWatching = useCallback(
     (updateId: string) => {
-      if (pathnameRef.current === replayPath(packageId)) navigate(prepCardPath(packageId, updateId))
+      const watching = [prepCardsPath(packageId), replayPath(packageId)].includes(pathnameRef.current)
+      if (watching) navigate(prepCardPath(packageId, updateId))
     },
     [navigate, packageId],
   )
