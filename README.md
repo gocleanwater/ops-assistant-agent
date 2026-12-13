@@ -6,7 +6,7 @@
 > ENSAPIA × 가천대학교 해커톤 (개발 트랙, 과제 02: AI 에이전트로 서비스 운영 업무 개선하기) 출품작입니다.
 > 앱 리뷰를 뺀 문의, 업데이트 내용, 업무 매뉴얼은 모두 **데모용 가상 데이터**이며 실제 ENSAPIA의 기록이나 규정이 아닙니다.
 
-**진행 상황:** 기획 단계 (예선 마감 2026-12-13)
+**진행 상황:** 구현 진행 중. 세 서버가 연구실 서버에 자동 배포되고 있습니다. (예선 마감 2026-12-13)
 
 ---
 
@@ -75,18 +75,32 @@ flowchart LR
 
 ## 구조
 
+시드 데이터는 미리 처리해 저장하고, 공개 화면은 저장된 결과와 처리 과정을 재생합니다. 그래서 동작 방식이 두 가지입니다.
+
+**시드 처리** (운영자가 서버에서 명령으로 실행. Claude와 RAG를 실제로 호출)
+
+```mermaid
+flowchart LR
+    SEED["시드 데이터<br/>data/seed"] --> BE["Spring<br/>backend/"]
+    BE -- HTTP --> RAG["Python RAG 서버<br/>rag/"]
+    BE --> LLM["Claude<br/>(API 또는 Claude CLI)"]
+    RAG --> S1["업무 매뉴얼 검색"]
+    RAG --> S2["비슷한 글 검색"]
+    BE --> DB[("PostgreSQL<br/>처리 결과와 과정 저장")]
+```
+
+**공개 화면** (저장된 결과만 조회·재생. Claude와 RAG를 호출하지 않음)
+
 ```mermaid
 flowchart LR
     FE["React<br/>frontend/"] -- "HTTP / SSE" --> BE["Spring<br/>backend/"]
-    BE -- HTTP --> RAG["Python RAG 서버<br/>rag/"]
-    BE --> LLM["Claude API"]
-    RAG --> S1["업무 매뉴얼 검색"]
-    RAG --> S2["비슷한 글 검색"]
+    BE --> DB[("PostgreSQL<br/>저장된 결과 · 방문자별 승인 상태")]
 ```
 
 - 프론트는 Spring만 호출합니다.
-- Spring이 업데이트 타임라인, 이슈, 건수 계산, 초안, 승인 기록을 관리하고 판단은 Claude에 맡깁니다.
-- RAG 서버는 검색만 합니다. 한국어와 일본어 글을 함께 다룹니다.
+- Spring이 업데이트 타임라인, 이슈, 건수 계산, 초안, 승인 기록을 관리합니다. 판단은 시드 처리 때 Claude에 맡기고 그 결과와 과정을 저장합니다.
+- RAG 서버는 검색만 합니다. 한국어와 일본어 글을 함께 다룹니다. 시드 처리 때만 쓰입니다.
+- 승인·수정·반려 상태는 방문자별로 따로 저장합니다.
 
 | 영역 | 기술 | 담당 |
 |---|---|---|
@@ -99,9 +113,10 @@ flowchart LR
 
 | 폴더 | 내용 |
 |---|---|
-| [`docs/planning/`](docs/planning/) | 기획 문서. [아이디어·설계 결정](docs/planning/00-design.md), [요구사항 명세서](docs/planning/01-requirements.md), [조사 근거](docs/planning/research/2026-12-05-problem-research.md). 기능·ERD·API 명세 예정 |
+| [`docs/planning/`](docs/planning/) | 기획 문서. [아이디어·설계 결정](docs/planning/00-design.md), [요구사항 명세서](docs/planning/01-requirements.md), [기능명세서](docs/planning/02-functional-spec.md), [ERD](docs/planning/03-erd.md), [API 명세서](docs/planning/04-api.md), [조사 근거](docs/planning/research/2026-12-05-problem-research.md). 01~04가 폴더 사이의 약속이며, 계약이 바뀌면 문서를 먼저 고칩니다 |
 | [`review-analysis/`](review-analysis/) | 실제 구글 플레이 공개 리뷰의 수집·분류 스크립트와 라벨 (리뷰 원문은 저장소에 없음) |
-| `backend/`, `rag/`, `frontend/` | 각 서버 (구현 예정) |
+| [`backend/`](backend/), [`rag/`](rag/), [`frontend/`](frontend/) | 각 서버 |
+| [`deploy/`](deploy/) | 서버 자동 배포 스크립트 ([설명](deploy/README.md)) |
 | [`CONVENTION.md`](CONVENTION.md) | 이슈, 브랜치, 커밋, PR, 코드 규칙 |
 | [`AGENTS.md`](AGENTS.md) | 이 저장소에서 일하는 AI 코딩 에이전트 공통 지침 |
 
@@ -112,8 +127,35 @@ flowchart LR
 - [x] [기능명세서](docs/planning/02-functional-spec.md)
 - [x] [ERD](docs/planning/03-erd.md)
 - [x] [API 명세서](docs/planning/04-api.md)
-- [ ] 구현 (뼈대 배포 → 업데이트 영향·이슈 묶기·매뉴얼 대조·초안·준비 카드 → 해결 확인과 답변·번역)
+- [ ] 구현 (진행 중. 뼈대 배포 → 업데이트 영향·이슈 묶기·매뉴얼 대조·초안·준비 카드 → 해결 확인과 답변·번역)
 - [ ] 시연 영상, 소개 PDF
+
+## 로컬에서 실행
+
+각 폴더를 따로 실행합니다. 세 서버를 모두 띄울 필요는 없습니다.
+
+- **rag/**: [`rag/README.md`](rag/README.md)에 준비, 환경 변수, 키 없이 예시 파일로 띄우는 방법, 테스트가 있습니다.
+- **backend/**: Java 21과 PostgreSQL이 필요합니다. 데이터베이스 접속 값은 환경 변수(`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`)로 줍니다. 테스트는 실제 Claude와 RAG를 부르지 않는 가짜 구현으로 돕니다.
+  ```bash
+  cd backend
+  ./gradlew test
+  ./gradlew bootRun --args='--spring.profiles.active=dev'   # 가짜 어댑터로 서버 실행
+  ```
+  시드 처리 명령(`load`, `check`, `process`, `verify` 등)은 `seed` 프로필로 실행하며, 실제 Claude와 RAG를 호출하므로 [기획 문서](docs/planning/05-backend-plan.md)를 읽고 서버에서만 돌립니다. Claude 호출 방법은 설정 `ops.llm-provider`(`api` 또는 `cli`)로 고릅니다.
+- **frontend/**: Node.js가 필요합니다.
+  ```bash
+  cd frontend
+  npm install
+  npm run dev     # 개발 서버
+  npm test        # 테스트
+  npm run lint    # 린트
+  npm run build   # 빌드
+  ```
+- API 키는 환경 변수에만 두고 저장소에 넣지 않습니다. `.env`는 커밋하지 않습니다.
+
+## 배포
+
+`develop` 브랜치에 머지하면 연구실 서버가 주기적으로 새 커밋을 확인해, 검사(CI)가 통과한 경우에만 바뀐 폴더(frontend, rag, backend, 시드 처리)를 순서대로 올립니다. 학교 방화벽 때문에 서버가 밖으로 나가 확인하는 방식입니다. 자세한 흐름과 서버에서 볼 것은 [`deploy/README.md`](deploy/README.md)를 봅니다.
 
 ## 데이터
 
