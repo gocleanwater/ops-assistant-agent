@@ -127,6 +127,7 @@ public class TimelineService {
 		return new TimelineResponse(packageId,
 				ChannelCountsDto.from(HoldAndUngroupedCounter.holdCounts(state)),
 				ChannelCountsDto.from(HoldAndUngroupedCounter.ungroupedHighCounts(state, snapshot)),
+				ChannelCountsDto.from(HoldAndUngroupedCounter.notGroupedCounts(state)),
 				pendingPosts(packageId, visitorId), updates, issueDtos(unbound, titles, statuses));
 	}
 
