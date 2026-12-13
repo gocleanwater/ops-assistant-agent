@@ -17,7 +17,7 @@ public final class IssueAggregator {
 		List<CountLine> counts = base == null ? List.of() : count(base, posts, s, r);
 		List<UpdateFact> overlaps = base == null ? List.of() : OverlapFinder.overlaps(base, s.updates(), r);
 		List<Urgency> urgencies = posts.stream()
-				.map(p -> s.judgments().get(p.id()))
+				.map(p -> st.judgment(s, p.id()))
 				.filter(Objects::nonNull)
 				.map(JudgmentFact::urgency)
 				.toList();

@@ -57,7 +57,7 @@ public class UngroupedService {
 				: state.notGroupedPosts();
 		List<String> sortedIds = posts.stream()
 				.map(p -> {
-					JudgmentFact j = snapshot.judgments().get(p.id());
+					JudgmentFact j = state.judgment(snapshot, p.id());
 					return new PostSortKey(p.id(), j == null ? null : j.urgency(), p.postedOn());
 				})
 				.sorted(PostSorter.BY_URGENCY_DATE_ID)

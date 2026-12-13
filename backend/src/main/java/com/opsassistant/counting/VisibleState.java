@@ -4,6 +4,7 @@ import com.opsassistant.common.type.IssueOrigin;
 import com.opsassistant.common.type.MoveState;
 import com.opsassistant.common.type.PostResult;
 import com.opsassistant.common.type.SeedRole;
+import com.opsassistant.visitor.LiveResult.Judgment;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -29,12 +30,15 @@ public final class VisibleState {
 	/** 보이는 글만, 스냅샷의 글 순서. */
 	private final Map<String, PostState> states;
 	private final Map<String, PostFact> posts;
+	private final Map<String, Judgment> liveJudgments;
+
 	private final Map<String, IssueFact> issues;
 	/** 옮기기 전(고정 소속 + 재생 반영)의 이슈별 글 ID 집합. */
 	private final Map<String, Set<String>> baseline;
 
 	private VisibleState(Map<String, PostState> states, Map<String, PostFact> posts, Map<String, IssueFact> issues,
-			Map<String, Set<String>> baseline) {
+			Map<String, Set<String>> baseline, Map<String, Judgment> liveJudgments) {
+		this.liveJudgments = liveJudgments;
 		this.states = states;
 		this.posts = posts;
 		this.issues = issues;
@@ -45,14 +49,20 @@ public final class VisibleState {
 			Collection<IssueFact> visitorIssues) {
 		Set<String> replayed = replays.stream().map(ReplayFact::postId).collect(Collectors.toSet());
 
+		Set<String> replayedIssueIds = new HashSet<>();
+		var live = replays.stream().filter(r -> r.liveJudgment() != null)
+				.collect(Collectors.toUnmodifiableMap(ReplayFact::postId, ReplayFact::liveJudgment));
 		Map<String, PostState> states = new LinkedHashMap<>();
 		Map<String, PostFact> posts = new LinkedHashMap<>();
 		for (PostFact p : s.posts()) {
-			JudgmentFact j = s.judgments().get(p.id());
+			JudgmentFact j = live.containsKey(p.id()) ? live.get(p.id()).fact() : s.judgments().get(p.id());
 			PostState st;
 			if (p.seedRole() == SeedRole.PENDING) {
 				if (!replayed.contains(p.id()) || j == null) {
 					continue; // 재생하지 않은 재생 대기 글은 보이지 않는다.
+				}
+				if (j.issueId() != null) {
+					replayedIssueIds.add(j.issueId());
 				}
 				st = new PostState(p.id(), j.result(), grouped(j.result()) ? j.issueId() : null, j.holdReason(),
 						false);
@@ -81,13 +91,6 @@ public final class VisibleState {
 			states.put(postId, moved);
 		});
 
-		Set<String> replayedIssueIds = new HashSet<>();
-		for (PostFact p : s.posts()) {
-			JudgmentFact j = s.judgments().get(p.id());
-			if (p.seedRole() == SeedRole.PENDING && replayed.contains(p.id()) && j != null && j.issueId() != null) {
-				replayedIssueIds.add(j.issueId());
-			}
-		}
 		Map<String, IssueFact> issues = new LinkedHashMap<>();
 		for (IssueFact i : s.issues()) {
 			if (i.origin() == IssueOrigin.FIXED
@@ -100,7 +103,16 @@ public final class VisibleState {
 				issues.put(i.id(), i);
 			}
 		}
-		return new VisibleState(states, posts, issues, baseline);
+		return new VisibleState(states, posts, issues, baseline, live);
+	}
+
+	public Judgment liveJudgment(String postId) {
+		return liveJudgments.get(postId);
+	}
+
+	public JudgmentFact judgment(FixedSnapshot snapshot, String postId) {
+		var live = liveJudgment(postId);
+		return live == null ? snapshot.judgments().get(postId) : live.fact();
 	}
 
 	/** 고정 데이터만(재생·옮기기·방문자 이슈 없음). */

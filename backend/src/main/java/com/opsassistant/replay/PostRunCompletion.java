@@ -1,5 +1,6 @@
 package com.opsassistant.replay;
 
+import com.opsassistant.common.type.PostResult;
 import com.opsassistant.common.type.RunKind;
 import com.opsassistant.common.type.SeedRole;
 import com.opsassistant.counting.VisibleState;
@@ -8,7 +9,10 @@ import com.opsassistant.post.PostDto;
 import com.opsassistant.post.PostRepository;
 import com.opsassistant.post.PostViewAssembler;
 import com.opsassistant.replay.dto.PostRunCompletedEvent;
+import com.opsassistant.seed.process.ProcessedPost;
+import com.opsassistant.seed.process.StepLine;
 import com.opsassistant.snapshot.VisibleStateService;
+import com.opsassistant.visitor.LiveResult;
 import com.opsassistant.visitor.VisitorReplay;
 import com.opsassistant.visitor.VisitorReplayId;
 import com.opsassistant.visitor.VisitorReplayRepository;
@@ -57,13 +61,35 @@ public class PostRunCompletion implements RunCompletion {
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
 	public PostRunCompletedEvent complete(Run run, String visitorId) {
+		return apply(run, visitorId, null);
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public PostRunCompletedEvent completeLive(Run run, String visitorId, ProcessedPost processed) {
+		if (!run.getPostId().equals(processed.postId()) || !processed.postId().equals(processed.judgment().getPostId())
+				|| processed.newIssue() != null || processed.judgment().getResult() == PostResult.NEW_ISSUE) {
+			throw new IllegalArgumentException("invalid live post result");
+		}
+		return apply(run, visitorId, new LiveResult(LiveResult.Judgment.from(processed.judgment()), processed.steps()));
+	}
+
+	public boolean alreadyApplied(String visitorId, String postId) {
+		return replays.existsById(new VisitorReplayId(visitorId, postId));
+	}
+
+	public List<StepLine> existingLive(String visitorId, String postId) {
+		return replays.findById(new VisitorReplayId(visitorId, postId)).map(VisitorReplay::getLiveResult)
+				.map(LiveResult::steps).orElse(List.of());
+	}
+
+	private PostRunCompletedEvent apply(Run run, String visitorId, LiveResult result) {
 		Post post = posts.findById(run.getPostId())
 				.orElseThrow(() -> new IllegalStateException("run without post: " + run.getId()));
 		VisitorReplayId key = new VisitorReplayId(visitorId, post.getId());
 		boolean applied = !replays.existsById(key);
 		if (applied) {
 			replays.saveAndFlush(new VisitorReplay(visitorId, post.getId(),
-					Instant.now(clock).truncatedTo(ChronoUnit.MICROS)));
+					Instant.now(clock).truncatedTo(ChronoUnit.MICROS), result));
 		}
 		return event(run, post, visitorId, applied);
 	}
