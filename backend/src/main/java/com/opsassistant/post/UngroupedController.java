@@ -24,4 +24,11 @@ public class UngroupedController {
 			@RequestParam(required = false) String page, @RequestParam(required = false) String size) {
 		return ungrouped.ungrouped(packageId, visitorId.value(), page, size);
 	}
+
+	/** 묶지 않은 글 전부(긴급도 무관) 목록. 기존 /ungrouped와 같은 응답 형태. */
+	@GetMapping("/apps/{packageId}/not-grouped")
+	public PageResponse<PostDto> notGrouped(@PathVariable String packageId, VisitorId visitorId,
+			@RequestParam(required = false) String page, @RequestParam(required = false) String size) {
+		return ungrouped.notGrouped(packageId, visitorId.value(), page, size);
+	}
 }

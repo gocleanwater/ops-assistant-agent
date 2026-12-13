@@ -6,6 +6,7 @@ import com.opsassistant.config.OpsProperties;
 import com.opsassistant.counting.FixedSnapshot;
 import com.opsassistant.counting.HoldAndUngroupedCounter;
 import com.opsassistant.counting.JudgmentFact;
+import com.opsassistant.counting.PostFact;
 import com.opsassistant.counting.PostSortKey;
 import com.opsassistant.counting.PostSorter;
 import com.opsassistant.counting.VisibleState;
@@ -38,10 +39,23 @@ public class UngroupedService {
 
 	@Transactional(readOnly = true)
 	public PageResponse<PostDto> ungrouped(String packageId, String visitorId, String page, String size) {
+		return list(packageId, visitorId, page, size, true);
+	}
+
+	/** 묶지 않은 글 전부(긴급도 무관). 방문자가 "그 외로 닫기" 한 글도 포함한다. */
+	@Transactional(readOnly = true)
+	public PageResponse<PostDto> notGrouped(String packageId, String visitorId, String page, String size) {
+		return list(packageId, visitorId, page, size, false);
+	}
+
+	private PageResponse<PostDto> list(String packageId, String visitorId, String page, String size,
+			boolean highOnly) {
 		PageParams params = PageParams.of(page, size, props.postPageSize());
 		FixedSnapshot snapshot = snapshots.get(packageId); // 없는 앱이면 404 NOT_FOUND
 		VisibleState state = visibleStates.forVisitor(packageId, visitorId);
-		List<String> sortedIds = HoldAndUngroupedCounter.ungroupedHighPosts(state, snapshot).stream()
+		List<PostFact> posts = highOnly ? HoldAndUngroupedCounter.ungroupedHighPosts(state, snapshot)
+				: state.notGroupedPosts();
+		List<String> sortedIds = posts.stream()
 				.map(p -> {
 					JudgmentFact j = snapshot.judgments().get(p.id());
 					return new PostSortKey(p.id(), j == null ? null : j.urgency(), p.postedOn());
