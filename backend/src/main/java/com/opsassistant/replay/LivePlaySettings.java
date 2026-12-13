@@ -8,5 +8,5 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("ops.live-play")
 public record LivePlaySettings(boolean enabled, @PositiveOrZero int visitorDailyLimit,
-        @PositiveOrZero int globalDailyLimit, @Positive long timeoutMs, @Positive int concurrency) {
+		@PositiveOrZero int globalDailyLimit, @Positive long timeoutMs, @Positive int concurrency) {
 }
