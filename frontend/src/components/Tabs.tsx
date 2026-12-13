@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate, type To } from 'react-router-dom'
 import { KEEP_FOCUS_STATE, tabId, tabPanelId, type KeepFocusState } from './tabIds'
 
@@ -31,6 +31,12 @@ export function Tabs({
 }) {
   const navigate = useNavigate()
   const refs = useRef<(HTMLAnchorElement | null)[]>([])
+  const selectedIndex = items.findIndex((item) => item.id === value)
+
+  // 좁은 화면에서 탭 줄이 넘칠 때 고른 탭이 줄 밖에 남지 않게 한다. 세로로는 움직이지 않는다.
+  useEffect(() => {
+    refs.current[selectedIndex]?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [selectedIndex])
 
   const onKeyDown = (e: KeyboardEvent<HTMLAnchorElement>, index: number) => {
     let next = -1
@@ -64,7 +70,7 @@ export function Tabs({
             aria-controls={withPanels ? tabPanelId(idBase, item.id) : undefined}
             tabIndex={selected ? 0 : -1}
             onKeyDown={(e) => onKeyDown(e, index)}
-            className={`-mb-px inline-flex min-h-10 shrink-0 items-center border-b-2 text-sm whitespace-nowrap transition-colors duration-100 ${
+            className={`-mb-px inline-flex min-h-10 shrink-0 items-center border-b-2 text-sm whitespace-nowrap transition-colors duration-100 focus-visible:-outline-offset-2 ${
               selected
                 ? 'border-ink font-medium text-ink'
                 : 'border-transparent text-sub hover:text-ink'

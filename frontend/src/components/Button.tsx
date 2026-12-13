@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ButtonHTMLAttributes, Ref } from 'react'
 import { buttonClasses, type ButtonSize, type ButtonVariant } from './buttonStyles'
 
 export type { ButtonSize, ButtonVariant }
@@ -10,6 +10,10 @@ export function Button({
   className = '',
   type = 'button',
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant
+  size?: ButtonSize
+  ref?: Ref<HTMLButtonElement>
+}) {
   return <button type={type} className={`${buttonClasses(variant, size)} ${className}`} {...rest} />
 }
