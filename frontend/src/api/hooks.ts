@@ -94,24 +94,12 @@ export function useUngrouped(packageId: string, page = 0) {
   })
 }
 
-/**
- * 지금 API 구현이 "묶지 않은 글" 목록(getNotGrouped)을 주는가.
- * 계약에 없는 목록이라 가짜 응답 모드에서만 보인다. 실제 서버에서 쓰려면 04-api 변경이 먼저다.
- */
-export function supportsNotGrouped(): boolean {
-  return typeof api.getNotGrouped === 'function'
-}
-
+/** 묶지 않은 글 전부(긴급도 무관). 보류함의 세 번째 탭 */
 export function useNotGrouped(packageId: string, page = 0) {
-  const enabled = !!packageId && supportsNotGrouped()
   return useQuery({
     queryKey: queryKeys.notGrouped(packageId, page),
-    queryFn: () => {
-      const getNotGrouped = api.getNotGrouped
-      if (!getNotGrouped) throw new Error('getNotGrouped is not supported')
-      return getNotGrouped(packageId, { page })
-    },
-    enabled,
+    queryFn: () => api.getNotGrouped(packageId, { page }),
+    enabled: !!packageId,
     placeholderData: keepPreviousData,
   })
 }

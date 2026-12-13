@@ -96,6 +96,14 @@ describe('경로와 쿼리', () => {
     expect(lastCall().url).toBe(`${BASE}/api/v1/apps/com.x/ungrouped`)
   })
 
+  it('not-grouped는 ungrouped와 같은 방식으로 page, size를 붙인다', async () => {
+    const { api, lastCall } = setup()
+    await api.getNotGrouped('com.x')
+    expect(lastCall().url).toBe(`${BASE}/api/v1/apps/com.x/not-grouped`)
+    await api.getNotGrouped('com.x', { page: 2, size: 5 })
+    expect(lastCall().url).toBe(`${BASE}/api/v1/apps/com.x/not-grouped?page=2&size=5`)
+  })
+
   it('나머지 엔드포인트 경로', async () => {
     const { api, lastCall } = setup()
     const cases: Array<[() => Promise<unknown>, string, string]> = [

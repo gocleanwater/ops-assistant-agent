@@ -7,7 +7,7 @@ export const APP_PATTERN = '/apps/:packageId'
 export const ISSUE_SEGMENT = 'issues/:issueId'
 export const HOLDS_SEGMENT = 'holds'
 export const UNGROUPED_SEGMENT = 'ungrouped'
-/** 묶지 않은 글 전부. 가짜 응답 모드에서만 있는 화면이다(ApiClient.getNotGrouped) */
+/** 묶지 않은 글 전부(ApiClient.getNotGrouped) */
 export const NOT_GROUPED_SEGMENT = 'not-grouped'
 export const PREP_CARD_SEGMENT = 'updates/:updateId/prep-card'
 export const BASIS_ISSUE_SEGMENT = 'basis-issues/:issueId'

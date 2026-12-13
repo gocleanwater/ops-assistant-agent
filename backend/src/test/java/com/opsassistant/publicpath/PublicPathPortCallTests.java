@@ -266,6 +266,7 @@ class PublicPathPortCallTests {
 		// 1.3 보류함과 글 옮기기(세 가지 대상)
 		getOk("/apps/{packageId}/holds", "/apps/" + LIVLY + "/holds?page=0&size=20", visitor);
 		getOk("/apps/{packageId}/ungrouped", "/apps/" + LIVLY + "/ungrouped?page=0&size=20", visitor);
+		getOk("/apps/{packageId}/not-grouped", "/apps/" + LIVLY + "/not-grouped?page=0&size=20", visitor);
 		postOk("/posts/{postId}/move", "/posts/" + DevFixture.MOVABLE_REVIEW + "/move", visitor,
 				"{\"target\":\"ISSUE\",\"issueId\":\"" + DevFixture.ISS_002 + "\"}");
 		postOk("/posts/{postId}/move", "/posts/R-0301/move", visitor,
@@ -343,7 +344,7 @@ class PublicPathPortCallTests {
 		callEveryPublicEndpoint(A);
 
 		Set<String> endpoints = publicEndpoints();
-		assertThat(endpoints).hasSize(19);
+		assertThat(endpoints).hasSize(20);
 		assertThat(called).as("부르지 않은 엔드포인트가 없다").containsAll(endpoints);
 		assertThat(endpoints).as("부른 요청은 모두 운영 엔드포인트다").containsAll(called);
 

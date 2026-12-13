@@ -15,7 +15,7 @@
 | 날짜 | `YYYY-MM-DD`. 시각은 ISO 8601(`2026-12-10T09:30:00Z`) |
 | 방문자 | 모든 요청에 `X-Visitor-Id` 헤더. 브라우저가 처음 만든 UUID를 `localStorage`에 두고 계속 쓴다. 헤더가 없거나 UUID 형식이 아니면 400 `VISITOR_ID_REQUIRED`. SSE는 헤더를 못 보내므로 쿼리 `?visitorId=`로 받는다 |
 | 값이 없는 필드 | `null`로 내려 준다. 필드를 빼지 않는다 |
-| 목록 | 페이지가 있는 목록은 `{ "items": [], "page": 0, "size": 20, "total": 0 }`. `page`는 0부터, `size`는 1~20(생략하면 20). 20을 넘으면 20으로 줄여 응답하고 응답의 `size`에 실제 값을 적는다. 음수이거나 숫자가 아니면 400 `INVALID_REQUEST`. 글이 담기는 모든 목록(`issues/{id}/posts`, `holds`, `ungrouped`, `answer-drafts`)에 적용한다 |
+| 목록 | 페이지가 있는 목록은 `{ "items": [], "page": 0, "size": 20, "total": 0 }`. `page`는 0부터, `size`는 1~20(생략하면 20). 20을 넘으면 20으로 줄여 응답하고 응답의 `size`에 실제 값을 적는다. 음수이거나 숫자가 아니면 400 `INVALID_REQUEST`. 글이 담기는 모든 목록(`issues/{id}/posts`, `holds`, `ungrouped`, `not-grouped`, `answer-drafts`)에 적용한다 |
 | 가상 데이터 | 가상 데이터인 객체에는 `"synthetic": true`. 화면은 이 값으로 배지를 붙인다 |
 | 리뷰 본문 | `excerpt`(앞 200자)만 준다. 전체 본문과 구글 플레이 리뷰 ID는 어떤 응답에도 없다 |
 
@@ -217,7 +217,7 @@
 보류함. 응답은 `Post` 목록이고 `result: "HOLD"`, `holdReason`이 있다. 정렬은 긴급도 순위(`HIGH` > `NORMAL` > `LOW` > null) → 날짜 늦은 순 → 글 ID 오름차순이다.
 
 #### `GET /apps/{packageId}/ungrouped?page=0&size=20`
-긴급 높음인 묶이지 않은 글 목록(FR-48). 화면 이름은 "긴급 높음(묶이지 않음)"이고 줄일 첫 후보다(요구사항 1.2). 그 방문자에게 `result: "NOT_GROUPED"`로 보이는 글 중 `urgency = HIGH`인 글의 `Post` 목록이다(버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글). 항상 `HIGH`인 글만 주고 긴급도를 고르는 쿼리는 없다. 실제 리뷰의 공개 범위를 넓히지 않기 위해서다(NFR-04, D-19). `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다.
+긴급 높음인 묶이지 않은 글 목록(FR-48). 화면 이름은 "긴급 높음(묶이지 않음)"이고 줄일 첫 후보다(요구사항 1.2). 그 방문자에게 `result: "NOT_GROUPED"`로 보이는 글 중 `urgency = HIGH`인 글의 `Post` 목록이다(버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글). 항상 `HIGH`인 글만 주고 긴급도를 고르는 쿼리는 없다. 긴급도와 상관없이 묶이지 않은 글 전체는 `GET /apps/{packageId}/not-grouped`로 본다. `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다.
 ```json
 { "items": [ Post ], "page": 0, "size": 20, "total": 2 }
 ```
@@ -226,6 +226,17 @@
 - 방문자가 닫은 글은 `moved: true`.
 - 정렬은 보류함과 같다.
 - 보기 전용이다. 이 목록의 글은 옮길 수 없고(`POST /posts/{id}/move`는 404), 닫은 글은 `POST /visitor/reset`("처음으로 되돌리기")으로만 보류함에 돌아온다. 리뷰 본문 규칙은 0.1과 같다.
+
+#### `GET /apps/{packageId}/not-grouped?page=0&size=20`
+묶이지 않은 글 전체 목록(FR-48, D-36). 화면은 보류함의 "묶지 않은 글" 탭이다. 그 방문자에게 `result: "NOT_GROUPED"`로 보이는 글 전부의 `Post` 목록이고 긴급도와 상관없다(버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글). 긴급도를 고르는 쿼리는 없다. `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다.
+```json
+{ "items": [ Post ], "page": 0, "size": 20, "total": 9 }
+```
+- 응답 형식은 `GET /apps/{packageId}/ungrouped`와 같다. 이 목록의 `urgency = HIGH`인 글이 `ungrouped` 목록이다.
+- 없는 `packageId`는 404 `NOT_FOUND`, 처리하지 않는 앱은 200에 빈 목록.
+- 방문자가 닫은 글은 `moved: true`.
+- 정렬은 보류함과 같다(긴급도 순위 `HIGH` > `NORMAL` > `LOW` > null → 날짜 늦은 순 → 글 ID 오름차순).
+- 보기 전용이다. 옮기기와 되돌리기 규칙, 리뷰 본문 규칙은 `ungrouped`와 같다(본문 앞 200자, 한 번에 20건, NFR-04).
 
 #### `GET /apps/{packageId}/issues`
 "옮기기"에서 고를 이슈 목록. 그 방문자에게 보이는 같은 앱의 이슈.
@@ -440,7 +451,7 @@
 | FR-01~04 | `GET /meta`, `GET /apps/{id}/timeline` |
 | FR-06~11 | `POST …/release-note/register`, `GET …/prep-card`, `POST /prep-card-items/{id}/decision`, `POST /prep-cards/{id}/approve-all`, `GET /issues/{id}/snapshot` |
 | FR-18~19 | `GET /apps/{id}/holds`, `GET /apps/{id}/issues`, `POST /posts/{id}/move` |
-| FR-48 | `Post.urgency`, 이슈와 타임라인의 `urgency`, `ungroupedHighCounts`, `GET /apps/{id}/ungrouped` |
+| FR-48 | `Post.urgency`, 이슈와 타임라인의 `urgency`, `ungroupedHighCounts`, `GET /apps/{id}/ungrouped`, `GET /apps/{id}/not-grouped` |
 | FR-20, NFR-11 | `POST /pending-posts/{id}/play`, `GET /runs/{id}/events` |
 | FR-21~29 | `GET /issues/{id}`, `GET /issues/{id}/posts`, `GET /manual/clauses/{id}` |
 | FR-30, FR-32~35 | `GET /drafts/{id}`, `POST /drafts/{id}/decision` |
@@ -448,7 +459,7 @@
 | FR-38~41 | 1.7 |
 | FR-42 | `Post.summary`, `Post.excerptKo`(2순위) |
 | NFR-02 | `synthetic` 필드, `GET /meta`의 `banner` |
-| NFR-04 | `Post.excerpt`, 리뷰가 실리는 목록은 `issues/{id}/posts`·`holds`·`ungrouped`·`answer-drafts`뿐이고 `size` 20까지, 전체 내려받기 없음 |
+| NFR-04 | `Post.excerpt`, 리뷰가 실리는 목록은 `issues/{id}/posts`·`holds`·`ungrouped`·`not-grouped`·`answer-drafts`뿐이고 `size` 20까지, 전체 내려받기 없음 |
 
 ## 2부. Spring ↔ RAG 서버
 
@@ -543,6 +554,6 @@ Spring은 재시도 뒤에도 실패하면, 글 처리(기능명세서 3.1) 중�
 - 종료 이벤트 없이 끊긴 재생은 타임라인의 `played`·`releaseNoteRegistered`로 반영 여부를 판단한다.
 - `ANSWER` 초안의 조회·결정·일괄 승인은 방문자의 현재 소속과 (이슈, 글)이 같은 초안만 허용한다.
 - 긴급도는 글에는 저장된 값을, 이슈에는 Spring이 센 최댓값을 내려 준다. 값이 목록 밖이거나 비면 글을 보류하지 않고 null("긴급도 없음")로 내려 준다. 긴급도 순위는 `HIGH` > `NORMAL` > `LOW` > null이고 정렬은 Spring이 정해 내려 주며 프론트는 다시 정렬하지 않는다.
-- 묶이지 않은 글은 `GET /apps/{id}/ungrouped`로 따로 보고, 긴급 높음인 글만 준다(긴급도 쿼리 없음). 실제 리뷰의 공개 범위를 넓히지 않기 위해서다.
+- 묶이지 않은 글은 `GET /apps/{id}/ungrouped`(긴급 높음인 글만)와 `GET /apps/{id}/not-grouped`(긴급도와 상관없이 전부)로 따로 본다. 두 목록 모두 긴급도 쿼리는 없고, 한 번에 20건·리뷰 본문 앞 200자 제한을 그대로 지킨다. 전체 목록은 12-13에 건희 요청으로 실제 리뷰 공개 범위를 넓혀 더했다(D-36).
 - 글 목록의 `size`가 20을 넘으면 오류 대신 20으로 줄여 응답한다.
 - 시드 처리는 로컬 DB·로컬 RAG로 하고, 배포 RAG는 같은 입력으로 따로 색인한다(D-34).
