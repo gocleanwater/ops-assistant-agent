@@ -41,6 +41,16 @@ class DevFixtureTests {
 	}
 
 	@Test
+	void devFixtureStoresSummaryForEveryJudgedPostButOne() {
+		List<String> missing = jdbc.queryForList("select j.post_id from post_judgment j "
+				+ "where not exists (select 1 from post_summary s where s.post_id = j.post_id)", String.class);
+		assertThat(missing).containsExactly(DevFixture.POST_WITHOUT_SUMMARY);
+		Integer orphan = jdbc.queryForObject("select count(*) from post_summary s "
+				+ "where not exists (select 1 from post_judgment j where j.post_id = s.post_id)", Integer.class);
+		assertThat(orphan).isZero();
+	}
+
+	@Test
 	void devFixtureChangeItemsAreSynthetic() {
 		assertThat(jdbc.queryForObject("select count(*) from change_item", Integer.class)).isPositive();
 		assertThat(jdbc.queryForObject("select count(*) from change_item where synthetic = false", Integer.class))

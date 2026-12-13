@@ -37,7 +37,7 @@ class UngroupedApiTests {
 
 	static final Set<String> POST_KEYS = Set.of("id", "channel", "market", "lang", "postedOn", "rating",
 			"appVersion", "excerpt", "excerptTruncated", "excerptKo", "synthetic", "result", "holdReason",
-			"typeLabel", "symptomKo", "stage", "reason", "urgency", "urgencyReason", "issueId", "moved");
+			"typeLabel", "symptomKo", "stage", "reason", "urgency", "urgencyReason", "issueId", "moved", "summary");
 
 	@Autowired
 	MockMvc mvc;

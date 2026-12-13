@@ -56,6 +56,7 @@ class AdapterUnitTests {
 		assertThat(fake.call(call(CallType.TYPE_JUDGE)).json().get("typeLabel").asString()).isEqualTo("BUG");
 		assertThat(fake.call(call(CallType.GROUPING)).json().get("decision").asString()).isEqualTo("NEW");
 		assertThat(fake.call(call(CallType.SUMMARY)).json().get("summary").asString()).isEqualTo("테스트용 요약");
+		assertThat(fake.call(call(CallType.POST_SUMMARY)).json().propertyNames()).containsExactlyInAnyOrder("ko", "ja", "en");
 	}
 
 	@Test

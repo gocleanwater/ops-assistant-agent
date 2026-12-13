@@ -45,7 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class SeedLoaderTests {
 
 	static final String ALL_TABLES = "app, app_market, app_update, change_item, release_note, post, post_judgment, "
-			+ "issue, issue_membership, issue_impact, manual_clause, post_info_check, issue_action, draft, prep_card, "
+			+ "post_summary, issue, issue_membership, issue_impact, manual_clause, post_info_check, issue_action, draft, prep_card, "
 			+ "prep_card_item, run, run_step, visitor, visitor_replay, visitor_post_move, visitor_release_note, "
 			+ "approval_record, visitor_resolution";
 
@@ -488,20 +488,21 @@ class SeedLoaderTests {
 		jdbc.update("insert into issue (id, package_id, title, origin, created_at) values ('ISS-001', 'test.livly', '이슈', 'FIXED', now())");
 		jdbc.update("insert into post_judgment (post_id, result, issue_id) values (?, 'NEW_ISSUE', 'ISS-001')", postId);
 		jdbc.update("insert into issue_membership (post_id, issue_id) values (?, 'ISS-001')", postId);
+		jdbc.update("insert into post_summary (post_id, ko, ja, en, created_at) values (?, '요약', '要約', 'Summary', now())", postId);
 		jdbc.update("insert into visitor (id, first_seen_at, last_seen_at) values ('cccccccc-cccc-cccc-cccc-cccccccccccc', now(), now())");
 		// 시드 파일을 고쳤다: 문의 한 건과 조항 한 건이 늘었다.
 		fx.inquiry("Q-001", "INITIAL", true).plan("Q-001", "INQUIRY", "INITIAL", "3");
 		fx.manual = SeedFixture.defaultManual() + "\n## M-03 [HANDOFF] 개발팀 전달\n대상: REVIEW, INQUIRY\n전달한다.\n";
 		Files.delete(fx.privateDir.resolve("post-ids.csv"));
 		com.opsassistant.seed.cli.SeedCommands commands = new com.opsassistant.seed.cli.SeedCommands(ops, jdbc, loader(500),
-				processor, issueStage, null, null, apps, rag.getObject(), llm, snapshots);
+				processor, issueStage, null, null, null, apps, rag.getObject(), llm, snapshots);
 
 		LoadReport report = commands.reload();
 
 		assertThat(count("select count(*) from post")).isEqualTo(postsBefore + 1);
 		assertThat(count("select count(*) from manual_clause")).isEqualTo(clausesBefore + 1);
 		assertThat(count("select count(*) from post where id = 'Q-001'")).isEqualTo(1);
-		for (String table : List.of("post_judgment", "issue", "issue_membership", "visitor", "run", "draft")) {
+		for (String table : List.of("post_judgment", "post_summary", "issue", "issue_membership", "visitor", "run", "draft")) {
 			assertThat(count("select count(*) from " + table)).as(table).isZero();
 		}
 		assertThat(Files.exists(fx.privateDir.resolve("post-ids.csv"))).isTrue();

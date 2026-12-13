@@ -13,10 +13,18 @@ import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 테스트가 대본을 주는 가짜 Claude. 대본에 없는 호출은 AssertionError. */
+/**
+ * 테스트가 대본을 주는 가짜 Claude. 대본에 없는 호출은 AssertionError.
+ * 다만 글 요약(POST_SUMMARY, 시드 처리 ⑦)은 process가 판정이 있는 글마다 부르므로, 대본이 없으면 기본 요약을 돌려준다
+ * (호출 기록에는 남는다). 요약 응답을 따로 보려는 테스트는 POST_SUMMARY 대본을 넣는다.
+ */
 public class ScriptedLlm implements LlmPort {
 
 	private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+	/** 대본이 없을 때의 글 요약 응답. */
+	public static final String DEFAULT_POST_SUMMARY = """
+			{"ko":"대본 기본 요약","ja":"台本の既定要約","en":"Scripted default summary"}""";
 
 	private final Map<CallType, Deque<Object>> queues = new EnumMap<>(CallType.class);
 	private final List<LlmCall> calls = Collections.synchronizedList(new ArrayList<>());
@@ -48,6 +56,9 @@ public class ScriptedLlm implements LlmPort {
 			throw alwaysFail;
 		}
 		Deque<Object> queue = queues.get(call.type());
+		if ((queue == null || queue.isEmpty()) && call.type() == CallType.POST_SUMMARY) {
+			return new LlmReply(MAPPER.readTree(DEFAULT_POST_SUMMARY), inputTokens, outputTokens, "scripted");
+		}
 		if (queue == null || queue.isEmpty()) {
 			throw new AssertionError("대본에 없는 호출: " + call.type());
 		}

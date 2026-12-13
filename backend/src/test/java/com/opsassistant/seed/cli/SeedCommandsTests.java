@@ -269,7 +269,7 @@ class SeedCommandsTests {
 
 		ProcessReport report = commands.process();
 
-		assertThat(llm().calls()).hasSize(1);
+		assertThat(llm().calls(CallType.TYPE_JUDGE)).hasSize(1);
 		assertThat(llm().calls().get(0).user()).contains("아직 처리하지 않은 글");
 		assertThat(report.postsProcessed()).isEqualTo(1);
 		assertThat(judgments.findById("R-1").orElseThrow().getResult()).isEqualTo(PostResult.HOLD);
@@ -278,7 +278,7 @@ class SeedCommandsTests {
 		// 다시 돌리면 할 글이 없다.
 		ProcessReport again = commands.process();
 		assertThat(again.postsProcessed()).isZero();
-		assertThat(llm().calls()).hasSize(1);
+		assertThat(llm().calls(CallType.TYPE_JUDGE)).hasSize(1);
 	}
 
 	@Test
@@ -310,13 +310,14 @@ class SeedCommandsTests {
 				Integer.class)).isEqualTo(1);
 		assertThat(report.issuesProcessed()).containsExactly("ISS-001");
 
-		// 끝 줄: 처리 건수, 호출 수, 토큰, 예상 비용(호출 8회 × 입력 100·출력 20).
+		// 끝 줄: 처리 건수, 호출 수, 토큰, 예상 비용(호출 10회 × 입력 100·출력 20). 글 요약(⑦) 2회가 들어 있다.
 		BudgetGuard.Usage usage = report.usage();
-		assertThat(usage.totalCalls()).isEqualTo(8);
-		assertThat(usage.inputTokens()).isEqualTo(800);
-		assertThat(usage.outputTokens()).isEqualTo(160);
-		assertThat(output.getAll()).contains("글 2건").contains("이슈 1건").contains("Claude 호출 8회")
-				.contains("입력 토큰 800").contains("출력 토큰 160").contains("$0.0064");
+		assertThat(usage.totalCalls()).isEqualTo(10);
+		assertThat(usage.inputTokens()).isEqualTo(1000);
+		assertThat(usage.outputTokens()).isEqualTo(200);
+		assertThat(report.summariesCreated()).isEqualTo(2);
+		assertThat(output.getAll()).contains("글 2건").contains("이슈 1건").contains("글 요약 2건 저장")
+				.contains("Claude 호출 10회").contains("입력 토큰 1000").contains("출력 토큰 200").contains("$0.008");
 		assertThat(output.getAll()).doesNotContain("유료 구역에 들어가면 타이틀로 돌아가요");
 	}
 
@@ -447,6 +448,99 @@ class SeedCommandsTests {
 				.containsExactlyInAnyOrder("R-1", "R-2", "R-3");
 		assertThat(llm().calls(CallType.TYPE_JUDGE)).hasSize(3);
 		assertThat(llm().calls(CallType.TYPE_JUDGE).get(2).user()).contains("셋째 글");
+	}
+
+	// ---------------------------------------------------------------- ⑦ 글 요약
+
+	static String summaryReply(String ko) {
+		ObjectNode n = JSON.createObjectNode();
+		n.put("ko", ko);
+		n.put("ja", "要約");
+		n.put("en", "Summary");
+		return JSON.writeValueAsString(n);
+	}
+
+	@Test
+	void processSummarisesJudgedPostsAfterPrepStage(CapturedOutput output) {
+		data.review("R-1", PKG, Market.JP, "2026-11-20", 1, "첫째 글 본문-비밀");
+		pending("Q-P1", "재생 대기 글");
+		background("R-9", "처리 대상이 아닌 글");
+		plannedUpdate();
+		healthMatchesDb();
+		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+		scriptPendingNotBug();
+		llm().enqueue(CallType.PREP_ITEM, prepItemNone());
+		// 글 ID 순: Q-P1, R-1
+		llm().enqueue(CallType.POST_SUMMARY, summaryReply("재생 대기 글 요약"));
+		llm().enqueue(CallType.POST_SUMMARY, summaryReply("첫째 글 요약"));
+
+		ProcessReport report = commands.process();
+
+		assertThat(report.summariesCreated()).isEqualTo(2);
+		assertThat(jdbc.queryForList("select post_id from post_summary order by post_id", String.class))
+				.containsExactly("Q-P1", "R-1");
+		assertThat(jdbc.queryForObject("select ko from post_summary where post_id = 'R-1'", String.class))
+				.isEqualTo("첫째 글 요약");
+		// 순서: ⑥(PREP_ITEM) 뒤에 ⑦(POST_SUMMARY)
+		List<CallType> order = llm().calls().stream().map(LlmCall::type).toList();
+		assertThat(order.indexOf(CallType.PREP_ITEM)).isLessThan(order.indexOf(CallType.POST_SUMMARY));
+		// 요약 호출도 사용량에 들어간다(예산 상한 확인과 같은 포트).
+		assertThat(report.usage().callsByType().get(CallType.POST_SUMMARY)).isEqualTo(2);
+		assertThat(output.getAll()).contains("글 요약 2건 저장").doesNotContain("본문-비밀");
+
+		// 다시 돌리면 요약할 글이 없다.
+		ProcessReport again = commands.process();
+		assertThat(again.summariesCreated()).isZero();
+		assertThat(llm().calls(CallType.POST_SUMMARY)).hasSize(2);
+	}
+
+	@Test
+	void summaryFailureDoesNotFailProcessOrVerify(CapturedOutput output) {
+		data.review("R-1", PKG, Market.JP, "2026-11-20", 1, "첫째 글");
+		data.review("R-2", PKG, Market.JP, "2026-11-21", 2, "둘째 글");
+		healthMatchesDb();
+		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+		llm().enqueueFailure(CallType.POST_SUMMARY, new PortCallException("Claude 호출 실패: 본문-비밀", null));
+		llm().enqueue(CallType.POST_SUMMARY, summaryReply("둘째 글 요약"));
+
+		assertThat(runner().execute(args("process"))).isZero();
+
+		assertThat(jdbc.queryForList("select post_id from post_summary", String.class)).containsExactly("R-2");
+		assertThat(output.getAll()).contains("글 R-1 요약을 만들지 못했습니다").contains("글 요약 1건 저장")
+				.doesNotContain("본문-비밀");
+		// 요약이 없는 글이 있어도 verify 결과는 요약이 모두 있을 때와 같다.
+		int withMissing = runner().execute(args("verify"));
+		jdbc.update("insert into post_summary (post_id, ko, ja, en, created_at) values ('R-1', '요약', '要約', 'Summary', now())");
+		assertThat(runner().execute(args("verify"))).isEqualTo(withMissing);
+	}
+
+	@Test
+	void reprocessKeepsSummaries() {
+		data.review("R-1", PKG, Market.JP, "2026-11-20", 1, "첫째 글");
+		data.review("R-2", PKG, Market.JP, "2026-11-21", 2, "둘째 글");
+		healthMatchesDb();
+		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+		llm().enqueue(CallType.POST_SUMMARY, summaryReply("첫째 글 요약"));
+		llm().enqueue(CallType.POST_SUMMARY, summaryReply("둘째 글 요약"));
+		commands.process();
+		assertThat(count("post_summary")).isEqualTo(2);
+		// R-2의 요약만 없앤다: 재처리 뒤 R-2만 다시 요약해야 한다.
+		jdbc.update("delete from post_summary where post_id = 'R-2'");
+		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+		llm().enqueue(CallType.TYPE_JUDGE, notBug());
+		llm().enqueue(CallType.POST_SUMMARY, summaryReply("둘째 글 새 요약"));
+
+		ProcessReport report = commands.reprocess();
+
+		assertThat(report.postsProcessed()).isEqualTo(2);
+		assertThat(report.summariesCreated()).isEqualTo(1);
+		assertThat(jdbc.queryForObject("select ko from post_summary where post_id = 'R-1'", String.class))
+				.isEqualTo("첫째 글 요약");
+		assertThat(jdbc.queryForObject("select ko from post_summary where post_id = 'R-2'", String.class))
+				.isEqualTo("둘째 글 새 요약");
+		assertThat(llm().calls(CallType.POST_SUMMARY)).hasSize(3);
 	}
 
 	// ---------------------------------------------------------------- reprocess

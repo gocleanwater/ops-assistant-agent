@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public class TestData {
 
 	static final List<String> ALL_TABLES = List.of("app", "app_market", "app_update", "change_item",
-			"release_note", "post", "post_judgment", "issue", "issue_membership", "issue_impact",
+			"release_note", "post", "post_judgment", "post_summary", "issue", "issue_membership", "issue_impact",
 			"manual_clause", "post_info_check", "issue_action", "draft", "prep_card", "prep_card_item",
 			"run", "run_step", "visitor", "visitor_replay", "visitor_post_move", "visitor_release_note",
 			"approval_record", "visitor_resolution");

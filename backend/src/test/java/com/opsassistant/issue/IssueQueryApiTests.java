@@ -42,7 +42,7 @@ class IssueQueryApiTests {
 
 	static final Set<String> POST_KEYS = Set.of("id", "channel", "market", "lang", "postedOn", "rating", "appVersion",
 			"excerpt", "excerptTruncated", "excerptKo", "synthetic", "result", "holdReason", "typeLabel", "symptomKo",
-			"stage", "reason", "urgency", "urgencyReason", "issueId", "moved");
+			"stage", "reason", "urgency", "urgencyReason", "issueId", "moved", "summary");
 	static final Set<String> ISSUE_KEYS = Set.of("id", "packageId", "title", "typeLabel", "urgency", "origin",
 			"status", "empty", "hasSynthetic", "summary", "summaryStale", "impact", "channelCounts", "affectedVersions",
 			"missingInfo", "actions", "manualStale", "drafts", "preparedBy", "resolution", "countsVersion");
