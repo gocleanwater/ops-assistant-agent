@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * 시드 명령 실행기. `--seed.command=load`처럼 명령을 받는다. 종료 코드: 성공 0, 멈춤·검사 실패 1, 모르는 명령 2.
+ * 시드 명령 실행기. `--seed.command=load`처럼 명령을 받는다(load-pending은 적재가 끝난 DB에 재생 대기 글만 더한다). 종료 코드: 성공 0, 멈춤·검사 실패 1, 모르는 명령 2.
  * 멈출 때는 한국어 한 줄 사유만 찍는다(본문·원본 리뷰 ID 없음). 명령은 {@link #execute}의 switch 하나에 더한다.
  */
 @Component
@@ -30,8 +30,8 @@ import org.springframework.stereotype.Component;
 public class SeedRunner implements ApplicationRunner, ApplicationContextAware {
 
 	static final String COMMAND_OPTION = "seed.command";
-	static final List<String> COMMANDS = List.of("load", "check", "process", "reprocess", "reload", "verify",
-			"measure");
+	static final List<String> COMMANDS = List.of("load", "load-pending", "check", "process", "reprocess", "reload",
+			"verify", "measure");
 
 	private static final Logger log = LoggerFactory.getLogger(SeedRunner.class);
 
@@ -73,6 +73,7 @@ public class SeedRunner implements ApplicationRunner, ApplicationContextAware {
 		try {
 			switch (command) {
 				case "load" -> logReport(loader.load());
+				case "load-pending" -> logPending(loader.loadPending());
 				case "check" -> commands.check();
 				case "process" -> commands.process();
 				case "reprocess" -> commands.reprocess();
@@ -126,6 +127,15 @@ public class SeedRunner implements ApplicationRunner, ApplicationContextAware {
 			t = t.getCause();
 		}
 		return t;
+	}
+
+	private static void logPending(List<String> added) {
+		if (added.isEmpty()) {
+			log.info("추가 적재: 새 재생 대기 글이 없습니다(이미 모두 적재됨). DB는 그대로입니다.");
+			return;
+		}
+		log.info("추가 적재: 재생 대기 글 {}건을 넣었습니다: {}", added.size(), String.join(", ", added));
+		log.info("다음 순서: process(새 재생 대기 글과 글 요약만 처리) → verify. RAG 재색인은 필요 없습니다.");
 	}
 
 	private static void logReport(LoadReport r) {
