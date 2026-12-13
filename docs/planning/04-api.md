@@ -85,7 +85,8 @@
   "result": "ATTACHED", "holdReason": null,
   "typeLabel": "BUG", "symptomKo": "…", "stage": "…", "reason": "…",
   "urgency": "HIGH", "urgencyReason": "…",
-  "issueId": "ISS-001", "moved": false
+  "issueId": "ISS-001", "moved": false,
+  "summary": { "ko": "…", "ja": "…", "en": "…" }
 }
 ```
 - `result`: `ATTACHED` / `NEW_ISSUE` / `HOLD` / `NOT_GROUPED` / `UNPROCESSED`. `result`, `holdReason`, `issueId`는 모두 그 방문자 기준 현재 상태다. 이슈로 옮기면(기존·새 이슈) `ATTACHED`·`holdReason: null`, "그 외로 닫기"면 `NOT_GROUPED`·`issueId: null`. `reason`은 시드 처리 때의 원래 이유이고(시드 처리 결과가 `ATTACHED`·`NEW_ISSUE`면 비어 있지 않다. 묶기 판단까지 가지 않은 글은 `null`), 화면은 옮긴 글의 소속 이유 자리에 "운영자가 옮김"을 보여 준다.
@@ -95,6 +96,7 @@
 - INQUIRY는 `market`, `rating`, `appVersion`이 `null`이다.
 - `moved`(boolean)는 방문자가 옮긴 글이면 true, 아니면 false.
 - `excerptKo`(2순위): 일본어 글이고 번역이 있으면 발췌의 한국어 기계 번역, 아니면 null. 화면은 원문 아래에 "기계 번역" 표시와 함께 보인다.
+- `summary`: 저장된 글 요약이 있으면 `{ "ko": string, "ja": string, "en": string }`, 없으면 `null`(FR-42). 글쓴이가 무엇을 말하는지를 한두 문장으로 옮긴 것으로, 시드 처리 때 언어마다 만들어 둔 값이다(각 1~200자). 방문자가 글을 옮겨도 바뀌지 않는다. `null`인 글: 처리하지 않은 글(`UNPROCESSED`)과 요약 생성이 실패한 글. 화면은 원문 아래에 화면 언어의 값을 보여 주고, 화면 언어가 글의 `lang`과 다르면 "기계 번역" 표시를 붙인다. `null`이면 요약 줄을 보이지 않는다.
 
 **`ClauseRef`**: `{ "id": "bug-report#M-01", "number": "M-01", "title": "기기 정보", "synthetic": true }`
 
@@ -444,7 +446,7 @@
 | FR-30, FR-32~35 | `GET /drafts/{id}`, `POST /drafts/{id}/decision` |
 | FR-37 | `X-Visitor-Id`, `POST /visitor/reset` |
 | FR-38~41 | 1.7 |
-| FR-42 | `Post.excerptKo` |
+| FR-42 | `Post.summary`, `Post.excerptKo`(2순위) |
 | NFR-02 | `synthetic` 필드, `GET /meta`의 `banner` |
 | NFR-04 | `Post.excerpt`, 리뷰가 실리는 목록은 `issues/{id}/posts`·`holds`·`ungrouped`·`answer-drafts`뿐이고 `size` 20까지, 전체 내려받기 없음 |
 
