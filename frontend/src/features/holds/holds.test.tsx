@@ -19,7 +19,16 @@ function open(path: string, override?: Parameters<typeof renderHolds>[1]) {
 }
 
 // 서버 순서(최근 글 먼저). 화면은 다시 정렬하지 않는다
-const HOLD_IDS_IN_ORDER = ['R-00466', 'R-00402', 'Q-012', 'R-00471']
+const HOLD_IDS_IN_ORDER = [
+  'R-00466',
+  'R-00427',
+  'R-00402',
+  'R-00334',
+  'Q-012',
+  'Q-016',
+  'R-00331',
+  'R-00471',
+]
 
 async function holdsList() {
   return within(await screen.findByRole('region', { name: '보류함' }))
@@ -42,25 +51,25 @@ async function issueRowText(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('보류함', () => {
-  it('글 4건이 서버 순서대로, 보류 이유와 "유형 없음"·"긴급도 없음", "옮기기" 버튼', async () => {
+  it('글 8건이 서버 순서대로, 보류 이유와 "유형 없음"·"긴급도 없음", "옮기기" 버튼', async () => {
     open(holdsPath(PACKAGE_ID))
     const view = await holdsList()
     expect(await screen.findByRole('heading', { level: 1, name: '보류함' })).toBeInTheDocument()
     expect(
       view.getByText('에이전트가 유형이나 소속을 정하지 못해 사람에게 넘긴 글입니다.'),
     ).toBeInTheDocument()
-    await waitFor(() => expect(view.getAllByRole('button', { name: /옮기기$/ })).toHaveLength(4))
+    await waitFor(() => expect(view.getAllByRole('button', { name: /옮기기$/ })).toHaveLength(8))
     const buttons = view.getAllByRole('button', { name: /옮기기$/ })
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(
       HOLD_IDS_IN_ORDER.map((id) => `글 ${id} 옮기기`),
     )
-    expect(view.getByText('보류 이유: 증상 불명')).toBeInTheDocument()
+    expect(view.getAllByText('보류 이유: 증상 불명')).toHaveLength(2)
     expect(view.getByText('보류 이유: 처리 실패')).toBeInTheDocument()
     // R-00471은 유형·긴급도가 없는 글
     const row = moveButton('R-00471').closest('div.flex') as HTMLElement
     expect(within(row).getByText('유형 없음')).toBeInTheDocument()
     expect(within(row).getByText('긴급도 없음')).toBeInTheDocument()
-    expect(view.getByText('1–4 / 전체 4건')).toBeInTheDocument()
+    expect(view.getByText('1–8 / 전체 8건')).toBeInTheDocument()
   })
 
   it('보류 글을 이슈로 옮기면 보류함과 탭 숫자와 이슈 행 건수가 서버 값으로 바뀐다', async () => {
@@ -79,7 +88,7 @@ describe('보류함', () => {
 
     expect(await view.findByText("'타이틀 복귀 오류' 이슈로 옮겼습니다")).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    await waitFor(() => expect(view.getAllByRole('button', { name: /옮기기$/ })).toHaveLength(3))
+    await waitFor(() => expect(view.getAllByRole('button', { name: /옮기기$/ })).toHaveLength(7))
     expect(view.queryByRole('button', { name: '글 R-00402 옮기기' })).not.toBeInTheDocument()
     await waitFor(async () => expect(await holdTabText()).not.toBe(holdBefore))
     expect(
@@ -245,7 +254,7 @@ describe('보류함 탭', () => {
 })
 
 describe('묶이지 않은 글', () => {
-  it('고정 문구와 2건이 나오고 "옮기기" 버튼은 없다', async () => {
+  it('고정 문구와 5건이 나오고 "옮기기" 버튼은 없다', async () => {
     open(ungroupedPath(PACKAGE_ID))
     const view = within(await screen.findByRole('region', { name: '긴급 높음(묶이지 않음)' }))
     expect(
@@ -253,8 +262,8 @@ describe('묶이지 않은 글', () => {
         '버그 증상이 없어 이슈로 묶지 않은 글 중 긴급도가 높은 글입니다. 계정·결제 문의 처리는 이번 범위 밖입니다.',
       ),
     ).toBeInTheDocument()
-    await waitFor(() => expect(view.getByText('1–2 / 전체 2건')).toBeInTheDocument())
+    await waitFor(() => expect(view.getByText('1–5 / 전체 5건')).toBeInTheDocument())
     expect(view.queryByRole('button', { name: /옮기기/ })).not.toBeInTheDocument()
-    expect(view.getAllByText('긴급 높음').length).toBeGreaterThanOrEqual(2)
+    expect(view.getAllByText('긴급 높음').length).toBeGreaterThanOrEqual(5)
   })
 })
