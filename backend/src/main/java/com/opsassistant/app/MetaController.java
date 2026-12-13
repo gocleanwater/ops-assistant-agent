@@ -40,6 +40,7 @@ public class MetaController {
 
 	@GetMapping("/meta")
 	public MetaResponse meta(VisitorId visitorId, HttpServletResponse response) {
+		response.setHeader("X-Live-Play-Diagnostics", "1");
 		response.setHeader("X-Live-Play-Enabled", Boolean.toString(livePlay.enabled()));
 		List<AppDto> appDtos = apps.findAll().stream()
 				.sorted(Comparator.comparing(App::getPackageId))

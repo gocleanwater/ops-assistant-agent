@@ -186,6 +186,11 @@ public class RunStreamer {
 		var planned = stored.stream().map(RunStep::getStep).toList();
 		class Events implements LivePlay.Listener {
 			int sent;
+			String reason;
+
+			public void fallback(String reason) {
+				this.reason = reason;
+			}
 
 			void start(boolean replay, String label) throws IOException {
 				send(emitter, "run.started", new RunStartedEvent(run.getId(), run.getKind(), replay, label, planned));
@@ -218,7 +223,8 @@ public class RunStreamer {
 				}
 			}
 		}
-		events.start(true, events.sent == 0 ? REPLAY_LABEL : REPLAY_LABEL + " · 남은 단계와 최종 결과");
+		String label = events.sent == 0 ? REPLAY_LABEL : REPLAY_LABEL + " · 남은 단계와 최종 결과";
+		events.start(true, events.reason == null ? label : label + " · " + events.reason);
 		for (RunStep s : stored.subList(events.sent, stored.size())) {
 			Thread.sleep(effectiveGapMs(s.getGapMs(), replayGapMaxMs));
 			if (closed.get()) {
