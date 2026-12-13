@@ -11,6 +11,7 @@ import com.opsassistant.post.PostViewAssembler;
 import com.opsassistant.replay.dto.PostRunCompletedEvent;
 import com.opsassistant.seed.process.ProcessedPost;
 import com.opsassistant.seed.process.StepLine;
+import com.opsassistant.snapshot.FixedSnapshotProvider;
 import com.opsassistant.snapshot.VisibleStateService;
 import com.opsassistant.visitor.LiveResult;
 import com.opsassistant.visitor.VisitorReplay;
@@ -36,9 +37,11 @@ public class PostRunCompletion implements RunCompletion {
 	private final VisibleStateService visibleStates;
 	private final PostViewAssembler postViews;
 	private final Clock clock;
+	private final FixedSnapshotProvider snapshots;
 
 	public PostRunCompletion(PostRepository posts, VisitorReplayRepository replays, VisibleStateService visibleStates,
-			PostViewAssembler postViews, Clock clock) {
+			PostViewAssembler postViews, Clock clock, FixedSnapshotProvider snapshots) {
+		this.snapshots = snapshots;
 		this.posts = posts;
 		this.replays = replays;
 		this.visibleStates = visibleStates;
@@ -51,10 +54,12 @@ public class PostRunCompletion implements RunCompletion {
 		return RunKind.POST;
 	}
 
+	/** 재생 대기 글이고, 지금 쓰는 고정 데이터 스냅샷에 판정이 있는 글(타임라인 목록에 보이는 글)만 공개 재생 대상이다(ReplayService와 같은 기준). */
 	@Override
 	public boolean isPublicTarget(Run run) {
 		return run.getPostId() != null && posts.findById(run.getPostId())
-				.map(p -> p.getSeedRole() == SeedRole.PENDING)
+				.map(p -> p.getSeedRole() == SeedRole.PENDING
+						&& snapshots.get(p.getPackageId()).judgments().containsKey(p.getId()))
 				.orElse(false);
 	}
 

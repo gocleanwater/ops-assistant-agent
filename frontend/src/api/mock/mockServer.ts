@@ -1055,6 +1055,8 @@ export class MockServer {
       (post) => post.result === 'NOT_GROUPED' && post.fixture.urgency === 'HIGH',
     )
 
+    const notGrouped = visible.filter((post) => post.result === 'NOT_GROUPED')
+
     const toTimelineIssue = (calc: IssueCalc): TimelineIssue => ({
       id: calc.def.id,
       title: calc.def.title,
@@ -1119,6 +1121,7 @@ export class MockServer {
       packageId,
       holdCounts: countChannels(holds),
       ungroupedHighCounts: countChannels(ungroupedHigh),
+      notGroupedCounts: countChannels(notGrouped),
       pendingPosts,
       updates,
       unboundIssues: calcs

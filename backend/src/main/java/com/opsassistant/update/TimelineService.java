@@ -127,7 +127,8 @@ public class TimelineService {
 		return new TimelineResponse(packageId,
 				ChannelCountsDto.from(HoldAndUngroupedCounter.holdCounts(state)),
 				ChannelCountsDto.from(HoldAndUngroupedCounter.ungroupedHighCounts(state, snapshot)),
-				pendingPosts(packageId, visitorId), updates, issueDtos(unbound, titles, statuses));
+				ChannelCountsDto.from(HoldAndUngroupedCounter.notGroupedCounts(state)),
+				pendingPosts(packageId, visitorId, snapshot), updates, issueDtos(unbound, titles, statuses));
 	}
 
 	/** 예정(기준일 늦은 순, 같으면 ID 오름차순) → 기준일 있는 나머지(늦은 순) → 기준일 없음(ID 순). */
@@ -163,11 +164,17 @@ public class TimelineService {
 				.toList();
 	}
 
-	private List<PendingPostDto> pendingPosts(String packageId, String visitorId) {
+	/**
+	 * 재생 대기 글 목록(글 ID 순). 지금 쓰는 고정 데이터 스냅샷에 판정이 있는 글만 낸다(기능명세서 3.5). 추가 적재(load-pending)로 막 들어와
+	 * 아직 시드 처리 ⑤를 거치지 않은 글이나, 처리는 끝났지만 백엔드가 아직 예전 스냅샷을 쓰는 동안의 글은 재생해도 404이거나 반영되지 않으므로
+	 * 보이지 않게 한다.
+	 */
+	private List<PendingPostDto> pendingPosts(String packageId, String visitorId, FixedSnapshot snapshot) {
 		Set<String> played = replays.findByVisitorIdAndPackageId(visitorId, packageId).stream()
 				.map(VisitorReplay::getPostId)
 				.collect(Collectors.toSet());
 		return posts.findByPackageIdAndSeedRoleOrderById(packageId, SeedRole.PENDING).stream()
+				.filter(p -> snapshot.judgments().containsKey(p.getId()))
 				.map(p -> new PendingPostDto(p.getId(), p.getChannel(), p.getLang(), preview(p),
 						played.contains(p.getId()), p.getSynthetic()))
 				.toList();

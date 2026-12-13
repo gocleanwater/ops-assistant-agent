@@ -127,6 +127,7 @@
   "packageId": "jp.cocone.livly",
   "holdCounts": { "review": 3, "inquiry": 1 },
   "ungroupedHighCounts": { "review": 2, "inquiry": 0 },
+  "notGroupedCounts": { "review": 7, "inquiry": 2 },
   "pendingPosts": [
     { "id": "Q-021", "channel": "INQUIRY", "lang": "ko", "preview": "GLL 들어가면 튕겨요", "played": false, "synthetic": true }
   ],
@@ -161,6 +162,7 @@
 - `issues[].counts`는 그 업데이트를 기준으로 센 값이다. `unboundIssues`는 기준 업데이트가 없는 이슈이고 `counts`가 빈 배열이다.
 - `pendingPosts[].preview`는 본문 앞 40자다.
 - `ungroupedHighCounts`: 그 방문자에게 `NOT_GROUPED`로 보이는 글 중 `urgency = HIGH`인 글의 채널별 건수다. 버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글이 모두 들어간다. `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다. `review + inquiry`는 `GET /apps/{id}/ungrouped`의 `total`과 같다. 화면은 "긴급 높음(묶이지 않음): 리뷰 n · 문의 n"으로 보여 준다(FR-48). 줄일 첫 후보다(요구사항 1.2).
+- `notGroupedCounts`: 그 방문자에게 `NOT_GROUPED`로 보이는 글 전부의 채널별 건수다. 긴급도와 상관없고, 버그 증상이 없어 이슈에 넣지 않은 글과 방문자가 보류함에서 "그 외로 닫기" 한 글이 모두 들어간다. `UNPROCESSED` 글과 재생하지 않은 재생 대기 글은 들어가지 않는다. `review + inquiry`는 `GET /apps/{id}/not-grouped`의 `total`과 같고, 항상 `ungroupedHighCounts`의 같은 채널 값 이상이다. 화면은 보류함의 "묶지 않은 글" 탭 옆에 "리뷰 n · 문의 n"으로 보여 준다(FR-48, D-36).
 - `issues[].urgency`: 그 방문자에게 보이는 묶인 글의 `urgency` 중 가장 높은 값. 글이 0건이거나 값이 있는 글이 없으면 null이고 화면은 "긴급도 없음".
 - `issues`와 `unboundIssues`의 순서: 긴급도 순위(`HIGH` > `NORMAL` > `LOW` > null) → 그 방문자에게 보이는 글 수 많은 순 → 이슈 ID 순. 글 수는 `channelCounts.review + channelCounts.inquiry`. 긴급도는 순위 숫자로 바꿔 비교한다(글자순 정렬 아님). 프론트는 받은 순서대로 그리고 다시 정렬하지 않는다. `updates`의 순서는 위와 같이 기준일 순 그대로다.
 
@@ -233,6 +235,7 @@
 { "items": [ Post ], "page": 0, "size": 20, "total": 9 }
 ```
 - 응답 형식은 `GET /apps/{packageId}/ungrouped`와 같다. 이 목록의 `urgency = HIGH`인 글이 `ungrouped` 목록이다.
+- `total`은 타임라인의 `notGroupedCounts.review + inquiry`와 같다.
 - 없는 `packageId`는 404 `NOT_FOUND`, 처리하지 않는 앱은 200에 빈 목록.
 - 방문자가 닫은 글은 `moved: true`.
 - 정렬은 보류함과 같다(긴급도 순위 `HIGH` > `NORMAL` > `LOW` > null → 날짜 늦은 순 → 글 ID 오름차순).
@@ -428,7 +431,7 @@
 - 저장된 단계가 `FAILED`여도 재생은 이어지고 `run.completed`(`post.result: "HOLD"`)로 끝난다. `run.failed`는 서버가 재생을 끝까지 보내지 못했을 때만 보낸다.
 - 방문자 상태에 반영하는 시점은 `run.completed`를 보내기 직전이다. `applied: false`면 이미 반영된 재생이라 건수가 바뀌지 않았다는 뜻이다. 준비 카드 재생의 `run.completed`는 `{ "runId", "applied", "prepCardId" }`.
 - `applied: false`는 두 경우에 온다. ① 그 방문자에게 이미 반영된 재생: 글 재생이면 `affectedIssueIds`와 `post`는 반영된 지금 상태 그대로 실린다. ② 스트림을 연 뒤 그 방문자가 되돌리기(`POST /visitor/reset`)를 한 경우: 아무것도 반영하지 않고, 글 재생이면 `affectedIssueIds`는 `[]`, `post`는 `null`이다. 준비 카드 재생은 두 경우 모두 `prepCardId`가 그대로 실린다.
-- 프론트는 `run.completed`를 받으면 타임라인과 `affectedIssueIds`의 이슈를 다시 불러온다(이슈 순서, `holdCounts`, `ungroupedHighCounts`, `played`가 바뀔 수 있다).
+- 프론트는 `run.completed`를 받으면 타임라인과 `affectedIssueIds`의 이슈를 다시 불러온다(이슈 순서, `holdCounts`, `ungroupedHighCounts`, `notGroupedCounts`, `played`가 바뀔 수 있다).
 - 서버는 `run.completed` 또는 `run.failed`를 보낸 뒤 연결을 닫는다. 프론트는 자동으로 다시 연결하지 않는다.
 - 종료 이벤트 없이 연결이 끊기면(EventSource `error`) 프론트는 `close()`로 스트림을 닫고 타임라인을 다시 불러온다. 그 글의 `played`(준비 카드 재생이면 그 업데이트의 `releaseNoteRegistered`)가 true면 반영된 것으로 보고 결과(이슈 목록 또는 `GET …/prep-card`)를 불러와 보여 준다. false면 "재생이 끊겼습니다. 다시 눌러 주세요."를 보여 준다. 다시 눌러도 중복 반영되지 않는다(`alreadyApplied`/`alreadyRegistered`).
 
@@ -453,7 +456,7 @@
 | FR-01~04 | `GET /meta`, `GET /apps/{id}/timeline` |
 | FR-06~11 | `POST …/release-note/register`, `GET …/prep-card`, `POST /prep-card-items/{id}/decision`, `POST /prep-cards/{id}/approve-all`, `GET /issues/{id}/snapshot` |
 | FR-18~19 | `GET /apps/{id}/holds`, `GET /apps/{id}/issues`, `POST /posts/{id}/move` |
-| FR-48 | `Post.urgency`, 이슈와 타임라인의 `urgency`, `ungroupedHighCounts`, `GET /apps/{id}/ungrouped`, `GET /apps/{id}/not-grouped` |
+| FR-48 | `Post.urgency`, 이슈와 타임라인의 `urgency`, `ungroupedHighCounts`, `notGroupedCounts`, `GET /apps/{id}/ungrouped`, `GET /apps/{id}/not-grouped` |
 | FR-20, NFR-11 | `POST /pending-posts/{id}/play`, `GET /runs/{id}/events` |
 | FR-21~29 | `GET /issues/{id}`, `GET /issues/{id}/posts`, `GET /manual/clauses/{id}` |
 | FR-30, FR-32~35 | `GET /drafts/{id}`, `POST /drafts/{id}/decision` |

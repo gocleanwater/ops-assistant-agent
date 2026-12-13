@@ -18,8 +18,8 @@ function TabLabel({ name, counts }: { name: string; counts?: ChannelCounts }) {
 
 /**
  * 보류함 화면 위의 경로식 탭("보류" / "긴급 높음(묶이지 않음)" / "묶지 않은 글").
- * 탭 옆 건수는 타임라인 응답의 holdCounts, ungroupedHighCounts 그대로다.
- * 타임라인에 그 건수가 없으므로 탭 옆에 건수를 붙이지 않는다.
+ * 탭 옆 건수는 타임라인 응답의 holdCounts, ungroupedHighCounts, notGroupedCounts 그대로다.
+ * 배포 순서 때문에 옛 백엔드가 notGroupedCounts를 안 줄 수 있으므로, 값이 없으면 그 탭의 건수만 숨긴다.
  */
 export function HoldsTabs({ packageId, current }: { packageId: string; current: HoldsTabId }) {
   const t = useT()
@@ -37,7 +37,7 @@ export function HoldsTabs({ packageId, current }: { packageId: string; current: 
     },
     {
       id: 'notGrouped',
-      label: <TabLabel name={t('holdsTabs.notGroupedTab')} />,
+      label: <TabLabel name={t('holdsTabs.notGroupedTab')} counts={timeline.data?.notGroupedCounts} />,
       to: notGroupedPath(packageId),
     },
   ]

@@ -351,6 +351,34 @@ class ReplayApiTests {
 		assertThat(replayRows(A)).isZero();
 	}
 
+	/**
+	 * 추가 적재(load-pending) 직후처럼 판정이 없는 재생 대기 글, 또는 판정과 과정은 저장됐지만 백엔드가 아직 예전 스냅샷을 쓰는 글은 재생도
+	 * 스트림도 404다. 반영 없이 "재생함"만 남지 않는다. 스냅샷을 새로 읽으면(백엔드 재시작) 재생된다(기능명세서 3.5).
+	 */
+	@Test
+	void pendingPostNotInServedSnapshotIsNotPlayable() throws Exception {
+		snapshots.get(LIVLY); // 백엔드가 쓰는 스냅샷을 먼저 읽어 둔다
+		jdbc.update("""
+				insert into post (id, channel, package_id, market, lang, posted_on, rating, app_version, body, source_ref,
+				  seed_role, seed_order, answerable, synthetic, excerpt_ko)
+				values ('Q-030', 'INQUIRY', ?, null, 'ko', '2026-11-21'::date, null, null, '개발용 지어낸 문의', null,
+				  'PENDING', null, true, true, null)""", LIVLY);
+		// 처리 전: 과정도 판정도 없다.
+		assertThat(play("Q-030", A).getStatus()).isEqualTo(404);
+
+		// 처리 뒤(과정·판정 저장), 스냅샷은 그대로: 여전히 404, 스트림도 404.
+		insertPostRun("Q-030", 0, "TYPE:DONE:버그 증상 있음 · 긴급 보통");
+		jdbc.update("insert into post_judgment (post_id, result, hold_reason) values ('Q-030', 'HOLD', 'PROCESS_FAILED')");
+		assertThat(play("Q-030", A).getStatus()).isEqualTo(404);
+		assertNotFoundWithoutStream(stream("RUN-post-Q-030", A));
+		assertThat(replayRows(A)).isZero();
+
+		// 스냅샷을 새로 읽으면 재생된다.
+		snapshots.invalidateAll();
+		assertThat(playOk("Q-030", A).get("runId").asString()).isEqualTo("RUN-post-Q-030");
+		assertThat(stream("RUN-post-Q-030", A).last().data().get("applied").asBoolean()).isTrue();
+	}
+
 	@Test
 	void sseMissingVisitorIdReturns400() throws Exception {
 		for (String visitor : new String[] {null, "not-a-uuid"}) {

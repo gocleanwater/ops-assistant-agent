@@ -140,7 +140,7 @@ erDiagram
 | `app_version` | text null | 비어 있으면 버전 미상 |
 | `body` | text | 원문. API는 앞 200자만 |
 | `source_ref` | text null | 구글 플레이 리뷰 ID. API로 내보내지 않음. 유일 |
-| `seed_role` | text | `INITIAL` / `PENDING`(재생 대기) / `NONE`(처리하지 않는 리뷰). `PENDING`은 INQUIRY만이고, 적재 때 `PENDING`인 REVIEW가 있으면 적재를 멈춘다 |
+| `seed_role` | text | `INITIAL` / `PENDING`(재생 대기) / `NONE`(처리하지 않는 리뷰). `PENDING`은 INQUIRY만이고, 적재 때 `PENDING`인 REVIEW가 있으면 적재를 멈춘다. 적재가 끝난 DB에는 추가 적재(`load-pending`, 기능명세서 3.5)로 `PENDING` 행만 더할 수 있고, 기존 행은 바뀌지 않는다 |
 | `seed_order` | int null | 초기 글의 처리 순서 |
 | `answerable` | boolean | 답변할 수 있나. REVIEW는 `true`, INQUIRY는 시드 값 |
 | `synthetic` | boolean | REVIEW `false`, INQUIRY `true` |
@@ -414,7 +414,7 @@ erDiagram
 | 영향 버전, 버전 미상 | 위 소속 + `post.app_version` |
 | 이슈 긴급도 | 위 소속(그 방문자에게 보이는 묶인 글) + `post_judgment.urgency`의 최댓값(긴급도 순위로 비교). 글이 0건이거나 값이 있는 글이 없으면 null("긴급도 없음"). `snapshot?at=basis`에서는 `issue_membership`(초기 소속)만으로 센다. 저장하지 않는다(FR-48) |
 | "긴급 높음(묶이지 않음)" 목록과 건수 | 같은 앱에서 방문자에게 보이는 글 상태가 `NOT_GROUPED`이고 `post_judgment.urgency = HIGH`인 글. 버그 증상이 없어 이슈에 넣지 않은 글과 그 방문자가 "그 외로 닫기" 한 글이 모두 들어간다. `UNPROCESSED` 글과 재생하지 않은 `PENDING` 글은 빠진다. 목록과 건수는 같은 글 집합이고 건수는 채널별로 센다(목록 `total` = 건수의 리뷰 + 문의) |
-| 묶지 않은 글 전체 목록(D-36) | 같은 앱에서 방문자에게 보이는 글 상태가 `NOT_GROUPED`인 글 전부. 긴급도와 상관없고, 그 방문자가 "그 외로 닫기" 한 글도 들어간다. `UNPROCESSED` 글과 재생하지 않은 `PENDING` 글은 빠진다. 정렬은 보류함과 같다(긴급도 순위 → 날짜 늦은 순 → 글 ID 순). 저장하지 않는다 |
+| 묶지 않은 글 전체 목록(D-36) | 같은 앱에서 방문자에게 보이는 글 상태가 `NOT_GROUPED`인 글 전부. 긴급도와 상관없고, 그 방문자가 "그 외로 닫기" 한 글도 들어간다. `UNPROCESSED` 글과 재생하지 않은 `PENDING` 글은 빠진다. 정렬은 보류함과 같다(긴급도 순위 → 날짜 늦은 순 → 글 ID 순). 타임라인의 "묶지 않은 글" 건수도 같은 글 집합을 채널별로 센다(목록 `total` = 건수의 리뷰 + 문의). 저장하지 않는다 |
 | "정정 전 기준"(`summaryStale`, `manualStale`, `impact.stale`) | 이슈의 현재 소속 글 집합이 (`issue_membership` + 그 방문자의 `visitor_replay`) 집합과 다르면 true. `visitor_post_move` 기록이 있어도 집합이 같으면 false |
 | 빠진 정보 n·m | 위 소속 + `post_info_check` + `manual_clause.target_channels`. n은 `target_channels`로 센 대상 글 수 |
 | 업데이트 상태 | `app_update.base_date` + 설정의 데모 기준일 |
