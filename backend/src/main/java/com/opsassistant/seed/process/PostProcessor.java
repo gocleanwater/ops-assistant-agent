@@ -1,6 +1,5 @@
 package com.opsassistant.seed.process;
 
-import org.springframework.context.annotation.Lazy;
 import com.opsassistant.common.type.Channel;
 import com.opsassistant.common.type.HoldReason;
 import com.opsassistant.common.type.IssueOrigin;
@@ -35,6 +34,7 @@ import com.opsassistant.replay.RunStepRepository;
 import com.opsassistant.seed.port.LlmPort;
 import com.opsassistant.seed.port.LlmReply;
 import com.opsassistant.seed.port.PortCallException;
+import com.opsassistant.seed.port.RagSearchPort;
 import com.opsassistant.seed.prompt.LlmJson;
 import com.opsassistant.seed.prompt.PostInput;
 import com.opsassistant.seed.prompt.PromptFactory;
@@ -47,9 +47,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -57,7 +59,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * 초기 글 한 건 처리 — 다섯 단계 (기능명세서 3.1). {@link #compute}는 단계를 계산만 하고(DB에 쓰지 않음),
  * {@link #process}는 계산한 결과를 한 트랜잭션으로 저장한다. 포트 호출이 {@link PortCallException}으로 실패하면 그 글의
  * 변경을 버리고 HOLD(PROCESS_FAILED)와 run·run_step만 저장한다(NFR-09). 예산 초과는 잡지 않는다.
- * 컨트롤러에서 닿지 않는다(시드 처리 전용).
+ * 실시간 재생은 별도 포트로 계산만 하고 실패를 호출자에게 전달한다.
  */
 @Service
 public class PostProcessor {
@@ -139,9 +141,20 @@ public class PostProcessor {
 	}
 
 	private ProcessedPost compute(Post post, boolean pending) {
+		return compute(post, pending, false, typeJudge, candidateFinder, grouping, llm, line -> {});
+	}
+
+	ProcessedPost computeLive(Post post, LlmPort liveLlm, RagSearchPort liveRag, Consumer<StepLine> listener) {
+		return compute(post, true, true, new TypeJudgeStep(prompts, liveLlm),
+				new CandidateFinder(liveRag, posts, issues, memberships, ops), new GroupingStep(prompts, liveLlm),
+				liveLlm, listener);
+	}
+
+	private ProcessedPost compute(Post post, boolean pending, boolean live, TypeJudgeStep typeJudge,
+			CandidateFinder candidateFinder, GroupingStep grouping, LlmPort llm, Consumer<StepLine> listener) {
 		Instant executedAt = clock.instant();
 		LlmUsage usage = new LlmUsage();
-		Steps steps = new Steps();
+		Steps steps = new Steps(listener);
 		PostInput input = new PostInput(post.getId(), post.getChannel(), post.getLang(), post.getMarket(),
 				post.getPostedOn(), post.getAppVersion(), post.getBody());
 		try {
@@ -159,6 +172,11 @@ public class PostProcessor {
 
 			// 3단계 묶기 판단
 			GroupingResult g = grouping.decide(input, t.symptomKo(), candidates.candidates(), usage);
+			if (live && g.result() == PostResult.NEW_ISSUE) {
+				steps.done("새 이슈 후보로 판단, 사람 확인 필요");
+				return result(post, executedAt, usage, steps, judgment(post, t, g.stage(), g.reason(),
+						PostResult.HOLD, HoldReason.NEW_ISSUE_CANDIDATE, null), null, null, null);
+			}
 			steps.done(g.line());
 			if (!g.grouped()) {
 				return result(post, executedAt, usage, steps,
@@ -200,6 +218,9 @@ public class PostProcessor {
 			return result(post, executedAt, usage, steps, j, newIssue, updatesFixed ? issueId : null,
 					updatesFixed ? summary : null);
 		} catch (PortCallException e) {
+			if (live) {
+				throw e;
+			}
 			steps.failed();
 			return result(post, executedAt, usage, steps, new PostJudgment(post.getId(), null, null, null, null, null,
 					null, PostResult.HOLD, HoldReason.PROCESS_FAILED, null, null, null), null, null, null);
@@ -359,6 +380,17 @@ public class PostProcessor {
 		private final List<StepLine> lines = new ArrayList<>();
 		private long lastEnd = System.nanoTime();
 
+		private final Consumer<StepLine> listener;
+
+		Steps(Consumer<StepLine> listener) {
+			this.listener = listener;
+		}
+
+		private void emit(StepLine line) {
+			lines.add(line);
+			listener.accept(line);
+		}
+
 		void done(String summary) {
 			add(StepStatus.DONE, summary);
 		}
@@ -371,12 +403,12 @@ public class PostProcessor {
 			long now = System.nanoTime();
 			int gapMs = (int) Math.min(Integer.MAX_VALUE, Math.max(0, (now - lastEnd) / 1_000_000));
 			lastEnd = now;
-			lines.add(new StepLine(STEPS.get(lines.size()), status, summary, gapMs));
+			emit(new StepLine(STEPS.get(lines.size()), status, summary, gapMs));
 		}
 
 		List<StepLine> finish() {
 			while (lines.size() < STEPS.size()) {
-				lines.add(new StepLine(STEPS.get(lines.size()), StepStatus.SKIPPED, SKIPPED_LINE, 0));
+				emit(new StepLine(STEPS.get(lines.size()), StepStatus.SKIPPED, SKIPPED_LINE, 0));
 			}
 			return List.copyOf(lines);
 		}

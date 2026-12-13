@@ -38,10 +38,7 @@ public class AdapterConfig {
 		return switch (props.adapters()) {
 			case FORBIDDEN -> new ForbiddenLlmAdapter();
 			case FAKE -> new FakeLlmAdapter();
-			case REAL -> new GuardedLlm(
-					new BudgetGuard(realLlm(props, env),
-							props.priceInputPerMtokUsd(), props.priceOutputPerMtokUsd(), props.budgetLimitUsd()),
-					props.retryCount(), props.retryBackoffMs());
+			case REAL -> liveLlmPort(props, env);
 		};
 	}
 
@@ -59,9 +56,24 @@ public class AdapterConfig {
 		return switch (props.adapters()) {
 			case FORBIDDEN -> new ForbiddenRagAdapter();
 			case FAKE -> new FakeRagAdapter();
-			case REAL -> new RetryingRag(
-					HttpRagAdapter.fromEnvironment(props.ragBaseUrl(), props.ragTimeoutSec(), env), props.retryCount(),
-					props.retryBackoffMs());
+			case REAL -> liveRagSearchPort(props, env);
 		};
+	}
+
+	@Bean(defaultCandidate = false)
+	@Lazy
+	LlmPort liveLlmPort(OpsProperties props, SecretEnv env) {
+		return new GuardedLlm(
+				new BudgetGuard(realLlm(props, env),
+						props.priceInputPerMtokUsd(), props.priceOutputPerMtokUsd(), props.budgetLimitUsd()),
+				props.retryCount(), props.retryBackoffMs());
+	}
+
+	@Bean(defaultCandidate = false)
+	@Lazy
+	RagSearchPort liveRagSearchPort(OpsProperties props, SecretEnv env) {
+		return new RetryingRag(
+				HttpRagAdapter.fromEnvironment(props.ragBaseUrl(), props.ragTimeoutSec(), env), props.retryCount(),
+				props.retryBackoffMs());
 	}
 }
