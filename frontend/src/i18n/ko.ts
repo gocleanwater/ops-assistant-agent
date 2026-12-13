@@ -234,6 +234,8 @@ export const ko = {
   'post.moreExcerpt': '발췌 더 보기',
   'post.holdReason': '보류 이유: {reason}',
   'post.showReasons': '판단 이유 보기',
+  'post.summary': '요약',
+  'post.summaryTranslated': '요약 · 기계 번역',
   'verdict.INCREASE': '증가',
   'verdict.NO_CHANGE': '변화 없음',
   'verdict.DECREASE': '감소',

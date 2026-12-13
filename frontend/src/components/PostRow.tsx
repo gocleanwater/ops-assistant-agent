@@ -4,6 +4,7 @@ import { formatShortDate } from '@/lib/format'
 import { holdReasonLabel, langLabel } from '@/lib/labels'
 import { Disclosure, ClampedText } from './Disclosure'
 import { ChannelBadge, TypeBadge, UrgencyBadge } from './Badge'
+import { PostSummaryLine } from './PostSummaryLine'
 import { useLanguage, useT } from '@/i18n'
 
 /**
@@ -58,6 +59,8 @@ export function PostRow({
             )
           }
         />
+
+        <PostSummaryLine summary={post.summary} postLang={post.lang} />
 
         <div className="flex flex-wrap items-center gap-1.5">
           <TypeBadge type={post.typeLabel} />

@@ -194,6 +194,13 @@ export interface AffectedVersion {
 /** 영향받는 버전 목록 (0.3) */
 export type AffectedVersions = AffectedVersion[]
 
+/** 글 요약: 글이 말하는 내용을 한두 문장으로, 세 언어로 적은 것. 시드 처리 때 만들어 저장한다 */
+export interface PostSummary {
+  ko: string
+  ja: string
+  en: string
+}
+
 /** 글 한 건 (0.3). 리뷰 본문은 excerpt(앞 200자)만 준다 */
 export interface Post {
   id: string
@@ -210,6 +217,8 @@ export interface Post {
   excerptTruncated: boolean
   /** 2순위: 일본어 글의 한국어 기계 번역. 없으면 null */
   excerptKo: string | null
+  /** 저장된 요약이 없으면 null. 화면은 화면 언어의 요약을 발췌 아래에 보인다 */
+  summary: PostSummary | null
   synthetic: boolean
   result: PostResult
   /** result가 HOLD일 때만 값이 있고 그 밖은 null */

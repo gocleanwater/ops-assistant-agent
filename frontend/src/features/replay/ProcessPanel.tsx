@@ -9,6 +9,7 @@ import { Badge, ChannelBadge, SyntheticBadge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Callout } from '@/components/Callout'
 import { ClampedText } from '@/components/Disclosure'
+import { PostSummaryLine } from '@/components/PostSummaryLine'
 import { holdReasonLabel } from '@/lib/labels'
 import { attachedResultText, stepName } from './constants'
 import { replayMessage, useReplay, type ReplayState, type ReplayTarget } from './replayContext'
@@ -144,6 +145,7 @@ function PostResultSummary({
   return (
     <>
       {line}
+      <PostSummaryLine summary={post.summary} postLang={post.lang} />
       {post.reason && (
         <ClampedText
           text={post.reason}

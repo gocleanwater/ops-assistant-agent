@@ -244,6 +244,8 @@ export const ja: Dictionary = {
   'post.moreExcerpt': '抜粋をもっと見る',
   'post.holdReason': '保留の理由: {reason}',
   'post.showReasons': '判断理由を見る',
+  'post.summary': '要約',
+  'post.summaryTranslated': '要約 · 機械翻訳',
   'verdict.INCREASE': '増加',
   'verdict.NO_CHANGE': '変化なし',
   'verdict.DECREASE': '減少',

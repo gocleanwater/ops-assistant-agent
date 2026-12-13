@@ -357,6 +357,7 @@ function toPost(postState: PostState): Post {
     excerpt: post.body.slice(0, EXCERPT_LENGTH),
     excerptTruncated: post.body.length > EXCERPT_LENGTH,
     excerptKo: null,
+    summary: post.summary,
     synthetic: post.synthetic,
     result: postState.result,
     holdReason: postState.holdReason,

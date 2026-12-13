@@ -245,6 +245,8 @@ export const en: Dictionary = {
   'post.moreExcerpt': 'Show more of the excerpt',
   'post.holdReason': 'Hold reason: {reason}',
   'post.showReasons': 'Show reasoning',
+  'post.summary': 'Summary',
+  'post.summaryTranslated': 'Summary · machine translation',
   'verdict.INCREASE': 'Increase',
   'verdict.NO_CHANGE': 'No change',
   'verdict.DECREASE': 'Decrease',

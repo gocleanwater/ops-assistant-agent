@@ -24,6 +24,7 @@ export function makePost(over: Partial<Post> = {}): Post {
     excerpt: '타이틀로 돌아가요',
     excerptTruncated: false,
     excerptKo: null,
+    summary: null,
     synthetic: false,
     result: 'ATTACHED',
     holdReason: null,
