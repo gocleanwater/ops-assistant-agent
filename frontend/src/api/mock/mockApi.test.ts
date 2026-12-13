@@ -1255,15 +1255,14 @@ describe('고정 데이터 불변식', () => {
   })
 })
 
-// 계약에 없는 목록이라 가짜 응답 모드에서만 있다(ApiClient.getNotGrouped)
-describe('묶지 않은 글 전부 (가짜 응답 모드 전용)', () => {
+describe('묶지 않은 글 전부', () => {
   const notGroupedFixtures = POSTS.filter(
     (post) => post.seedRole === 'INITIAL' && post.result === 'NOT_GROUPED',
   )
 
   it('긴급도와 상관없이 NOT_GROUPED 글 전부를 긴급도 → 날짜 늦은 순 → ID 순으로 준다', async () => {
     const { api } = setup()
-    const first = await api.getNotGrouped!(PACKAGE_ID)
+    const first = await api.getNotGrouped(PACKAGE_ID)
     expect(first.total).toBe(notGroupedFixtures.length)
     expect(first.total).toBe(29)
     expect([first.page, first.size, first.items.length]).toEqual([0, 20, 20])
@@ -1289,23 +1288,23 @@ describe('묶지 않은 글 전부 (가짜 응답 모드 전용)', () => {
 
   it('쪽 나누기는 다른 목록과 같고, 두 쪽을 이으면 전체가 한 번씩 나온다', async () => {
     const { api } = setup()
-    const first = await api.getNotGrouped!(PACKAGE_ID, { page: 0 })
-    const second = await api.getNotGrouped!(PACKAGE_ID, { page: 1 })
+    const first = await api.getNotGrouped(PACKAGE_ID, { page: 0 })
+    const second = await api.getNotGrouped(PACKAGE_ID, { page: 1 })
     expect(second.items).toHaveLength(9)
     const ids = [...first.items, ...second.items].map((post) => post.id)
     expect(new Set(ids).size).toBe(29)
     expect(new Set(ids)).toEqual(new Set(notGroupedFixtures.map((post) => post.id)))
-    const small = await api.getNotGrouped!(PACKAGE_ID, { page: 2, size: 5 })
+    const small = await api.getNotGrouped(PACKAGE_ID, { page: 2, size: 5 })
     expect(small.items.map((post) => post.id)).toEqual(ids.slice(10, 15))
-    expect((await api.getNotGrouped!(PACKAGE_ID, { page: 9 })).items).toEqual([])
-    await expectApiError(api.getNotGrouped!(PACKAGE_ID, { page: -1 }), 400, 'INVALID_REQUEST')
-    await expectApiError(api.getNotGrouped!('no.such.app'), 404, 'NOT_FOUND')
+    expect((await api.getNotGrouped(PACKAGE_ID, { page: 9 })).items).toEqual([])
+    await expectApiError(api.getNotGrouped(PACKAGE_ID, { page: -1 }), 400, 'INVALID_REQUEST')
+    await expectApiError(api.getNotGrouped('no.such.app'), 404, 'NOT_FOUND')
   })
 
   it('처리하지 않은 글(UNPROCESSED), 재생 대기 글, 보류·이슈 글은 들어가지 않는다', async () => {
     const { api } = setup()
-    const all = await api.getNotGrouped!(PACKAGE_ID, { size: 20 })
-    const rest = await api.getNotGrouped!(PACKAGE_ID, { page: 1, size: 20 })
+    const all = await api.getNotGrouped(PACKAGE_ID, { size: 20 })
+    const rest = await api.getNotGrouped(PACKAGE_ID, { page: 1, size: 20 })
     const ids = new Set([...all.items, ...rest.items].map((post) => post.id))
     expect(ids.has('R-00501')).toBe(false)
     for (const post of POSTS) {
@@ -1320,8 +1319,8 @@ describe('묶지 않은 글 전부 (가짜 응답 모드 전용)', () => {
     const response = await api.movePost('R-00331', { target: 'OTHER' })
     expect(response.post.urgency).toBe('LOW')
     const all = [
-      ...(await api.getNotGrouped!(PACKAGE_ID)).items,
-      ...(await api.getNotGrouped!(PACKAGE_ID, { page: 1 })).items,
+      ...(await api.getNotGrouped(PACKAGE_ID)).items,
+      ...(await api.getNotGrouped(PACKAGE_ID, { page: 1 })).items,
     ]
     expect(all).toHaveLength(30)
     expect(all.find((post) => post.id === 'R-00331')).toMatchObject({
@@ -1342,10 +1341,10 @@ describe('묶지 않은 글 전부 (가짜 응답 모드 전용)', () => {
       getVisitorId: () => '11111111-2222-4333-8444-555555555555',
     }).api
     await first.movePost('R-00471', { target: 'OTHER' })
-    expect((await first.getNotGrouped!(PACKAGE_ID)).total).toBe(30)
-    expect((await second.getNotGrouped!(PACKAGE_ID)).total).toBe(29)
+    expect((await first.getNotGrouped(PACKAGE_ID)).total).toBe(30)
+    expect((await second.getNotGrouped(PACKAGE_ID)).total).toBe(29)
     await first.resetVisitor()
-    expect((await first.getNotGrouped!(PACKAGE_ID)).total).toBe(29)
+    expect((await first.getNotGrouped(PACKAGE_ID)).total).toBe(29)
   })
 })
 

@@ -129,6 +129,8 @@ export function createHttpApi(baseUrl: string, deps: HttpApiDeps = {}): ApiClien
       request('GET', `/apps/${id(packageId)}/holds${pageQuery(query)}`),
     getUngrouped: (packageId, query) =>
       request('GET', `/apps/${id(packageId)}/ungrouped${pageQuery(query)}`),
+    getNotGrouped: (packageId, query) =>
+      request('GET', `/apps/${id(packageId)}/not-grouped${pageQuery(query)}`),
     getIssueOptions: (packageId) => request('GET', `/apps/${id(packageId)}/issues`),
     movePost: (postId, body) => request('POST', `/posts/${id(postId)}/move`, body),
     getClause: (clauseId) => request('GET', `/manual/clauses/${id(clauseId)}`),

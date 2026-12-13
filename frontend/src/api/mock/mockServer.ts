@@ -1229,7 +1229,7 @@ export class MockServer {
 
   /**
    * 묶지 않은 글 전부(긴급도 무관, 그 외로 닫은 글 포함). 순서와 쪽 나누기는 getUngrouped와 같다.
-   * 계약에 없는 목록이라 가짜 응답 모드에서만 보인다. 실제 서버에서 쓰려면 04-api 변경이 먼저다.
+   * GET /apps/{packageId}/not-grouped(04-api 1.3)의 가짜 구현이다.
    */
   getNotGrouped(
     packageId: string,

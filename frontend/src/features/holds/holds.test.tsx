@@ -268,7 +268,7 @@ describe('묶이지 않은 글', () => {
   })
 })
 
-// 계약에 없는 목록이라 가짜 응답 모드에서만 보이는 탭(ApiClient.getNotGrouped)
+// 보류함의 세 번째 탭(ApiClient.getNotGrouped)
 describe('묶지 않은 글 탭', () => {
   const NOT_GROUPED_TAB = /^묶지 않은 글$/
 
@@ -359,27 +359,5 @@ describe('묶지 않은 글 탭', () => {
     // 끝에서 오른쪽은 처음 탭으로 돈다
     await user.keyboard('{ArrowRight}')
     expect(await screen.findByRole('region', { name: '보류함' })).toBeInTheDocument()
-  })
-
-  describe('getNotGrouped가 없는 클라이언트(실제 서버)', () => {
-    const withoutNotGrouped = (api: Parameters<NonNullable<Parameters<typeof renderHolds>[1]>>[0]) => {
-      const rest = { ...api }
-      delete rest.getNotGrouped
-      return rest
-    }
-
-    it('탭이 두 개뿐이다', async () => {
-      open(holdsPath(PACKAGE_ID), withoutNotGrouped)
-      const tablist = await screen.findByRole('tablist', { name: '보류함 목록' })
-      expect(within(tablist).getAllByRole('tab')).toHaveLength(2)
-      expect(screen.queryByRole('tab', { name: NOT_GROUPED_TAB })).not.toBeInTheDocument()
-    })
-
-    it('새 탭 경로로 들어오면 보류함으로 돌아간다', async () => {
-      open(notGroupedPath(PACKAGE_ID), withoutNotGrouped)
-      expect(await screen.findByRole('region', { name: '보류함' })).toBeInTheDocument()
-      expect(screen.queryByRole('region', { name: '묶지 않은 글' })).not.toBeInTheDocument()
-      expect(await screen.findByRole('tab', { name: /^보류/ })).toHaveAttribute('aria-selected', 'true')
-    })
   })
 })

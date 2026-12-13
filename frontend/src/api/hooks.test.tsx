@@ -34,6 +34,7 @@ function makeApi(): { [K in keyof ApiClient]: ReturnType<typeof vi.fn> } {
     getIssuePosts: vi.fn().mockResolvedValue({ items: [], page: 0, size: 10, total: 0 }),
     getHolds: vi.fn().mockResolvedValue({ items: [], page: 0, size: 10, total: 0 }),
     getUngrouped: vi.fn().mockResolvedValue({ items: [], page: 0, size: 10, total: 0 }),
+    getNotGrouped: vi.fn().mockResolvedValue({ items: [], page: 0, size: 10, total: 0 }),
     getIssueOptions: vi.fn().mockResolvedValue({ items: [] }),
     movePost: vi.fn(),
     getClause: vi.fn(),

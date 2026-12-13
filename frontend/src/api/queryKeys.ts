@@ -17,7 +17,7 @@ export const queryKeys = {
     ['holds', packageId, page] as const,
   ungrouped: (packageId: string, page = 0) =>
     ['ungrouped', packageId, page] as const,
-  /** 묶지 않은 글 전부. 가짜 응답 모드에서만 쓴다(ApiClient.getNotGrouped) */
+  /** 묶지 않은 글 전부(ApiClient.getNotGrouped) */
   notGrouped: (packageId: string, page = 0) =>
     ['not-grouped', packageId, page] as const,
   issueOptions: (packageId: string) => ['issue-options', packageId] as const,
