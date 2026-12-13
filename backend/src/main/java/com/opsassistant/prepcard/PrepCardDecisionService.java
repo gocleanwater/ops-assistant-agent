@@ -6,6 +6,7 @@ import com.opsassistant.common.type.ApprovalTargetType;
 import com.opsassistant.common.type.DecisionAction;
 import com.opsassistant.common.type.PrepItemStatus;
 import com.opsassistant.common.type.RejectReason;
+import com.opsassistant.common.validation.TextLimits;
 import com.opsassistant.draft.ApprovalRecord;
 import com.opsassistant.prepcard.dto.PrepCardResponse;
 import com.opsassistant.prepcard.dto.PrepDecisionRequest;
@@ -166,7 +167,7 @@ public class PrepCardDecisionService {
 		return basis;
 	}
 
-	/** 고친 칸만 돌려준다. 모르는 키는 LOCKED_FIELD, 형식 오류는 INVALID_REQUEST, 반려 사유는 REJECT_REASON_REQUIRED. */
+	/** 고친 칸만 돌려준다. 모르는 키는 LOCKED_FIELD, 형식 오류·길이 초과는 INVALID_REQUEST, 반려 사유는 REJECT_REASON_REQUIRED. */
 	private ObjectNode validate(PrepDecisionRequest request) {
 		if (request == null || request.action() == null) {
 			throw new ApiException(ErrorCode.INVALID_REQUEST);
@@ -189,6 +190,7 @@ public class PrepCardDecisionService {
 				edits.set(e.getKey(), e.getValue());
 			}
 		}
+		TextLimits.requireRejectReason(request.rejectReasonText());
 		if (request.action() == DecisionAction.REJECT) {
 			if (request.rejectReasonCode() == null) {
 				throw new ApiException(ErrorCode.REJECT_REASON_REQUIRED);
@@ -200,7 +202,7 @@ public class PrepCardDecisionService {
 		return edits;
 	}
 
-	/** expectedInquiries는 문자열 목록, 나머지는 문자열. */
+	/** expectedInquiries는 문자열 목록, 나머지는 문자열. 문자열 하나는 {@link TextLimits#EDIT_TEXT_MAX_CHARS}자까지. */
 	private static boolean validValue(String key, JsonNode value) {
 		if (key.equals("expectedInquiries")) {
 			if (!value.isArray()) {
@@ -210,10 +212,15 @@ public class PrepCardDecisionService {
 				if (!v.isString()) {
 					return false;
 				}
+				TextLimits.requireEditText(v.asString());
 			}
 			return true;
 		}
-		return value.isString();
+		if (!value.isString()) {
+			return false;
+		}
+		TextLimits.requireEditText(value.asString());
+		return true;
 	}
 
 	private static String blankToNull(String text) {

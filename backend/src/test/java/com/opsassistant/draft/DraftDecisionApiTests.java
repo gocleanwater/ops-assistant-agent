@@ -504,4 +504,16 @@ class DraftDecisionApiTests {
 		assertThat(((ForbiddenLlmAdapter) llm).callCount()).isZero();
 		assertThat(((ForbiddenRagAdapter) rag).callCount()).isZero();
 	}
+
+	@Test
+	void tooLongTextReturns400InvalidRequestAndStoresNothing() throws Exception {
+		String v = version(TICKET, A);
+		expectError(TICKET, A, rejectBody(v, "OTHER", "가".repeat(501)), 400, "INVALID_REQUEST");
+		expectError(TICKET, A, approveBody(v, Map.of("title", "가".repeat(4001))), 400, "INVALID_REQUEST");
+		assertThat(recordCount(A)).isZero();
+
+		// 상한까지는 받는다. 글자 수는 코드 포인트 기준이라 이모지 4000자도 받는다.
+		decideOk(TICKET, A, rejectBody(v, "OTHER", "가".repeat(500)));
+		decideOk(TICKET, A, approveBody(version(TICKET, A), Map.of("title", "😀".repeat(4000))));
+	}
 }

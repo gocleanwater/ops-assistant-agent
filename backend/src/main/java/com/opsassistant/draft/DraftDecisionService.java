@@ -7,6 +7,7 @@ import com.opsassistant.common.type.DecisionAction;
 import com.opsassistant.common.type.DraftStatus;
 import com.opsassistant.common.type.RejectReason;
 import com.opsassistant.common.type.Severity;
+import com.opsassistant.common.validation.TextLimits;
 import com.opsassistant.counting.CountsVersion;
 import com.opsassistant.draft.dto.DecisionRequest;
 import com.opsassistant.draft.dto.DecisionResponse;
@@ -107,7 +108,7 @@ public class DraftDecisionService {
 				statuses.resolve(draft.getIssueId(), visitorId));
 	}
 
-	/** 고친 칸만 돌려준다. 고칠 수 없는 칸·모르는 키는 LOCKED_FIELD, 형식 오류는 INVALID_REQUEST, 반려 사유는 REJECT_REASON_REQUIRED. */
+	/** 고친 칸만 돌려준다. 고칠 수 없는 칸·모르는 키는 LOCKED_FIELD, 형식 오류·길이 초과는 INVALID_REQUEST, 반려 사유는 REJECT_REASON_REQUIRED. */
 	private ObjectNode validate(Draft draft, DecisionRequest request) {
 		if (request == null || request.action() == null || request.countsVersion() == null
 				|| request.countsVersion().isBlank()) {
@@ -132,9 +133,11 @@ public class DraftDecisionService {
 				if (e.getKey().equals("severity") && !isSeverity(e.getValue().asString())) {
 					throw new ApiException(ErrorCode.INVALID_REQUEST);
 				}
+				TextLimits.requireEditText(e.getValue().asString());
 				edits.set(e.getKey(), e.getValue());
 			}
 		}
+		TextLimits.requireRejectReason(request.rejectReasonText());
 		if (request.action() == DecisionAction.REJECT) {
 			if (request.rejectReasonCode() == null) {
 				throw new ApiException(ErrorCode.REJECT_REASON_REQUIRED);
