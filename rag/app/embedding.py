@@ -124,6 +124,7 @@ class LocalEmbedder:
         dimensions: int | None,
         batch_size: int,
         encoder=None,
+        device: str | None = None,
     ) -> None:
         if batch_size < 1:
             raise ValueError("batch_size 는 1 이상이어야 합니다")
@@ -138,7 +139,8 @@ class LocalEmbedder:
                     "sentence-transformers 가 설치되어 있지 않습니다. "
                     "pip install -r requirements-local.txt 로 설치하세요"
                 ) from None
-            encoder = SentenceTransformer(model)
+            # 장치를 비우면 인자를 넘기지 않아 라이브러리가 고른다(기존 동작)
+            encoder = SentenceTransformer(model, device=device) if device else SentenceTransformer(model)
         self._encoder = encoder
 
     def embed(self, texts: list[str]) -> np.ndarray:
@@ -185,5 +187,6 @@ def create_embedder(settings: Settings, for_query: bool = False) -> Embedder:
             model=settings.embedding_model,
             dimensions=settings.embedding_dimensions,
             batch_size=settings.embedding_batch_size,
+            device=settings.embedding_device.strip() or None,
         )
     raise EmbeddingError(f"알 수 없는 EMBEDDING_PROVIDER 입니다: {provider}")

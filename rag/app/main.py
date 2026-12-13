@@ -201,6 +201,7 @@ def create_app(settings: Settings | None = None, embedder: Embedder | None = Non
             clause_count=len(index.clause_ids),
             embedding_model=index.embedding_model,
             index_built_at=index.built_at,
+            fingerprint=index.fingerprint,
         )
 
     return app

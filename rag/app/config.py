@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     embedding_model: str = "text-embedding-3-large"
     embedding_dimensions: int | None = 1024
     embedding_batch_size: int = 100
+    # 로컬 모델이 올라갈 장치(예: "cuda:0", "cpu"). 비우면 라이브러리가 고른다
+    embedding_device: str = ""
     openai_api_key: str | None = None
     rag_post_ids_path: Path | None = None
     rag_reviews_path: Path | None = None

@@ -39,6 +39,7 @@ pip install -r requirements-dev.txt
 | `EMBEDDING_MODEL` | 임베딩 모델 이름. 기본값 `text-embedding-3-large` | 선택 |
 | `EMBEDDING_DIMENSIONS` | 임베딩 차원 수. 기본값 `1024` | 선택 |
 | `EMBEDDING_BATCH_SIZE` | 임베딩 요청 한 번에 보낼 글 수. 기본값 `100` | 선택 |
+| `EMBEDDING_DEVICE` | `local`일 때 모델을 올릴 장치(예: `cuda:0`, `cpu`). 비우면 라이브러리가 고른다(기본) | 선택 |
 | `OPENAI_API_KEY` | OpenAI 키. `EMBEDDING_PROVIDER=openai`일 때만 필요(`local`, `fake`는 불필요) | openai일 때 필수 |
 | `RAG_POST_IDS_PATH` | 색인 대상 글 목록 `post-ids.csv` 경로 | 색인 시 필수 |
 | `RAG_REVIEWS_PATH` | 실제 리뷰 `reviews.csv` 경로 (REVIEW 글이 있을 때) | 색인 시 필수 |
@@ -174,7 +175,7 @@ python -m pytest -m live -s --tb=short
 ```
 
 - 설정은 환경 변수나 `rag/.env` 어느 쪽에서든 읽는다: `OPENAI_API_KEY`, `EMBEDDING_PROVIDER`(fake가 아닌 값), `RAG_POST_IDS_PATH`, `RAG_REVIEWS_PATH`, `RAG_INQUIRIES_PATH`, `RAG_MANUAL_DIR`, `RAG_SEED_PLAN_PATH`, `RAG_INDEX_DIR`. `RAG_INTERNAL_TOKEN`은 없으면 테스트용 값을 쓴다.
-- 키가 없거나 `EMBEDDING_PROVIDER`가 `fake`이면 건너뛴다.
+- `EMBEDDING_PROVIDER`가 `fake`이면 건너뛴다. `openai`인데 키가 없어도 건너뛴다. `local`은 키가 필요 없어 그대로 돈다.
 - 키가 있는데 경로 설정이 없거나 파일·색인(`index.npz`)이 없으면 건너뛰지 않고 **실패**한다. 점검이 조용히 건너뛰어져 통과처럼 보이면 안 되기 때문이다. 실패 메시지에는 설정 이름만 나온다.
 - 출력되는 글 ID, 조항 ID, 점수를 PR 본문에 옮겨 적는다. 글 본문은 출력되지 않는다.
 

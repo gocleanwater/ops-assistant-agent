@@ -170,3 +170,41 @@ def test_글_0건이면_차원이_달라도_빈_목록():
     )
     assert idx.search_posts(Q, "A", 5) == []
     assert idx.search_clauses(Q, 5) == []
+
+
+def test_fingerprint_순서와_내용에_민감하고_저장됨(tmp_path):
+    from app.index_store import compute_fingerprint
+
+    a = compute_fingerprint(["p1", "p2"], ["c1"])
+    assert a == compute_fingerprint(["p1", "p2"], ["c1"])
+    assert a != compute_fingerprint(["p2", "p1"], ["c1"])
+    assert a != compute_fingerprint(["p1", "p2"], ["c2"])
+    assert a != compute_fingerprint(["p1"], ["p2", "c1"])
+    idx = make_index()
+    idx.fingerprint = compute_fingerprint(idx.post_ids, idx.clause_ids)
+    idx.save(tmp_path)
+    assert VectorIndex.load(tmp_path).fingerprint == idx.fingerprint
+
+
+def test_fingerprint_없는_옛_색인도_읽힘(tmp_path):
+    make_index().save(tmp_path)  # fingerprint 기본값 None
+    assert VectorIndex.load(tmp_path).fingerprint is None
+    # 메타에 키 자체가 없는 옛 파일
+    import json
+
+    path = tmp_path / INDEX_FILE
+    with np.load(path, allow_pickle=False) as data:
+        arrays = {k: np.array(data[k]) for k in ("post_vectors", "clause_vectors")}
+        meta = json.loads(str(data["meta"][()]))
+    meta.pop("fingerprint")
+    with path.open("wb") as f:
+        np.savez(f, meta=np.array(json.dumps(meta)), **arrays)
+    assert VectorIndex.load(tmp_path).fingerprint is None
+
+
+def test_build_index가_fingerprint를_채움(sample_post_docs, sample_clause_docs):
+    from app.embedding import FakeEmbedder
+    from app.index_store import compute_fingerprint
+
+    idx = build_index(sample_post_docs, sample_clause_docs, FakeEmbedder())
+    assert idx.fingerprint == compute_fingerprint(idx.post_ids, idx.clause_ids)
