@@ -67,3 +67,13 @@ dc2589e2-dc5e-45f3-a016-52e3aca76475,REVIEW,INITIAL,65,산책 중 앱 종료,산
 95320827-fe34-4d54-a6f1-968831a59256,REVIEW,INITIAL,66,NOT_BUG,버그 증상이 없는 감상·요청·운영 불만
 Q-021,INQUIRY,PENDING,,타이틀 복귀 오류,재생 대기 글. GLL 입장 때 오류 뒤 타이틀 복귀
 Q-022,INQUIRY,PENDING,,시간 갱신 실패,재생 대기 글. 시작할 때 시간 갱신 실패
+Q-023,INQUIRY,PENDING,,봉투 화면 진행 불가,재생 대기 글. 로그인 뒤 봉투 화면에서 넘어가지 않음(일본어)
+Q-024,INQUIRY,PENDING,,아일랜드 확대 표시,재생 대기 글. 섬 화면이 확대된 채 돌아오지 않음(한국어)
+Q-025,INQUIRY,PENDING,,산책 중 앱 종료,재생 대기 글. 산책을 시작하고 십 분쯤 뒤 앱이 꺼짐(일본어)
+Q-026,INQUIRY,PENDING,,화면 하단 잘림,재생 대기 글. 3버튼 내비게이션에서 화면 맨 아래가 잘림(한국어)
+Q-027,INQUIRY,PENDING,,HOLD,재생 대기 글. 이상하다는 말뿐이라 증상과 발생 단계를 알 수 없음
+Q-028,INQUIRY,PENDING,,NOT_BUG,재생 대기 글. 결제 상품 문의. 버그 제보가 아님
+Q-029,INQUIRY,PENDING,,NOT_BUG,재생 대기 글. 기능 요청
+Q-030,INQUIRY,PENDING,,NOT_BUG,재생 대기 글. 아이템 칭찬
+Q-031,INQUIRY,PENDING,,배경음악 안 나옴,재생 대기 글. 기존 이슈에 없는 새 증상(앱을 켤 때부터 배경음악이 나오지 않음)
+Q-032,INQUIRY,PENDING,,푸시 알림 설정 무시,재생 대기 글. 기존 이슈에 없는 새 증상(알림을 꺼도 푸시 알림이 옴, 일본어)

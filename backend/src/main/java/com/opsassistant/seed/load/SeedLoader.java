@@ -259,29 +259,8 @@ public class SeedLoader {
 			if (!postIds.add(q.id())) {
 				throw new SeedLoadException("문의 ID가 겹침: " + q.id());
 			}
-			if (!packageIds.contains(q.packageId())) {
-				throw new SeedLoadException("문의 " + q.id() + "의 package_id가 apps.json에 없음");
-			}
-			if (!q.lang().equals("ko") && !q.lang().equals("ja")) {
-				throw new SeedLoadException("문의 " + q.id() + "의 lang이 ko/ja가 아님");
-			}
-			if (!q.synthetic()) {
-				throw new SeedLoadException("문의 " + q.id() + "의 synthetic이 true가 아님");
-			}
-			SeedFiles.PlanRow p = plan.get(q.id());
-			if (p == null) {
-				throw new SeedLoadException("문의 " + q.id() + "이(가) 확정표에 없음");
-			}
-			if (!p.channel().equals(Channel.INQUIRY.name())) {
-				throw new SeedLoadException("확정표 " + p.rowNumber() + "번째 행의 채널이 문의 " + q.id() + "와 다름");
-			}
-			if (!p.seedRole().equals(q.seedRole())) {
-				throw new SeedLoadException("문의 " + q.id() + "의 seed_role이 확정표와 다름");
-			}
-			SeedRole role = SeedRole.valueOf(q.seedRole());
+			allPosts.add(inquiryPost(q, packageIds, plan));
 			usedPlanRefs.add(q.id());
-			allPosts.add(new Post(q.id(), Channel.INQUIRY, q.packageId(), null, q.lang(), q.postedOn(), null, null, q.body(),
-					null, role, role == SeedRole.PENDING ? null : p.order(), q.answerable(), true, null));
 		}
 		for (SeedFiles.PlanRow p : planRows) {
 			if (!usedPlanRefs.contains(p.postRef())) {
@@ -416,6 +395,100 @@ public class SeedLoader {
 	}
 
 	// ---------------------------------------------------------------------------------------------
+
+	/**
+	 * 재생 대기 글 추가 적재(load-pending, 기능명세서 3.5·6.1). 이미 적재한 DB에 시드 파일과 확정표의 새 재생 대기 글만 넣는다. DB에 있는 글은
+	 * 건너뛰고 고치지 않으며(멱등), 지우는 일이 없다. 한 트랜잭션이라 멈추면 아무것도 남지 않는다. 재생 대기 글은 RAG 색인 대상이 아니므로
+	 * post-ids.csv는 쓰지 않는다. 넣은 글 ID를 ID 순으로 돌려준다.
+	 */
+	public List<String> loadPending() {
+		Path seedDir = Path.of(props.seedDir());
+		Path planFile = Path.of(props.seedPlanFile());
+		try {
+			return tx.execute(status -> doLoadPending(seedDir, planFile));
+		} catch (SeedLoadException e) {
+			throw e;
+		} catch (RuntimeException e) {
+			throw new SeedLoadException("DB 저장 중 오류: " + e.getClass().getSimpleName());
+		} finally {
+			snapshots.invalidateAll();
+		}
+	}
+
+	private List<String> doLoadPending(Path seedDir, Path planFile) {
+		if (apps.count() == 0) {
+			throw new SeedLoadException("아직 적재 전: app 표가 비어 있음. load를 먼저 하세요");
+		}
+		List<SeedFiles.InquiryDef> inquiryDefs = SeedFiles.readInquiries(seedDir.resolve("inquiries.jsonl"));
+		List<SeedFiles.PlanRow> planRows = SeedFiles.readPlan(planFile);
+		Map<String, SeedFiles.PlanRow> plan = indexPlan(planRows);
+		Set<String> packageIds = new HashSet<>();
+		apps.findAll().forEach(a -> packageIds.add(a.getPackageId()));
+
+		// 확정표의 리뷰 행은 모두 이미 초기 글로 적재돼 있어야 한다(새 초기 리뷰나 초기 글로 바꾼 리뷰는 추가 적재로 넣지 않는다).
+		Set<String> loadedInitialRefs = new HashSet<>(posts.findInitialSourceRefs());
+		Set<String> fileIds = new HashSet<>();
+		inquiryDefs.forEach(q -> fileIds.add(q.id()));
+		for (SeedFiles.PlanRow p : planRows) {
+			boolean review = p.channel().equals(Channel.REVIEW.name());
+			if (review && SeedRole.valueOf(p.seedRole()) == SeedRole.PENDING) {
+				throw new SeedLoadException("확정표 " + p.rowNumber() + "번째 행: 리뷰는 PENDING(재생 대기)일 수 없음");
+			}
+			boolean known = review ? loadedInitialRefs.contains(p.postRef()) : fileIds.contains(p.postRef());
+			if (!known) {
+				throw new SeedLoadException("확정표 " + p.rowNumber() + "번째 행의 post_ref가 "
+						+ (review ? "초기 글로 적재된 리뷰" : "inquiries.jsonl") + "에 없음. "
+						+ "추가 적재는 재생 대기 글만 됩니다(새 초기 리뷰는 reload)");
+			}
+		}
+
+		Set<String> seen = new HashSet<>();
+		List<Post> added = new ArrayList<>();
+		for (SeedFiles.InquiryDef q : inquiryDefs) {
+			if (!seen.add(q.id())) {
+				throw new SeedLoadException("문의 ID가 겹침: " + q.id());
+			}
+			if (posts.existsById(q.id())) {
+				continue; // 이미 있는 글은 시드 파일과 달라도 고치지 않는다.
+			}
+			Post post = inquiryPost(q, packageIds, plan);
+			if (post.getSeedRole() != SeedRole.PENDING) {
+				throw new SeedLoadException("문의 " + q.id() + "이(가) DB에 없는 " + q.seedRole()
+						+ " 글임. 추가 적재는 재생 대기 글(PENDING)만 됩니다(새 초기 글은 reload와 재처리)");
+			}
+			added.add(post);
+		}
+		posts.saveAllAndFlush(added);
+		return added.stream().map(Post::getId).sorted().toList();
+	}
+
+	/**
+	 * 문의 한 줄을 검사해 post 행을 만든다(load와 load-pending이 함께 쓴다). ID 겹침은 부르는 쪽이 검사한다.
+	 */
+	private static Post inquiryPost(SeedFiles.InquiryDef q, Set<String> packageIds, Map<String, SeedFiles.PlanRow> plan) {
+		if (!packageIds.contains(q.packageId())) {
+			throw new SeedLoadException("문의 " + q.id() + "의 package_id가 apps.json에 없음");
+		}
+		if (!q.lang().equals("ko") && !q.lang().equals("ja")) {
+			throw new SeedLoadException("문의 " + q.id() + "의 lang이 ko/ja가 아님");
+		}
+		if (!q.synthetic()) {
+			throw new SeedLoadException("문의 " + q.id() + "의 synthetic이 true가 아님");
+		}
+		SeedFiles.PlanRow p = plan.get(q.id());
+		if (p == null) {
+			throw new SeedLoadException("문의 " + q.id() + "이(가) 확정표에 없음");
+		}
+		if (!p.channel().equals(Channel.INQUIRY.name())) {
+			throw new SeedLoadException("확정표 " + p.rowNumber() + "번째 행의 채널이 문의 " + q.id() + "와 다름");
+		}
+		if (!p.seedRole().equals(q.seedRole())) {
+			throw new SeedLoadException("문의 " + q.id() + "의 seed_role이 확정표와 다름");
+		}
+		SeedRole role = SeedRole.valueOf(q.seedRole());
+		return new Post(q.id(), Channel.INQUIRY, q.packageId(), null, q.lang(), q.postedOn(), null, null, q.body(), null,
+				role, role == SeedRole.PENDING ? null : p.order(), q.answerable(), true, null);
+	}
 
 	private static String updateId(String packageId, String label) {
 		return "UPD-" + packageId.substring(packageId.lastIndexOf('.') + 1) + "-" + label;

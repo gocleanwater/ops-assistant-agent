@@ -510,6 +510,199 @@ class SeedLoaderTests {
 		assertThat(output.getAll()).contains("RAG 재색인").contains("check").contains("process");
 	}
 
+	// ---------- load-pending (재생 대기 글 추가 적재, 기능명세서 3.5·6.1) ----------
+
+	/** 초기 글 Q-001, 재생 대기 글 Q-002를 적재하고 처리 결과·요약·방문자 상태가 있는 DB를 만든다. */
+	void loadedAndProcessed() {
+		fx.inquiry("Q-001", "INITIAL", true).inquiry("Q-002", "PENDING", true);
+		fx.plan("Q-001", "INQUIRY", "INITIAL", "3").plan("Q-002", "INQUIRY", "PENDING", "");
+		load();
+		jdbc.update("insert into issue (id, package_id, title, origin, created_at) values ('ISS-001', 'test.livly', '이슈', 'FIXED', now())");
+		jdbc.update("insert into post_judgment (post_id, result, issue_id) values ('Q-001', 'NEW_ISSUE', 'ISS-001')");
+		jdbc.update("insert into issue_membership (post_id, issue_id) values ('Q-001', 'ISS-001')");
+		jdbc.update("insert into post_judgment (post_id, result, issue_id) values ('Q-002', 'ATTACHED', 'ISS-001')");
+		jdbc.update("insert into post_summary (post_id, ko, ja, en, created_at) values ('Q-001', '요약', '要約', 'Summary', now())");
+		jdbc.update("insert into visitor (id, first_seen_at, last_seen_at) values ('cccccccc-cccc-cccc-cccc-cccccccccccc', now(), now())");
+	}
+
+	/** 표마다 행 수와 post 표 전체 내용(정렬). 기존 행이 바뀌지 않았는지 비교한다. */
+	Map<String, Object> dbState() {
+		Map<String, Object> state = new java.util.LinkedHashMap<>();
+		for (String table : ALL_TABLES.split(", ")) {
+			state.put(table, count("select count(*) from " + table));
+		}
+		state.put("posts", jdbc.queryForList("select * from post order by id"));
+		return state;
+	}
+
+	SeedFixture addPending(String id) {
+		return fx.inquiry(id, "PENDING", true).plan(id, "INQUIRY", "PENDING", "");
+	}
+
+	@Test
+	void loadPendingFailsBeforeLoad() {
+		addPending("Q-003");
+		SeedLoader loader = loader(500);
+		assertThatThrownBy(loader::loadPending).isInstanceOf(SeedLoadException.class)
+				.hasMessageContaining("적재 전").hasMessageContaining("load");
+		assertThat(count("select count(*) from post")).isZero();
+		assertThat(count("select count(*) from app")).isZero();
+	}
+
+	@Test
+	void loadPendingAddsOnlyNewPendingPostsAndKeepsEverythingElse() throws Exception {
+		loadedAndProcessed();
+		Map<String, Object> before = dbState();
+		byte[] postIdsBefore = Files.readAllBytes(fx.privateDir.resolve("post-ids.csv"));
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> postsBefore = (List<Map<String, Object>>) before.get("posts");
+		addPending("Q-004");
+		addPending("Q-003");
+
+		List<String> added = loader(500).loadPending();
+
+		assertThat(added).containsExactly("Q-003", "Q-004");
+		assertThat(count("select count(*) from post")).isEqualTo(postsBefore.size() + 2);
+		assertThat(jdbc.queryForMap("select channel, package_id, market, lang, posted_on, seed_role, seed_order, answerable, synthetic, source_ref from post where id = 'Q-003'"))
+				.containsEntry("channel", "INQUIRY").containsEntry("package_id", "test.livly").containsEntry("market", null)
+				.containsEntry("lang", "ko").containsEntry("seed_role", "PENDING").containsEntry("seed_order", null)
+				.containsEntry("answerable", true).containsEntry("synthetic", true).containsEntry("source_ref", null);
+		// 기존 글 행은 한 글자도 바뀌지 않고, 다른 표의 행 수도 그대로다(지우는 일 없음).
+		assertThat(jdbc.queryForList("select * from post where id not in ('Q-003', 'Q-004') order by id"))
+				.isEqualTo(postsBefore);
+		Map<String, Object> after = dbState();
+		for (String table : ALL_TABLES.split(", ")) {
+			if (!table.equals("post")) {
+				assertThat(after.get(table)).as(table).isEqualTo(before.get(table));
+			}
+		}
+		// 재생 대기 글은 RAG 색인 대상이 아니므로 post-ids.csv는 다시 쓰지 않는다.
+		assertThat(Files.readAllBytes(fx.privateDir.resolve("post-ids.csv"))).isEqualTo(postIdsBefore);
+	}
+
+	@Test
+	void loadPendingIsIdempotent() {
+		loadedAndProcessed();
+		addPending("Q-003");
+		assertThat(loader(500).loadPending()).containsExactly("Q-003");
+		Map<String, Object> once = dbState();
+
+		assertThat(loader(500).loadPending()).isEmpty();
+		assertThat(dbState()).isEqualTo(once);
+	}
+
+	@Test
+	void loadPendingDoesNotTouchExistingPostsEvenIfFileChanged() {
+		loadedAndProcessed();
+		String bodyBefore = jdbc.queryForObject("select body from post where id = 'Q-002'", String.class);
+		fx.inquiries.replaceAll(l -> l.replace("지어낸 문의 Q-002", "고친 본문"));
+
+		assertThat(loader(500).loadPending()).isEmpty();
+		assertThat(jdbc.queryForObject("select body from post where id = 'Q-002'", String.class)).isEqualTo(bodyBefore);
+	}
+
+	@Test
+	void loadPendingRejectsNewInitialPostsAndAddsNothing() {
+		loadedAndProcessed();
+		Map<String, Object> before = dbState();
+		addPending("Q-003");
+		fx.inquiry("Q-005", "INITIAL", true).plan("Q-005", "INQUIRY", "INITIAL", "9");
+
+		assertThatThrownBy(() -> loader(500).loadPending()).isInstanceOf(SeedLoadException.class)
+				.hasMessageContaining("Q-005").hasMessageContaining("재생 대기 글");
+		assertThat(dbState()).isEqualTo(before); // 같은 트랜잭션이라 Q-003도 들어가지 않는다
+	}
+
+	@Test
+	void loadPendingRejectsNewReviewInPlan() {
+		loadedAndProcessed();
+		Map<String, Object> before = dbState();
+		addPending("Q-003");
+		fx.plan("g-new", "REVIEW", "INITIAL", "9");
+
+		assertThatThrownBy(() -> loader(500).loadPending()).isInstanceOf(SeedLoadException.class)
+				.hasMessageContaining("확정표").hasMessageContaining("reload").hasMessageNotContaining("g-new");
+		assertThat(dbState()).isEqualTo(before);
+	}
+
+	/** load와 같이 확정표의 리뷰가 PENDING이면 멈춘다. 이미 적재된 리뷰여도 그냥 넘기지 않는다. */
+	@Test
+	void loadPendingRejectsLoadedReviewMarkedPending() {
+		loadedAndProcessed();
+		assertThat(count("select count(*) from post where source_ref = 'g-001'")).isEqualTo(1);
+		Map<String, Object> before = dbState();
+		addPending("Q-003");
+		fx.plan("g-001", "REVIEW", "PENDING", "");
+
+		assertThatThrownBy(() -> loader(500).loadPending()).isInstanceOf(SeedLoadException.class)
+				.hasMessageContaining("리뷰는 PENDING");
+		assertThat(dbState()).isEqualTo(before);
+	}
+
+	/** 확정표 밖(NONE)으로 적재된 리뷰를 확정표에 초기 글로 더하면 고정 데이터가 바뀌므로 reload로 안내하고 멈춘다. */
+	@Test
+	void loadPendingRejectsLoadedReviewNewlyMarkedInitial() {
+		loadedAndProcessed();
+		assertThat(jdbc.queryForObject("select seed_role from post where source_ref = 'g-001'", String.class))
+				.isEqualTo("NONE");
+		Map<String, Object> before = dbState();
+		addPending("Q-003");
+		fx.plan("g-001", "REVIEW", "INITIAL", "9");
+
+		assertThatThrownBy(() -> loader(500).loadPending()).isInstanceOf(SeedLoadException.class)
+				.hasMessageContaining("확정표").hasMessageContaining("reload").hasMessageNotContaining("g-001");
+		assertThat(dbState()).isEqualTo(before);
+	}
+
+	@Test
+	void loadPendingAppliesSameChecksAsLoad() {
+		loadedAndProcessed();
+		Map<String, Object> before = dbState();
+		String line = "{\"id\":\"Q-003\",\"package_id\":\"%s\",\"lang\":\"%s\",\"posted_on\":\"2026-12-01\",\"body\":\"지어낸 문의\",\"answerable\":true,\"seed_role\":\"PENDING\",\"synthetic\":%s}";
+		fx.plan("Q-003", "INQUIRY", "PENDING", "");
+		List<String[]> cases = List.of(
+				new String[] { line.formatted("test.livly", "ko", "false"), "synthetic" },
+				new String[] { line.formatted("no.such.app", "ko", "true"), "package_id" },
+				new String[] { line.formatted("test.livly", "en", "true"), "lang" },
+				new String[] { line.formatted("test.livly", "ko", "true").replace("2026-12-01", "2026/12/01"), "inquiries.jsonl" });
+		for (String[] c : cases) {
+			fx.inquiries.add(c[0]);
+			assertThatThrownBy(() -> loader(500).loadPending()).as(c[1]).isInstanceOf(SeedLoadException.class)
+					.hasMessageContaining(c[1]);
+			assertThat(dbState()).as(c[1]).isEqualTo(before);
+			fx.inquiries.remove(fx.inquiries.size() - 1);
+		}
+		// 확정표에 없음, 확정표와 seed_role이 다름, ID 겹침
+		fx.plan.remove(fx.plan.size() - 1);
+		fx.inquiry("Q-003", "PENDING", true);
+		assertThatThrownBy(() -> loader(500).loadPending()).isInstanceOf(SeedLoadException.class)
+				.hasMessageContaining("Q-003").hasMessageContaining("확정표");
+		fx.plan("Q-003", "INQUIRY", "INITIAL", "9");
+		assertThatThrownBy(() -> loader(500).loadPending()).isInstanceOf(SeedLoadException.class)
+				.hasMessageContaining("seed_role");
+		fx.plan.remove(fx.plan.size() - 1);
+		fx.plan("Q-003", "INQUIRY", "PENDING", "");
+		fx.inquiry("Q-003", "PENDING", true);
+		assertThatThrownBy(() -> loader(500).loadPending()).isInstanceOf(SeedLoadException.class)
+				.hasMessageContaining("겹침");
+		assertThat(dbState()).isEqualTo(before);
+	}
+
+	@Test
+	void runnerLoadPendingLogsAddedIdsWithoutBodies(CapturedOutput output) {
+		addPending("Q-003");
+		assertThat(new SeedRunner(loader(500), null, null, null).execute(args("load-pending"))).isEqualTo(1);
+		assertThat(output.getAll()).contains("적재 전");
+		setUp();
+		loadedAndProcessed();
+		addPending("Q-003");
+
+		assertThat(new SeedRunner(loader(500), null, null, null).execute(args("load-pending"))).isZero();
+		assertThat(output.getAll()).contains("Q-003").contains("process").doesNotContain("지어낸 문의 Q-003");
+		assertThat(new SeedRunner(loader(500), null, null, null).execute(args("load-pending"))).isZero();
+		assertThat(output.getAll()).contains("새 재생 대기 글이 없습니다");
+	}
+
 	static org.springframework.boot.ApplicationArguments args(String command) {
 		return new org.springframework.boot.DefaultApplicationArguments("--seed.command=" + command);
 	}
@@ -544,5 +737,30 @@ class SeedLoaderTests {
 		for (SeedFiles.InquiryDef q : inquiryDefs) {
 			assertThat(inquiryPlan.get(q.id()).seedRole()).isEqualTo(q.seedRole());
 		}
+	}
+
+	/** 확정표에서 재생 대기 글이 노리는 이슈는 이슈마다 한 건까지다(기능명세서 3.5의 규칙을 확정표 단계에서 지킨다). */
+	@Test
+	void repoPendingPostsTargetEachIssueAtMostOnce() throws Exception {
+		Path planFile = Path.of(ops.seedPlanFile());
+		List<String> expected = new java.util.ArrayList<>();
+		try (CSVParser parser = CSVParser.parse(planFile, StandardCharsets.UTF_8,
+				CSVFormat.RFC4180.builder().setHeader().setSkipHeaderRecord(true).setIgnoreEmptyLines(true).get())) {
+			for (CSVRecord r : parser) {
+				if (r.get("seed_role").equals("PENDING")) {
+					assertThat(r.get("channel")).isEqualTo("INQUIRY");
+					expected.add(r.get("expected"));
+				}
+			}
+		}
+		assertThat(expected).hasSizeGreaterThanOrEqualTo(2);
+		List<String> issues = expected.stream().filter(e -> !e.equals("HOLD") && !e.equals("NOT_BUG")).toList();
+		assertThat(issues).doesNotHaveDuplicates();
+		List<SeedFiles.InquiryDef> pending = SeedFiles.readInquiries(Path.of(ops.seedDir()).resolve("inquiries.jsonl"))
+				.stream().filter(q -> q.seedRole().equals("PENDING")).toList();
+		assertThat(pending).hasSize(expected.size()).allSatisfy(q -> {
+			assertThat(q.synthetic()).isTrue();
+			assertThat(q.lang()).isIn("ko", "ja");
+		});
 	}
 }

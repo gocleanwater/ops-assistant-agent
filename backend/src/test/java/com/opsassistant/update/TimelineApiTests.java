@@ -286,6 +286,43 @@ class TimelineApiTests {
 		assertThat(q021.get("synthetic").asBoolean()).isTrue();
 	}
 
+	/** 추가 적재(load-pending)로 나중에 들어온 재생 대기 글은 글 ID 순이라 기존 대기 글 뒤에 온다(기능명세서 3.5). */
+	@Test
+	void pendingPostAddedLaterComesAfterExistingOnes() throws Exception {
+		jdbc.update("insert into post (id, channel, package_id, market, lang, posted_on, body, seed_role, answerable, "
+				+ "synthetic) values ('Q-030', 'INQUIRY', ?, null, 'ja', '2026-12-03', '後から足した問い合わせです', "
+				+ "'PENDING', true, true)", DevFixture.LIVLY);
+		jdbc.update("insert into post_judgment (post_id, result, hold_reason) values ('Q-030', 'HOLD', 'PROCESS_FAILED')");
+		snapshotProvider.invalidateAll();
+
+		JsonNode pending = timeline(A).get("pendingPosts");
+
+		assertThat(ids(pending)).containsExactly(DevFixture.Q_021, DevFixture.Q_022,
+				DevFixture.Q_023_ATTACHED, DevFixture.Q_024_HOLD, "Q-030");
+		assertThat(pending.get(4).get("played").asBoolean()).isFalse();
+		assertThat(pending.get(4).get("lang").asString()).isEqualTo("ja");
+	}
+
+	/**
+	 * 추가 적재 직후(판정 없음)이거나, 판정은 저장됐지만 백엔드가 예전 스냅샷을 쓰는 동안의 재생 대기 글은 목록에 없다. 스냅샷을 새로 읽으면
+	 * (백엔드 재시작) 보인다(기능명세서 3.5). 재생해도 404이거나 반영되지 않는 글을 수집함에 내지 않기 위해서다.
+	 */
+	@Test
+	void pendingPostWithoutJudgmentInServedSnapshotIsHidden() throws Exception {
+		List<String> existing = ids(timeline(A).get("pendingPosts"));
+		jdbc.update("insert into post (id, channel, package_id, market, lang, posted_on, body, seed_role, answerable, "
+				+ "synthetic) values ('Q-030', 'INQUIRY', ?, null, 'ko', '2026-12-03', '나중에 더한 문의', "
+				+ "'PENDING', true, true)", DevFixture.LIVLY);
+		snapshotProvider.invalidateAll();
+		assertThat(ids(timeline(A).get("pendingPosts"))).isEqualTo(existing); // 처리 전
+
+		jdbc.update("insert into post_judgment (post_id, result, hold_reason) values ('Q-030', 'HOLD', 'PROCESS_FAILED')");
+		assertThat(ids(timeline(A).get("pendingPosts"))).isEqualTo(existing); // 처리 뒤, 스냅샷은 예전 것
+
+		snapshotProvider.invalidateAll();
+		assertThat(ids(timeline(A).get("pendingPosts"))).endsWith("Q-030");
+	}
+
 	@Test
 	void pendingPostsPlayedFalseByDefault_trueAfterReplayRow() throws Exception {
 		JsonNode before = timeline(A).get("pendingPosts");
