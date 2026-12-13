@@ -392,7 +392,7 @@
 }
 ```
 - `basisType`: `PAST_ISSUE` 지난 이슈 / `MANUAL` 매뉴얼상 점검 / `NONE` 근거 없음: 일반 점검.
-- `observed`: `PAST_ISSUE`가 아니면 `null`(화면은 "지난 이슈 기록 없음"). `baseUpdate`는 근거 기준 시각의 기준 업데이트다. `counts`·`channelCounts`는 근거 기준 시각의 값이다. `currentCounts`·`currentChannelCounts`는 `baseUpdate`를 고정한 채 방문자의 현재 소속으로 다시 센 값이다. 다르면 "근거 기준 10/28 · 정정 뒤 현재 9/28"을 보여 준다. `evidenceLabel`은 "실제 리뷰 n건" 또는 "가상 글만".
+- `observed`: `PAST_ISSUE`가 아니면 `null`(화면은 "지난 이슈 기록 없음"). `baseUpdate`는 근거 기준 시각의 기준 업데이트다. `counts`·`channelCounts`는 근거 기준 시각의 값이다. `currentCounts`·`currentChannelCounts`는 `baseUpdate`를 고정한 채 방문자의 현재 소속으로 다시 센 값이다. 다르면 "근거 기준 5/28 · 정정 뒤 현재 6/28"을 보여 준다. `evidenceLabel`은 "실제 리뷰 n건" 또는 "가상 글만".
 - `linkedChange`: `PAST_ISSUE`가 아니면 `null`. `PAST_ISSUE`여도 근거 이슈에 관련 가능성 항목이 없으면 null이고 화면은 "연결한 변경 없음". `MANUAL`이면 `clauses`가 연결한 변경 자리에 들어간다.
 - `approval`: `{ action, edited, decidedAt, recordLabels: ["준비됨", "요청 기록됨"], body, rejectReasonCode, rejectReasonText }`.
 
@@ -490,7 +490,7 @@ RAG 서버는 색인을 스스로 만든다. 입력 파일은 기능명세서 6.
 - 재생 대기 글(`seed_role = PENDING`)은 글 색인에 **넣지 않는다.** 자기 자신이 후보로 나오지 않게 하기 위해서다(`post-ids.csv`에 없으므로 자동으로 빠진다).
 - 색인에는 글의 패키지 ID를 함께 둔다. 검색을 앱으로 거를 때 쓴다.
 - 임베딩 모델은 한국어 글로 일본어 글을, 일본어 글로 한국어 글을 찾을 수 있는 다국어 모델이어야 한다. 모델 선택은 RAG 담당이 한다.
-- 시드 처리는 로컬 PostgreSQL과 로컬에서 띄운 RAG로 돌린다(D-34, 기능명세서 1장). 배포 RAG는 같은 `post-ids.csv`와 원문으로 색인하고 `/health` 건수(2.4)로 확인한다. 비공개 파일(`data/private/reviews.csv`, `post-ids.csv`)은 저장소 밖 경로로 RAG 담당에게 넘긴다.
+- 시드 처리는 배포 서버의 seed 훅이 `process` → 백엔드 재시작 → `verify` 순서로 돌린다(D-34, `deploy/README.md`). 배포 RAG는 rag 훅이 같은 `post-ids.csv`와 원문으로 색인하고 `/health` 건수(2.4)로 확인한다. 비공개 파일(`data/private/reviews.csv`, `post-ids.csv`)은 저장소 밖 경로로 RAG 담당에게 넘긴다.
 
 ### 2.2 `POST /rag/v1/search/posts`
 비슷한 글 찾기(기능명세서 3.1의 2단계, 3.6).
@@ -567,4 +567,4 @@ Spring은 재시도 뒤에도 실패하면, 글 처리(기능명세서 3.1) 중�
 - 긴급도는 글에는 저장된 값을, 이슈에는 Spring이 센 최댓값을 내려 준다. 값이 목록 밖이거나 비면 글을 보류하지 않고 null("긴급도 없음")로 내려 준다. 긴급도 순위는 `HIGH` > `NORMAL` > `LOW` > null이고 정렬은 Spring이 정해 내려 주며 프론트는 다시 정렬하지 않는다.
 - 묶이지 않은 글은 `GET /apps/{id}/ungrouped`(긴급 높음인 글만)와 `GET /apps/{id}/not-grouped`(긴급도와 상관없이 전부)로 따로 본다. 두 목록 모두 긴급도 쿼리는 없고, 한 번에 20건·리뷰 본문 앞 200자 제한을 그대로 지킨다. 전체 목록은 12-13에 건희 요청으로 실제 리뷰 공개 범위를 넓혀 더했다(D-36).
 - 글 목록의 `size`가 20을 넘으면 오류 대신 20으로 줄여 응답한다.
-- 시드 처리는 로컬 DB·로컬 RAG로 하고, 배포 RAG는 같은 입력으로 따로 색인한다(D-34).
+- 시드 처리는 배포 서버의 seed 훅이 `process` → 백엔드 재시작 → `verify`로 돌리고, 배포 RAG는 rag 훅이 같은 입력으로 색인한다(D-34, `deploy/README.md`. 12-13에 "로컬 DB·로컬 RAG로 처리"에서 바뀜).
