@@ -142,7 +142,7 @@ flowchart LR
 - [x] [API 명세서](docs/planning/04-api.md)
 - [ ] 구현 (진행 중. 뼈대 배포 → 업데이트 영향·이슈 묶기·매뉴얼 대조·초안·준비 카드 → 해결 확인과 답변·번역)
 - [x] 시연 영상 ([docs/demo/demo.webm](docs/demo/demo.webm), 37초)
-- [ ] 소개 PDF
+- [x] 소개 PDF ([docs/intro/intro.pdf](docs/intro/intro.pdf))
 
 ## 로컬에서 실행
 
