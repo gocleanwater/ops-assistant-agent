@@ -490,7 +490,8 @@ export interface TicketEditable {
 export interface TicketLocked {
   affectedVersions: AffectedVersions
   beforeAfter: Count[]
-  baseUpdate: BaseUpdate
+  /** Impact처럼 기준 업데이트가 없으면 null일 수 있어 화면이 null도 견디게 둔다 */
+  baseUpdate: BaseUpdate | null
   baseDateNote: string
   /** 3건까지 */
   representativePosts: Post[]
@@ -596,7 +597,8 @@ export interface Observed {
   issue: ObservedIssue
   /** "실제 리뷰 n건" 또는 "가상 글만" */
   evidenceLabel: string
-  baseUpdate: BaseUpdate
+  /** null이면 "기준 업데이트 없음"이고 counts·currentCounts는 빈 배열 (0.3 Impact와 같은 규칙) */
+  baseUpdate: BaseUpdate | null
   /** 근거 기준 시각의 값 */
   counts: Count[]
   /** baseUpdate를 고정한 채 방문자의 현재 소속으로 다시 센 값 */
@@ -722,7 +724,8 @@ export interface PostRunCompleted {
   runId: string
   applied: boolean
   affectedIssueIds: string[]
-  post: Post
+  /** applied가 false인 재생(이미 반영됐거나 되돌리기로 반영되지 않음)에서는 서버가 null을 줄 수 있다 */
+  post: Post | null
 }
 
 /** SSE run.completed, 준비 카드 재생 (1.6) */

@@ -11,7 +11,7 @@ import { DecisionControls, type PendingAction } from '@/features/drafts/Decision
 import { OTHER_REJECT_CODE } from '@/features/drafts/constants'
 import { rejectBlockReason } from '@/features/drafts/decision'
 import { EditableText } from '@/features/drafts/fields'
-import { canDecide, changedEditable, fieldText, type EditableKey } from './editable'
+import { canDecide, changedEditable, decisionKeyOf, fieldText, type EditableKey, type ItemEdits } from './editable'
 import { PrepItemRecord } from './PrepItemRecord'
 import {
   ALREADY_DECIDED_CODE,
@@ -19,17 +19,13 @@ import {
   EDITABLE_KEYS,
   FIELD_LABELS,
   NOT_REGISTERED_CODE,
+  TRANSLATION_CHECK_NOTE,
 } from './text'
 
 type Notice =
   | { kind: 'alreadyDecided' }
   | { kind: 'message'; message: string }
   | { kind: 'error'; error: unknown }
-
-/** 서버가 정한 결정 상태. 바뀌면 화면의 입력 상태를 새로 시작한다 */
-function decisionKeyOf(item: PrepCardItem): string {
-  return `${item.status}|${item.approval?.decidedAt ?? ''}`
-}
 
 /** 여러 줄로 쓰는 칸. 감시 항목만 한 줄 입력란이다 */
 const SINGLE_LINE_KEYS: readonly EditableKey[] = ['watchItem']
@@ -39,17 +35,23 @@ export function PrepItemDecision({
   packageId,
   updateId,
   refetching,
+  edits,
+  onEditsChange,
 }: {
   item: PrepCardItem
   packageId: string
   updateId: string
   /** 카드를 다시 불러오는 중이면 결정 버튼을 잠근다 */
   refetching: boolean
+  /**
+   * 사용자가 손댄 칸만 담는다. 손대지 않은 칸은 늘 서버 값을 따른다.
+   * 준비 카드 라우트가 들고 있어 목록에 다녀와도 남고, 결정 상태가 바뀌면 라우트가 빈 값으로 준다.
+   */
+  edits: ItemEdits
+  onEditsChange: (edits: ItemEdits) => void
 }) {
   const decide = useDecidePrepCardItem(packageId, updateId)
   const meta = useMeta()
-  // 사용자가 손댄 칸만 담는다. 손대지 않은 칸은 늘 서버 값을 따른다.
-  const [edits, setEdits] = useState<Partial<Record<EditableKey, string>>>({})
   const [notice, setNotice] = useState<Notice | null>(null)
   const [pending, setPending] = useState<PendingAction>(null)
   /** 결정 요청을 보낸 때의 결정 상태. 같은 상태에서 또 누르면 보내지 않는다 */
@@ -64,7 +66,6 @@ export function PrepItemDecision({
   const [seenDecisionKey, setSeenDecisionKey] = useState(decisionKey)
   if (seenDecisionKey !== decisionKey) {
     setSeenDecisionKey(decisionKey)
-    setEdits({})
     setRejectOpen(false)
     setReasonCode('')
     setReasonText('')
@@ -75,9 +76,11 @@ export function PrepItemDecision({
   }, [decisionKey])
 
   const value = (key: EditableKey) => edits[key] ?? fieldText(item.editable, key)
-  const onChange = (key: EditableKey, next: string) => setEdits((prev) => ({ ...prev, [key]: next }))
+  const onChange = (key: EditableKey, next: string) => onEditsChange({ ...edits, [key]: next })
   const changed = changedEditable(item.editable, edits)
   const edited = Object.keys(changed).length > 0
+  // 일본어 템플릿만 고치고 번역은 그대로면 짝이 어긋날 수 있다. 알리기만 하고 승인은 막지 않는다
+  const translationStale = 'answerTemplateJa' in changed && !('answerTemplateJaKo' in changed)
   const locked = decide.isPending || refetching
   const decidable = canDecide(item)
   const rejectReasons = meta.data?.rejectReasons
@@ -155,6 +158,8 @@ export function PrepItemDecision({
                 disabled={decide.isPending}
                 multiline={!SINGLE_LINE_KEYS.includes(key)}
                 rows={4}
+                lang={key === 'answerTemplateJa' ? 'ja' : undefined}
+                note={key === 'answerTemplateJaKo' && translationStale ? TRANSLATION_CHECK_NOTE : undefined}
               />
             ))}
           </div>

@@ -14,16 +14,21 @@ import {
   APPROVE_ALL_LABEL,
   APPROVE_ALL_NONE_PENDING,
   APPROVE_ALL_TITLE,
+  CLOSE_LABEL,
+  approveAllBlockedText,
 } from './text'
 
 export function ApproveAllButton({
   card,
   packageId,
   refetching,
+  unsavedTitles,
 }: {
   card: RegisteredPrepCard
   packageId: string
   refetching: boolean
+  /** 고친 글이 남아 있는 승인 대기 항목의 이름. 하나라도 있으면 승인 요청을 보내지 않고 안내만 한다 */
+  unsavedTitles: readonly string[]
 }) {
   const approveAll = useApproveAllPrepCard(packageId, card.updateId)
   const [open, setOpen] = useState(false)
@@ -33,8 +38,10 @@ export function ApproveAllButton({
   const hasPending = card.items.some((item) => item.status === 'PENDING')
   const busy = approveAll.isPending
 
+  const blocked = unsavedTitles.length > 0
+
   async function confirm() {
-    if (sendingRef.current) return
+    if (sendingRef.current || blocked) return
     sendingRef.current = true
     setError(null)
     try {
@@ -62,6 +69,16 @@ export function ApproveAllButton({
         {APPROVE_ALL_LABEL}
       </Button>
       <Modal title={APPROVE_ALL_TITLE} open={open} dismissible={!busy} onClose={() => setOpen(false)}>
+        {blocked ? (
+          <div className="space-y-3 text-sm">
+            <p role="alert" className="break-words text-ink">
+              {approveAllBlockedText(unsavedTitles)}
+            </p>
+            <div className="flex justify-end">
+              <Button onClick={() => setOpen(false)}>{CLOSE_LABEL}</Button>
+            </div>
+          </div>
+        ) : (
         <div className="space-y-3 text-sm">
           <p className="text-ink">{APPROVE_ALL_CONFIRM_TEXT}</p>
           {error !== null && <ErrorNotice error={error} />}
@@ -75,6 +92,7 @@ export function ApproveAllButton({
             </Button>
           </div>
         </div>
+        )}
       </Modal>
     </>
   )

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import type { PrepCardItem } from '@/api/types'
 import { PageRegion } from '@/app/panes'
 import { ClauseModal } from '@/features/issue/ClauseModal'
+import type { ItemEdits } from './editable'
 import { PrepItemBlock } from './PrepItemBlock'
 import { PrepItemDecision } from './PrepItemDecision'
 import { PREP_CARD_REGION, PREP_ITEM_REGION } from './text'
@@ -13,11 +14,15 @@ export function PrepItemScreen({
   packageId,
   updateId,
   refetching,
+  edits,
+  onEditsChange,
 }: {
   item: PrepCardItem
   packageId: string
   updateId: string
   refetching: boolean
+  edits: ItemEdits
+  onEditsChange: (edits: ItemEdits) => void
 }) {
   const [clauseId, setClauseId] = useState<string | null>(null)
   return (
@@ -27,7 +32,10 @@ export function PrepItemScreen({
         <ClauseModal clauseId={clauseId} onClose={() => setClauseId(null)} />
       </PageRegion>
       <PageRegion label={PREP_ITEM_REGION} className="mt-8 space-y-6 border-t border-line pt-8">
-        <PrepItemDecision item={item} packageId={packageId} updateId={updateId} refetching={refetching} />
+        <PrepItemDecision item={item} packageId={packageId} updateId={updateId} refetching={refetching}
+          edits={edits}
+          onEditsChange={onEditsChange}
+        />
       </PageRegion>
     </>
   )

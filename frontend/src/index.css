@@ -99,6 +99,16 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* 일본어 글(lang="ja")은 한국어 시스템 글꼴보다 일본어 글꼴을 먼저 써서 한자가 일본어 자형으로 그려지게 한다.
+     그 안에 섞인 한국어(이름표, 기계 번역)는 lang="ko"로 원래 글꼴로 돌린다 */
+  :lang(ja) {
+    font-family: "Pretendard Variable", Pretendard, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+      "Yu Gothic", Meiryo, "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+  }
+  :lang(ja) :lang(ko) {
+    font-family: var(--font-sans);
+  }
+
   /* 초점 표시는 없애지 않는다 (DESIGN 9장) */
   :focus-visible {
     outline: 2px solid var(--color-accent);

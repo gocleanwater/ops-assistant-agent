@@ -96,8 +96,12 @@ export function PrepItemRecord({
         <section className="space-y-2">
           <h4 className="text-xs font-semibold">{RECORDED_BODY_LABEL}</h4>
           {EDITABLE_KEYS.filter((key) => key in editable).map((key) => (
-            <div key={key} className="min-w-0 space-y-1">
-              <p className="text-xs">{RECORD_FIELD_LABELS[key]}</p>
+            <div
+              key={key}
+              lang={key === "answerTemplateJa" ? "ja" : undefined}
+              className="min-w-0 space-y-1"
+            >
+              <p lang="ko" className="text-xs">{RECORD_FIELD_LABELS[key]}</p>
               <RecordedValue value={editable[key]} />
             </div>
           ))}

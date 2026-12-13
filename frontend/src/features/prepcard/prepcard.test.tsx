@@ -564,3 +564,118 @@ describe('준비 카드 항목 결정', () => {
     expect(await after.findByText(READY)).toBeInTheDocument()
   })
 })
+
+describe('준비 카드: 기준 업데이트가 없는 근거', () => {
+  it('observed.baseUpdate가 null이면 "기준 업데이트 없음"을 보여 준다', async () => {
+    await open({
+      path: FIRST_ITEM_PATH,
+      override: (api) => ({
+        ...api,
+        getPrepCard: async (updateId) => {
+          const card = await api.getPrepCard(updateId)
+          if (!card.registered) return card
+          return {
+            ...card,
+            items: card.items.map((item) =>
+              item.observed
+                ? { ...item, observed: { ...item.observed, baseUpdate: null, counts: [], currentCounts: [] } }
+                : item,
+            ),
+          }
+        },
+      }),
+    })
+    const observed = subSection(await itemBlock(FIRST_TITLE), '관측한 사실')
+    expect(observed.getByText('기준 업데이트 없음')).toBeInTheDocument()
+    expect(observed.getByRole('link', { name: BASIS_ISSUE_TITLE })).toBeInTheDocument()
+  })
+})
+
+describe('준비 카드: 저장하지 않은 수정', () => {
+  function spyApproveAll() {
+    const calls: string[] = []
+    const override = (api: ApiClient): ApiClient => ({
+      ...api,
+      approveAllPrepCard: (cardId) => {
+        calls.push(cardId)
+        return api.approveAllPrepCard(cardId)
+      },
+    })
+    return { calls, override }
+  }
+
+  it('항목을 고치고 목록에 다녀와도 고친 글이 남아 있다', async () => {
+    const user = userEvent.setup()
+    await open({ path: FIRST_ITEM_PATH })
+    const watch = within(await right().findByRole('article', { name: FIRST_TITLE })).getByLabelText('감시 항목')
+    await user.clear(watch)
+    await user.type(watch, '고친 감시 항목')
+
+    await user.click(screen.getByRole('link', { name: '목록으로' }))
+    const list = within(await center().findByRole('list', { name: '변경 항목' }))
+    await user.click(list.getByRole('link', { name: new RegExp(FIRST_TITLE) }))
+
+    const panel = within(await right().findByRole('article', { name: FIRST_TITLE }))
+    expect(panel.getByLabelText('감시 항목')).toHaveValue('고친 감시 항목')
+    expect(panel.getByRole('button', { name: '수정 후 승인' })).toBeInTheDocument()
+  })
+
+  it('고친 항목이 남아 있으면 "모두 승인"을 막고 어느 항목인지 알려 준다', async () => {
+    const user = userEvent.setup()
+    const { calls, override } = spyApproveAll()
+    await open({ path: FIRST_ITEM_PATH, override })
+    const watch = within(await right().findByRole('article', { name: FIRST_TITLE })).getByLabelText('감시 항목')
+    await user.type(watch, ' 추가')
+    await user.click(screen.getByRole('link', { name: '목록으로' }))
+    await center().findByRole('list', { name: '변경 항목' })
+
+    await user.click(screen.getByRole('button', { name: '모두 승인' }))
+    const dialog = within(screen.getByRole('dialog', { name: '모두 승인' }))
+    expect(dialog.getByRole('alert')).toHaveTextContent('고친 내용이 남아 있는 항목이 있습니다')
+    expect(dialog.getByRole('alert')).toHaveTextContent(FIRST_TITLE)
+    expect(dialog.queryByRole('button', { name: '승인하기' })).toBeNull()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('고친 글을 원래대로 되돌리면 "모두 승인"을 할 수 있다', async () => {
+    const user = userEvent.setup()
+    const { calls, override } = spyApproveAll()
+    await open({ path: FIRST_ITEM_PATH, override })
+    const watch = within(await right().findByRole('article', { name: FIRST_TITLE })).getByLabelText('감시 항목')
+    await user.type(watch, '가')
+    await user.type(watch, '{Backspace}')
+    await user.click(screen.getByRole('link', { name: '목록으로' }))
+    await center().findByRole('list', { name: '변경 항목' })
+
+    await user.click(screen.getByRole('button', { name: '모두 승인' }))
+    const dialog = within(screen.getByRole('dialog', { name: '모두 승인' }))
+    await user.click(dialog.getByRole('button', { name: '승인하기' }))
+    await waitFor(() => expect(calls).toHaveLength(1))
+  })
+})
+
+describe('준비 카드: 일본어 템플릿', () => {
+  const WARNING = '원문을 고쳤습니다. 번역도 확인해 주세요'
+
+  it('일본어 템플릿 입력란에는 lang="ja"가 붙는다', async () => {
+    await open({ path: FIRST_ITEM_PATH })
+    const panel = within(await right().findByRole('article', { name: FIRST_TITLE }))
+    expect(panel.getByLabelText('답변 템플릿(일본어)')).toHaveAttribute('lang', 'ja')
+    expect(panel.getByLabelText('답변 템플릿(한국어)')).not.toHaveAttribute('lang')
+  })
+
+  it('일본어만 고치면 번역 칸 옆에 확인 안내가 보이고, 번역도 고치면 사라진다. 승인은 막지 않는다', async () => {
+    const user = userEvent.setup()
+    await open({ path: FIRST_ITEM_PATH })
+    const panel = within(await right().findByRole('article', { name: FIRST_TITLE }))
+    expect(panel.queryByText(WARNING)).toBeNull()
+
+    await user.type(panel.getByLabelText('답변 템플릿(일본어)'), 'です')
+    expect(panel.getByText(WARNING)).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: '수정 후 승인' })).toBeEnabled()
+
+    await user.type(panel.getByLabelText('일본어 템플릿의 한국어 번역'), ' 입니다')
+    expect(panel.queryByText(WARNING)).toBeNull()
+  })
+})
+

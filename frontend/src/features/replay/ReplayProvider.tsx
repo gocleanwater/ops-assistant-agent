@@ -3,7 +3,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { isApiError } from '@/api/client'
 import {
   fetchTimeline,
@@ -16,7 +16,7 @@ import {
   useTimeline,
 } from '@/api/hooks'
 import type { RunCompleted, Timeline } from '@/api/types'
-import { prepCardPath } from '@/app/paths'
+import { prepCardPath, replayPath } from '@/app/paths'
 import {
   ALREADY_APPLIED_NOTE,
   DISCONNECTED_BUT_APPLIED_NOTE,
@@ -50,6 +50,20 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [state, setState] = useState<ReplayState>(IDLE_REPLAY_STATE)
+
+  // 등록 재생이 끝났을 때 사용자가 아직 처리 과정을 보던 화면(새 글 넣기)에 있을 때만 준비 카드로 옮긴다.
+  // 그 사이 다른 화면으로 갔으면(예: 초안을 고치는 중) 옮기지 않고 데이터만 새로 불러온다.
+  const { pathname } = useLocation()
+  const pathnameRef = useRef(pathname)
+  useEffect(() => {
+    pathnameRef.current = pathname
+  }, [pathname])
+  const openPrepCardIfWatching = useCallback(
+    (updateId: string) => {
+      if (pathnameRef.current === replayPath(packageId)) navigate(prepCardPath(packageId, updateId))
+    },
+    [navigate, packageId],
+  )
 
   /** 재생마다 새 값. 값이 바뀐 뒤 도착한 이벤트·응답은 버린다 */
   const tokenRef = useRef(0)
@@ -126,9 +140,9 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
       await invalidateAfterPrepCardRegistered(queryClient, packageId, target.updateId)
       if (token !== tokenRef.current) return
       finish(token, { phase: 'completed', message: DISCONNECTED_BUT_APPLIED_NOTE })
-      navigate(prepCardPath(packageId, target.updateId))
+      openPrepCardIfWatching(target.updateId)
     },
-    [finish, navigate, packageId, queryClient],
+    [finish, openPrepCardIfWatching, packageId, queryClient],
   )
 
   const handleCompleted = useCallback(
@@ -146,9 +160,9 @@ export function ReplayProvider({ packageId, children }: { packageId: string; chi
       await invalidateAfterPrepCardRegistered(queryClient, packageId, target.updateId)
       if (token !== tokenRef.current) return
       finish(token, { phase: 'completed', result: event, message: note })
-      navigate(prepCardPath(packageId, target.updateId))
+      openPrepCardIfWatching(target.updateId)
     },
-    [finish, navigate, packageId, queryClient],
+    [finish, openPrepCardIfWatching, packageId, queryClient],
   )
 
   /** runId를 받은 뒤 스트림을 듣는다 */

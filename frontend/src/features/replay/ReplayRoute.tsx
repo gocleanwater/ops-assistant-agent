@@ -36,7 +36,9 @@ function PendingPostRow({
           <ChannelBadge post={post} />
           <Badge>{langLabel(post.lang)}</Badge>
         </div>
-        <p className="line-clamp-2 text-sm leading-normal break-words text-ink">{post.preview}</p>
+        <p lang={post.lang} className="line-clamp-2 text-sm leading-normal break-words text-ink">
+          {post.preview}
+        </p>
       </div>
       <Button
         size="sm"

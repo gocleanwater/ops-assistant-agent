@@ -14,6 +14,8 @@ export function EditableText({
   disabled,
   multiline = false,
   rows = 4,
+  lang,
+  note,
 }: {
   label: string
   value: string
@@ -22,8 +24,14 @@ export function EditableText({
   multiline?: boolean
   /** 여러 줄 칸의 줄 수(최소 3줄, 긴 본문·템플릿은 6줄) */
   rows?: number
+  /** 입력 글의 언어. 일본어 칸이면 'ja'를 줘서 한자가 일본어 글꼴로 그려지게 한다 */
+  lang?: string
+  /** 입력란 아래에 보이는 주의 안내(예: 번역 확인) */
+  note?: string
 }) {
   const id = useId()
+  const noteId = useId()
+  const describedBy = note ? noteId : undefined
   return (
     <div className="min-w-0 space-y-1">
       <label htmlFor={id} className={FIELD_LABEL_CLASSES}>
@@ -33,6 +41,8 @@ export function EditableText({
         <textarea
           id={id}
           rows={rows}
+          lang={lang}
+          aria-describedby={describedBy}
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
@@ -42,11 +52,18 @@ export function EditableText({
         <input
           id={id}
           type="text"
+          lang={lang}
+          aria-describedby={describedBy}
           value={value}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           className={INPUT_CLASSES}
         />
+      )}
+      {note && (
+        <p id={noteId} role="status" className="text-xs font-medium text-tag-orange-fg">
+          {note}
+        </p>
       )}
     </div>
   )

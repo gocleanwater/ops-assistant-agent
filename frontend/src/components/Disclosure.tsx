@@ -47,6 +47,7 @@ export function ClampedText({
   className = '',
   prefix,
   after,
+  lang,
 }: {
   text: string
   lines?: 2 | 3
@@ -57,6 +58,8 @@ export function ClampedText({
   prefix?: ReactNode
   /** 글 뒤에 같은 상자 안에 붙는 내용(예: 발췌 아래 기계 번역). 글과 같은 줄 수 안에 들어간다 */
   after?: ReactNode
+  /** 글의 언어(예: 일본어 원문이면 'ja'). 한자가 그 언어의 글꼴로 그려지게 한다 */
+  lang?: string
 }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const [expanded, setExpanded] = useState(false)
@@ -77,7 +80,7 @@ export function ClampedText({
 
   return (
     <>
-      <p ref={ref} className={`${className} ${expanded ? '' : CLAMP_CLASS[lines]}`}>
+      <p ref={ref} lang={lang} className={`${className} ${expanded ? '' : CLAMP_CLASS[lines]}`}>
         {prefix}
         {text}
         {after}
