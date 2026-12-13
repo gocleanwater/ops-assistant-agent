@@ -179,4 +179,43 @@ class ResetAndPurgeTests {
 		assertThat(stateRows(B)).isEqualTo(6);
 		assertThat(jdbc.queryForObject("select count(*) from visitor where id = ?", Integer.class, B)).isEqualTo(1);
 	}
+
+	Instant lastSeen(String visitor) {
+		return jdbc.queryForObject("select last_seen_at from visitor where id = ?", java.sql.Timestamp.class, visitor)
+				.toInstant();
+	}
+
+	void read(String visitor) throws Exception {
+		mvc.perform(get("/api/v1/apps/" + DevFixture.LIVLY + "/timeline").header("X-Visitor-Id", visitor))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	void nfr06_readRequestRefreshesLastSeenSoReaderIsNotPurged() throws Exception {
+		Instant now = Instant.now(clock);
+		seedState(A, now.minus(31, ChronoUnit.DAYS));
+
+		read(A);
+
+		assertThat(lastSeen(A)).isAfter(now.minus(1, ChronoUnit.MINUTES));
+		assertThat(purge.purgeExpired()).isZero();
+		assertThat(stateRows(A)).isEqualTo(6);
+	}
+
+	@Test
+	void readRequestRefreshesLastSeenAtMostOncePerHour() throws Exception {
+		Instant recent = Instant.now(clock).minus(30, ChronoUnit.MINUTES).truncatedTo(ChronoUnit.MICROS);
+		seedState(A, recent);
+
+		read(A);
+
+		assertThat(lastSeen(A)).isEqualTo(recent);
+	}
+
+	@Test
+	void readRequestDoesNotCreateVisitorRow() throws Exception {
+		read(A);
+
+		assertThat(jdbc.queryForObject("select count(*) from visitor where id = ?", Integer.class, A)).isZero();
+	}
 }

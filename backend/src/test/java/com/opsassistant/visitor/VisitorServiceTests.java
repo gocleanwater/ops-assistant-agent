@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -42,5 +44,14 @@ class VisitorServiceTests {
 
 		assertThatThrownBy(() -> service.lock(ID)).isInstanceOf(IllegalStateException.class);
 		verify(visitors, times(2)).insertIfAbsent(eq(ID), any());
+	}
+
+	@Test
+	void touchIsOneConditionalUpdateWithOneHourWindow() {
+		service.touch(ID);
+
+		verify(visitors).touchIfStale(ID, NOW, NOW.minus(1, ChronoUnit.HOURS));
+		verify(visitors, never()).insertIfAbsent(any(), any());
+		verify(visitors, never()).lockById(any());
 	}
 }

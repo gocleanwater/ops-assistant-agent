@@ -17,6 +17,12 @@ public interface VisitorRepository extends JpaRepository<Visitor, String> {
 			on conflict (id) do nothing""", nativeQuery = true)
 	int insertIfAbsent(String id, Instant now);
 
+	/** 있는 행의 last_seen_at이 staleBefore보다 오래됐을 때만 now로 고친다. 행을 만들지 않고, 고친 행 수(0 또는 1)를 돌려준다. */
+	@Modifying
+	@Query(value = "update visitor set last_seen_at = :now where id = :id and last_seen_at < :staleBefore",
+			nativeQuery = true)
+	int touchIfStale(String id, Instant now, Instant staleBefore);
+
 	@Query("select v.id from Visitor v where v.lastSeenAt < :cutoff")
 	java.util.List<String> findIdsLastSeenBefore(Instant cutoff);
 
