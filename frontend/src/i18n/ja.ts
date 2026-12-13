@@ -295,6 +295,7 @@ export const ja: Dictionary = {
   'holdReason.APP_UNKNOWN': 'アプリ不明',
   'holdReason.INVALID_OUTPUT': '出力検証失敗',
   'holdReason.PROCESS_FAILED': '処理失敗',
+  'holdReason.NEW_ISSUE_CANDIDATE': '新規イシュー候補',
   'updateStatus.PLANNED': '予定',
   'updateStatus.WATCHING': 'リリース済み(監視中)',
   'updateStatus.CLOSED': '終了',

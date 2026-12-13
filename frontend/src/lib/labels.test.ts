@@ -34,6 +34,7 @@ describe('labels', () => {
   it('나머지 이름', () => {
     expect(typeLabel(t, 'ACCOUNT')).toBe('계정·정지')
     expect(holdReasonLabel(t, 'STAGE_UNKNOWN')).toBe('발생 단계 불명')
+    expect(holdReasonLabel(t, 'NEW_ISSUE_CANDIDATE')).toBe('새 이슈 후보')
     expect(updateStatusLabel(t, 'WATCHING')).toBe('출시됨(감시 중)')
     expect(issueStatusLabel(t, 'TICKET_APPROVED')).toBe('티켓 승인됨')
     expect(draftStatusLabel(t, 'CANCELLED')).toBe('취소됨')

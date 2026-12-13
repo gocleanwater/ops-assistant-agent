@@ -40,6 +40,7 @@ export type HoldReason =
   | 'APP_UNKNOWN'
   | 'INVALID_OUTPUT'
   | 'PROCESS_FAILED'
+  | 'NEW_ISSUE_CANDIDATE'
 
 /** 글·이슈 유형 (0.3 Post) */
 export type TypeLabel = 'BUG' | 'ACCOUNT' | 'REPORT' | 'OTHER'

@@ -296,6 +296,7 @@ export const en: Dictionary = {
   'holdReason.APP_UNKNOWN': 'App unclear',
   'holdReason.INVALID_OUTPUT': 'Output validation failed',
   'holdReason.PROCESS_FAILED': 'Processing failed',
+  'holdReason.NEW_ISSUE_CANDIDATE': 'New issue candidate',
   'updateStatus.PLANNED': 'Planned',
   'updateStatus.WATCHING': 'Released (watching)',
   'updateStatus.CLOSED': 'Closed',

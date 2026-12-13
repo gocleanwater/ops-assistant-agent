@@ -81,6 +81,7 @@ const HOLD_REASON_KEYS: Record<HoldReason, MessageKey> = {
   APP_UNKNOWN: 'holdReason.APP_UNKNOWN',
   INVALID_OUTPUT: 'holdReason.INVALID_OUTPUT',
   PROCESS_FAILED: 'holdReason.PROCESS_FAILED',
+  NEW_ISSUE_CANDIDATE: 'holdReason.NEW_ISSUE_CANDIDATE',
 }
 export function holdReasonLabel(t: Translate, reason: HoldReason): string {
   return lookup(t, HOLD_REASON_KEYS, reason)
