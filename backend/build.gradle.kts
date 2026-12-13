@@ -48,6 +48,8 @@ tasks.withType<Test> {
 }
 
 tasks.test {
+	// 기본 테스트는 저장된 재생을 사용한다. 실시간 테스트는 가짜 포트로 명시적으로 켠다.
+	systemProperty("ops.live-play.enabled", "false")
 	useJUnitPlatform {
 		excludeTags("live")
 	}

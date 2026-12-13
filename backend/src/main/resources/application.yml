@@ -21,7 +21,7 @@ spring:
 
 ops:
   live-play:
-    enabled: false
+    enabled: true
     visitor-daily-limit: 2
     global-daily-limit: 30
     concurrency: 1
