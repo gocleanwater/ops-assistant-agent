@@ -274,6 +274,53 @@ class UngroupedApiTests {
 		assertThat(ids(notGrouped(LIVLY, "", B))).doesNotContain("Q-0990");
 	}
 
+	int notGroupedCountSum(String visitor) throws Exception {
+		JsonNode c = timeline(LIVLY, visitor).get("notGroupedCounts");
+		return c.get("review").asInt() + c.get("inquiry").asInt();
+	}
+
+	@Test
+	void notGroupedCountsMatchListTotalByChannelAndIgnoreUnplayedPending() throws Exception {
+		JsonNode c = timeline(LIVLY, A).get("notGroupedCounts");
+		// 고정 데이터: 리뷰 R-0401, R-0402, R-0403 + 문의 Q-005. 처리 전 글과 재생 대기 글은 세지 않는다.
+		assertThat(c.get("review").asInt()).isEqualTo(3);
+		assertThat(c.get("inquiry").asInt()).isEqualTo(1);
+		assertThat(notGroupedCountSum(A)).isEqualTo(notGrouped(LIVLY, "", A).get("total").asInt());
+
+		// 재생하지 않은 대기 글(NOT_GROUPED 판정 있음)은 세지 않고, 재생한 방문자에게만 늘어난다.
+		jdbc.update("""
+				insert into post (id, channel, package_id, market, lang, posted_on, rating, app_version, body, source_ref,
+				  seed_role, seed_order, answerable, synthetic, excerpt_ko)
+				values ('Q-0991', 'INQUIRY', ?, null, 'ko', '2026-11-23'::date, null, null, '개발용 지어낸 문의', null,
+				  'PENDING', null, true, true, null)""", LIVLY);
+		jdbc.update("""
+				insert into post_judgment (post_id, type_label, bug_symptom, urgency, urgency_reason, result)
+				values ('Q-0991', 'OTHER', 'NONE', 'LOW', '개발용', 'NOT_GROUPED')""");
+		snapshots.invalidateAll();
+		assertThat(timeline(LIVLY, A).get("notGroupedCounts").get("inquiry").asInt()).isEqualTo(1);
+
+		jdbc.update("insert into visitor values (?, now(), now()) on conflict do nothing", A);
+		jdbc.update("insert into visitor_replay values (?, ?, now())", A, "Q-0991");
+		assertThat(timeline(LIVLY, A).get("notGroupedCounts").get("inquiry").asInt()).isEqualTo(2);
+		assertThat(notGroupedCountSum(A)).isEqualTo(notGrouped(LIVLY, "", A).get("total").asInt());
+		assertThat(timeline(LIVLY, B).get("notGroupedCounts").get("inquiry").asInt()).isEqualTo(1);
+	}
+
+	@Test
+	void closingHoldAsOtherRaisesNotGroupedCountOnlyForThatVisitor() throws Exception {
+		int aBefore = notGroupedCountSum(A);
+		int bBefore = notGroupedCountSum(B);
+		MockHttpServletResponse res = mvc.perform(post("/api/v1/posts/R-0301/move")
+				.header("X-Visitor-Id", A)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"target\":\"OTHER\"}")).andReturn().getResponse();
+		assertThat(res.getStatus()).as(res.getContentAsString()).isEqualTo(200);
+
+		assertThat(notGroupedCountSum(A)).isEqualTo(aBefore + 1);
+		assertThat(notGroupedCountSum(A)).isEqualTo(notGrouped(LIVLY, "", A).get("total").asInt());
+		assertThat(notGroupedCountSum(B)).isEqualTo(bBefore);
+	}
+
 	@Test
 	void notGroupedResponseMatchesApiShape() throws Exception {
 		JsonNode page = notGrouped(LIVLY, "?page=0&size=20", A);

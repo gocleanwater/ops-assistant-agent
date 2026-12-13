@@ -275,6 +275,8 @@ describe('타임라인 (SC-1)', () => {
 
     expect(timeline.holdCounts).toEqual({ review: 6, inquiry: 2 })
     expect(timeline.ungroupedHighCounts).toEqual({ review: 4, inquiry: 1 })
+    const notGroupedList = await api.getNotGrouped(PACKAGE_ID, { size: 1 })
+    expect(timeline.notGroupedCounts.review + timeline.notGroupedCounts.inquiry).toBe(notGroupedList.total)
     expect(timeline.unboundIssues).toEqual([])
     expect(timeline.pendingPosts.map((p) => [p.id, p.channel, p.lang, p.played, p.synthetic])).toEqual([
       ['Q-021', 'INQUIRY', 'ko', false, true],
@@ -754,6 +756,7 @@ describe('글 옮기기 (4.1, 4.2)', () => {
 
   it('OTHER: 보류 글을 닫으면 묶이지 않은 글로 가고 다시 옮길 수 없다', async () => {
     const { api } = setup()
+    const before = await api.getTimeline(PACKAGE_ID)
     const response = await api.movePost('R-00466', { target: 'OTHER' })
     expect(response).toMatchObject({ fromIssueId: null, toIssueId: null, affectedIssueIds: [] })
     expect(response.post).toMatchObject({ result: 'NOT_GROUPED', issueId: null, holdReason: null, moved: true })
@@ -764,6 +767,10 @@ describe('글 옮기기 (4.1, 4.2)', () => {
     const ungrouped = await api.getUngrouped(PACKAGE_ID)
     expect(ungrouped.total).toBe(6)
     expect(ungrouped.items.find((post) => post.id === 'R-00466')?.moved).toBe(true)
+    expect(timeline.notGroupedCounts.review).toBe(before.notGroupedCounts.review + 1)
+    expect(timeline.notGroupedCounts.inquiry).toBe(before.notGroupedCounts.inquiry)
+    const notGroupedList = await api.getNotGrouped(PACKAGE_ID, { size: 1 })
+    expect(timeline.notGroupedCounts.review + timeline.notGroupedCounts.inquiry).toBe(notGroupedList.total)
     await expectApiError(api.movePost('R-00466', { target: 'OTHER' }), 404, 'NOT_FOUND')
   })
 

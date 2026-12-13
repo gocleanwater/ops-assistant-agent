@@ -130,11 +130,13 @@ class TimelineApiTests {
 	@Test
 	void timelineMatchesApiShape() throws Exception {
 		JsonNode root = timeline(A);
-		assertThat(keys(root)).isEqualTo(Set.of("packageId", "holdCounts", "ungroupedHighCounts", "pendingPosts",
+		assertThat(keys(root)).isEqualTo(Set.of("packageId", "holdCounts", "ungroupedHighCounts", "notGroupedCounts",
+				"pendingPosts",
 				"updates", "unboundIssues"));
 		assertThat(root.get("packageId").asString()).isEqualTo(DevFixture.LIVLY);
 		assertThat(keys(root.get("holdCounts"))).isEqualTo(Set.of("review", "inquiry"));
 		assertThat(keys(root.get("ungroupedHighCounts"))).isEqualTo(Set.of("review", "inquiry"));
+		assertThat(keys(root.get("notGroupedCounts"))).isEqualTo(Set.of("review", "inquiry"));
 
 		JsonNode pending = root.get("pendingPosts").get(0);
 		assertThat(keys(pending)).isEqualTo(Set.of("id", "channel", "lang", "preview", "played", "synthetic"));
