@@ -75,7 +75,7 @@ flowchart LR
 
 ## 구조
 
-시드 데이터는 미리 처리해 저장하고, 공개 화면은 저장된 결과와 처리 과정을 재생합니다. 그래서 동작 방식이 두 가지입니다.
+시드 데이터는 미리 처리해 저장하고, 공개 화면은 저장된 결과와 처리 과정을 재생합니다. 재생 대기 글(Q-021·Q-022)의 "새 글 넣기"만 실시간 모드에서 RAG·Claude를 불러 처리하며, 꺼져 있거나 실패·한도 초과면 저장된 과정을 재생합니다. 그래서 동작 방식이 두 가지입니다.
 
 **시드 처리** (운영자가 서버에서 명령으로 실행. Claude와 RAG를 실제로 호출)
 
@@ -89,17 +89,18 @@ flowchart LR
     BE --> DB[("PostgreSQL<br/>처리 결과와 과정 저장")]
 ```
 
-**공개 화면** (저장된 결과만 조회·재생. Claude와 RAG를 호출하지 않음)
+**공개 화면** (저장된 결과 조회·재생. 새 글 넣기의 실시간 모드에서만 Claude와 RAG를 호출하며 방문자 하루 2회·서버 하루 30회 한도가 있음)
 
 ```mermaid
 flowchart LR
     FE["React<br/>frontend/"] -- "HTTP / SSE" --> BE["Spring<br/>backend/"]
     BE --> DB[("PostgreSQL<br/>저장된 결과 · 방문자별 승인 상태")]
+    BE -. "새 글 넣기 실시간 모드만" .-> RAG["RAG 서버 · Claude"]
 ```
 
 - 프론트는 Spring만 호출합니다.
-- Spring이 업데이트 타임라인, 이슈, 건수 계산, 초안, 승인 기록을 관리합니다. 판단은 시드 처리 때 Claude에 맡기고 그 결과와 과정을 저장합니다.
-- RAG 서버는 검색만 합니다. 한국어와 일본어 글을 함께 다룹니다. 시드 처리 때만 쓰입니다.
+- Spring이 업데이트 타임라인, 이슈, 건수 계산, 초안, 승인 기록을 관리합니다. 판단은 시드 처리와 실시간 새 글 넣기 때 Claude에 맡기고 그 결과와 과정을 저장합니다.
+- RAG 서버는 검색만 합니다. 한국어와 일본어 글을 함께 다룹니다. 시드 처리와 실시간 새 글 넣기 때 쓰입니다.
 - 승인·수정·반려 상태는 방문자별로 따로 저장합니다.
 
 | 영역 | 기술 | 담당 |
@@ -113,8 +114,9 @@ flowchart LR
 
 | 폴더 | 내용 |
 |---|---|
-| [`docs/planning/`](docs/planning/) | 기획 문서. [아이디어·설계 결정](docs/planning/00-design.md), [요구사항 명세서](docs/planning/01-requirements.md), [기능명세서](docs/planning/02-functional-spec.md), [ERD](docs/planning/03-erd.md), [API 명세서](docs/planning/04-api.md), [조사 근거](docs/planning/research/2026-12-05-problem-research.md). 01~04가 폴더 사이의 약속이며, 계약이 바뀌면 문서를 먼저 고칩니다 |
-| [`review-analysis/`](review-analysis/) | 실제 구글 플레이 공개 리뷰의 수집·분류 스크립트와 라벨 (리뷰 원문은 저장소에 없음) |
+| [`docs/planning/`](docs/planning/) | 기획 문서. [아이디어·설계 결정](docs/planning/00-design.md), [요구사항 명세서](docs/planning/01-requirements.md), [기능명세서](docs/planning/02-functional-spec.md), [ERD](docs/planning/03-erd.md), [API 명세서](docs/planning/04-api.md), [백엔드 구현 계획](docs/planning/05-backend-plan.md), [시드 확정표 요약](docs/planning/seed-plan-summary.md), [조사 근거](docs/planning/research/2026-12-05-problem-research.md). 폴더 사이의 약속은 API 명세서(04) 하나이며, 계약이 바뀌면 문서를 먼저 고칩니다 |
+| [`data/seed/`](data/seed/) | 시드 데이터: 앱 목록, 가상 문의, 업데이트 내역, 가상 업무 매뉴얼 (실제 리뷰 원문은 없음) |
+| [`review-analysis/`](review-analysis/) | 실제 구글 플레이 공개 리뷰의 수집·분류 스크립트와 라벨 (App Store 수집 스크립트 `collect_appstore.py`도 있으나 분석에는 쓰지 않음. 리뷰 원문은 저장소에 없음) |
 | [`backend/`](backend/), [`rag/`](rag/), [`frontend/`](frontend/) | 각 서버 |
 | [`deploy/`](deploy/) | 서버 자동 배포 스크립트 ([설명](deploy/README.md)) |
 | [`CONVENTION.md`](CONVENTION.md) | 이슈, 브랜치, 커밋, PR, 코드 규칙 |
@@ -135,14 +137,14 @@ flowchart LR
 각 폴더를 따로 실행합니다. 세 서버를 모두 띄울 필요는 없습니다.
 
 - **rag/**: [`rag/README.md`](rag/README.md)에 준비, 환경 변수, 키 없이 예시 파일로 띄우는 방법, 테스트가 있습니다.
-- **backend/**: Java 21과 PostgreSQL이 필요합니다. 데이터베이스 접속 값은 환경 변수(`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`)로 줍니다. 테스트는 실제 Claude와 RAG를 부르지 않는 가짜 구현으로 돕니다.
+- **backend/**: Java 21과 PostgreSQL이 필요합니다. 데이터베이스 접속 값은 환경 변수(`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`)로 줍니다. 그 밖의 값(`ANTHROPIC_API_KEY`, `RAG_BASE_URL`, `RAG_INTERNAL_TOKEN`, `CORS_ALLOWED_ORIGINS`)은 `backend/.env.example`에 있고, Claude 호출 방법은 `LLM_PROVIDER`(기본 `api`)로 고릅니다. 테스트는 실제 Claude와 RAG를 부르지 않는 가짜 구현으로 돕니다.
   ```bash
   cd backend
   ./gradlew test
   ./gradlew bootRun --args='--spring.profiles.active=dev'   # 가짜 어댑터로 서버 실행
   ```
   시드 처리 명령(`load`, `check`, `process`, `verify` 등)은 `seed` 프로필로 실행하며, 실제 Claude와 RAG를 호출하므로 [기획 문서](docs/planning/05-backend-plan.md)를 읽고 서버에서만 돌립니다. Claude 호출 방법은 설정 `ops.llm-provider`(`api` 또는 `cli`)로 고릅니다.
-- **frontend/**: Node.js가 필요합니다.
+- **frontend/**: Node.js가 필요합니다. `VITE_API_BASE_URL`(예: `http://localhost:8080`)을 비워 두면 가짜 응답으로 동작합니다(`frontend/.env.example`).
   ```bash
   cd frontend
   npm install
